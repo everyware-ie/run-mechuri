@@ -18,7 +18,84 @@ export function lightingSegments(meters: number) {
 }
 
 // 1080×1920 기준. 선이 굵어져도 표식은 완만하게 커져 그림보다 앞서 보이지 않는다.
+// 경계 점은 밝은 점 하나와 은은한 빛이다(2026-11-30). 완주 끝점은 조금 더 크다.
 export function segmentMarkerSize(widthScale: number) {
   const scale = Math.sqrt(widthScale);
-  return { radius: 9 * scale, coreRadius: 3.2 * scale, haloRadius: 26 * scale };
+  return { coreRadius: SEGMENT_LIGHT.markerCoreRadius * scale, finishCoreRadius: SEGMENT_LIGHT.finishCoreRadius * scale,
+    glowRadius: SEGMENT_LIGHT.markerGlowRadius * scale };
+}
+
+// FRD route-rendering §6-3 구간 점등의 2026-11-30 개정. 미리보기(route-preview.tsx)·썸네일과
+// Swift 렌더러(RouteRendererModule.swift)가 같은 값을 쓴다. 시간은 초, 길이는 1080×1920 캔버스 기준.
+export const SEGMENT_LIGHT = {
+  /** 구간이 켜질 때 흐린 선에서 밝은 선으로 바뀌는 시간. */
+  onSeconds: 0.3,
+  /** 켜지는 순간 빛이 더 번졌다가 가라앉는 시간과 세기. */
+  flashSeconds: 0.7,
+  flashBoost: 1.3,
+  /** 마지막 구간이 켜지면 켜진 구간 전체가 한 번 더 밝아지는 시간과 세기. */
+  pulseSeconds: 0.9,
+  pulseBoost: 0.8,
+  /** 경계 점이 켜질 때 잠깐 커졌다 돌아오는 시간과 크기. */
+  popSeconds: 0.5,
+  popBoost: 0.7,
+  markerCoreRadius: 10,
+  finishCoreRadius: 12,
+  markerGlowRadius: 28,
+  markerGlowOpacity: 0.55,
+  /** km 글자: 켜진 뒤 이 시간 동안 크고 또렷하다가 작고 흐리게 남는다. */
+  labelBigSeconds: 1.2,
+  labelBigSize: 44,
+  labelSmallSize: 38,
+  labelSmallOpacity: 0.62,
+  labelOffsetX: 36,
+  labelOffsetY: -32,
+  /** 그려지는 선 끝(머리). 끝으로 갈수록 밝아지는 길이와 둘레의 빛 번짐. */
+  headTipPx: 100,
+  headTipParts: 6,
+  headGlowRadius: 36,
+  headDotRadius: 6.8,
+  /** 따뜻한 흰색 선의 주변 빛. 다른 색은 고른 파스텔 그대로 번진다(11/20 회의, 파스텔 톤 유지). */
+  warmGlow: '#FFC4A3',
+} as const;
+
+const WARM = '#FFF3EC';
+
+/** 주변 빛은 고른 색 그대로(따뜻한 흰색만 연한 살구색), 밝은 중심은 흰색 쪽으로 당긴 색. */
+export function segmentLightColors(color: string) {
+  const glow = color.toUpperCase() === WARM ? SEGMENT_LIGHT.warmGlow : color;
+  if (color.toUpperCase() === WARM) return { glow, core: color };
+  const channels = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+  const core = '#' + channels.map(v => Math.round(v * 0.22 + 255 * 0.78).toString(16).padStart(2, '0')).join('').toUpperCase();
+  return { glow, core };
+}
+
+/** 경계의 거리 글자. 0.5km 단위는 소수 한 자리, 나머지는 정수. */
+export function segmentLabel(endMeters: number) {
+  const km = Math.round(endMeters / 100) / 10;
+  return `${Number.isInteger(km) ? km.toFixed(0) : km.toFixed(1)} km`;
+}
+
+function easeOutCubic(t: number) {
+  'worklet';
+  const x = Math.min(1, Math.max(0, t));
+  return 1 - Math.pow(1 - x, 3);
+}
+
+/**
+ * 구간이 켜진 뒤 경과 시간(age, 초)과 완주 뒤 경과 시간(hold, 초, 완주 전이면 음수)으로 연출 값을 계산한다.
+ * on: 흐린 선(0)에서 밝은 선(1)으로. glow: 빛 번짐 배율. pop: 경계 점 크기 배율. big: km 글자가 큰 상태인지.
+ */
+export function segmentLightingState(age: number, hold: number) {
+  'worklet';
+  const lit = age >= 0;
+  const flash = lit ? Math.max(0, 1 - age / SEGMENT_LIGHT.flashSeconds) : 0;
+  const pulse = hold >= 0 ? 1 + SEGMENT_LIGHT.pulseBoost * Math.max(0, 1 - hold / SEGMENT_LIGHT.pulseSeconds) : 1;
+  return {
+    lit,
+    on: lit ? easeOutCubic(age / SEGMENT_LIGHT.onSeconds) : 0,
+    glow: (1 + SEGMENT_LIGHT.flashBoost * flash) * pulse,
+    pop: lit && age < SEGMENT_LIGHT.popSeconds ? 1 + SEGMENT_LIGHT.popBoost * Math.sin(Math.PI * age / SEGMENT_LIGHT.popSeconds) : 1,
+    big: lit && age < SEGMENT_LIGHT.labelBigSeconds,
+  };
 }

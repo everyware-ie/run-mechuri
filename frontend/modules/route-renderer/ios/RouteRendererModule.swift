@@ -31,6 +31,57 @@ private enum ClipSpec {
   static let marginRatio: CGFloat = 0.08
 }
 
+// MARK: - 구간 점등 (§6-3)
+
+/// 미리보기의 src/lib/segment-lighting.ts(SEGMENT_LIGHT, segmentLightingState)와 같은 값과 계산.
+/// 한쪽을 바꾸면 다른 쪽도 바꾼다. 수치는 1080×1920 캔버스 기준. 근거: docs/product/features/segment-lighting-refinement.md
+private enum SegmentLightSpec {
+  static let onSeconds: Double = 0.3
+  static let flashSeconds: Double = 0.7
+  static let flashBoost: Double = 1.3
+  static let pulseSeconds: Double = 0.9
+  static let pulseBoost: Double = 0.8
+  static let popSeconds: Double = 0.5
+  static let popBoost: Double = 0.7
+  static let markerCoreRadius: CGFloat = 10
+  static let finishCoreRadius: CGFloat = 12
+  static let markerGlowRadius: CGFloat = 28
+  static let markerGlowOpacity: CGFloat = 0.55
+  static let labelBigSeconds: Double = 1.2
+  static let labelBigSize: CGFloat = 44
+  static let labelSmallSize: CGFloat = 38
+  static let labelSmallOpacity: CGFloat = 0.62
+  static let labelOffset = CGPoint(x: 36, y: -32)
+  static let headTipPx: Double = 100
+  static let headTipParts = 6
+  static let headGlowRadius: CGFloat = 36
+  static let headDotRadius: CGFloat = 6.8
+  /// 따뜻한 흰색 선의 주변 빛(#FFC4A3). 다른 색은 고른 색 그대로 번진다.
+  static let warmGlow = UIColor(red: 255 / 255, green: 196 / 255, blue: 163 / 255, alpha: 1)
+  /// 연출이 움직이는 프레임 수. 마지막 경계의 km 글자가 작아질 때까지 그린다.
+  static var endingFrames: Int { Int((max(pulseSeconds, labelBigSeconds) * Double(ClipSpec.fps)).rounded(.up)) }
+
+  static func easeOutCubic(_ t: Double) -> Double {
+    let x = min(1, max(0, t))
+    return 1 - pow(1 - x, 3)
+  }
+
+  /// age: 구간이 켜진 뒤 경과(초, 음수면 아직), hold: 완주 뒤 경과(초, 완주 전 음수).
+  static func state(age: Double, hold: Double) -> (lit: Bool, on: Double, flash: Double, glow: Double, pop: Double, big: Bool) {
+    let lit = age >= 0
+    let flash = lit ? max(0, 1 - age / flashSeconds) : 0
+    let pulse = hold >= 0 ? 1 + pulseBoost * max(0, 1 - hold / pulseSeconds) : 1
+    let pop = lit && age < popSeconds ? 1 + popBoost * sin(.pi * age / popSeconds) : 1
+    return (lit, lit ? easeOutCubic(age / onSeconds) : 0, flash, (1 + flashBoost * flash) * pulse, pop, lit && age < labelBigSeconds)
+  }
+
+  /// 경계의 거리 글자. 0.5km 단위는 소수 한 자리, 나머지는 정수.
+  static func label(endMeters: Double) -> String {
+    let km = (endMeters / 100).rounded() / 10
+    return km == km.rounded() ? "\(Int(km)) km" : String(format: "%.1f km", km)
+  }
+}
+
 // MARK: - 불빛 러너 (§6-2)
 
 /// 미리보기의 src/lib/light-runner.ts와 같은 값과 계산. 한쪽을 바꾸면 다른 쪽도 바꾼다.
@@ -783,15 +834,7 @@ public class RouteRendererModule: Module {
 
   /// 테두리 없이 가장자리로 갈수록 사라지는 빛 번짐(가산 합성). 미리보기의 RadialGradient + blendMode plus와 같다.
   private func fillBloom(at center: CGPoint, radius: CGFloat, core: UIColor, glow: UIColor, coreAlpha: CGFloat, glowAlpha: CGFloat) {
-    guard radius > 0, let ctx = UIGraphicsGetCurrentContext(), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
-    let colors = [core.withAlphaComponent(coreAlpha).cgColor, glow.withAlphaComponent(glowAlpha).cgColor,
-      glow.withAlphaComponent(0).cgColor] as CFArray
-    let locations: [CGFloat] = [0, 0.35, 1]
-    guard let gradient = CGGradient(colorsSpace: space, colors: colors, locations: locations) else { return }
-    ctx.saveGState()
-    ctx.setBlendMode(.plusLighter)
-    ctx.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
-    ctx.restoreGState()
+    fillRadialGlow(at: center, radius: radius, stops: [(core, coreAlpha, 0), (glow, glowAlpha, 0.35), (glow, 0, 1)])
   }
 
   private func strokeCircle(center: CGPoint, radius: CGFloat, width: CGFloat, color: UIColor) {
@@ -817,23 +860,40 @@ public class RouteRendererModule: Module {
   }
 
   // JS segmentMarkerSize·SegmentGlowMarker와 같은 크기와 빛 분포.
-  private func fillSegmentMarker(at point: CGPoint, color: UIColor, widthScale: CGFloat, flash: Double) {
-    let scale = sqrt(widthScale)
-    let radius = 9 * scale * (1 + CGFloat(flash) * 0.12)
-    let coreRadius = 3.2 * scale * (1 + CGFloat(flash) * 0.12)
-    let haloRadius = 26 * scale * (1 + CGFloat(flash) * 0.25)
-    let haloOpacity = 0.24 + CGFloat(flash) * 0.18
-    if let context = UIGraphicsGetCurrentContext(), let gradient = CGGradient(
-      colorsSpace: CGColorSpaceCreateDeviceRGB(),
-      colors: [color.withAlphaComponent(haloOpacity).cgColor, color.withAlphaComponent(0).cgColor] as CFArray,
-      locations: [0, 1]) {
-      context.saveGState()
-      context.drawRadialGradient(gradient, startCenter: point, startRadius: 0,
-        endCenter: point, endRadius: haloRadius, options: [])
-      context.restoreGState()
-    }
-    fillDot(at: point, radius: radius, color: color)
-    fillDot(at: point, radius: coreRadius, color: UIColor.white.withAlphaComponent(0.9))
+  /// 경계 점: 밝은 점 하나와 은은한 빛(가산 합성). 미리보기의 SegmentGlowMarker와 같다.
+  private func fillSegmentMarker(at point: CGPoint, glow: UIColor, core: UIColor, widthScale: CGFloat, pop: Double, isFinish: Bool) {
+    let scale = sqrt(widthScale) * CGFloat(pop)
+    fillRadialGlow(at: point, radius: SegmentLightSpec.markerGlowRadius * scale,
+      stops: [(glow, SegmentLightSpec.markerGlowOpacity, 0), (glow, 0, 1)])
+    fillDot(at: point, radius: (isFinish ? SegmentLightSpec.finishCoreRadius : SegmentLightSpec.markerCoreRadius) * scale, color: core)
+  }
+
+  /// 경계의 km 글자. 경로 변형과 상관없이 늘 똑바로, 같은 크기로 그린다(미리보기도 변형을 되돌려 맞춘다).
+  private func drawSegmentLabel(_ text: String, at point: CGPoint, big: Bool) {
+    let size = big ? SegmentLightSpec.labelBigSize : SegmentLightSpec.labelSmallSize
+    let font = UIFont(name: "Pretendard-Bold", size: size) ?? UIFont.boldSystemFont(ofSize: size)
+    let shadow = NSShadow()
+    shadow.shadowOffset = .zero
+    shadow.shadowBlurRadius = 8
+    shadow.shadowColor = UIColor.black.withAlphaComponent(0.6)
+    let attributes: [NSAttributedString.Key: Any] = [
+      .font: font, .foregroundColor: UIColor.white.withAlphaComponent(big ? 1 : SegmentLightSpec.labelSmallOpacity), .shadow: shadow,
+    ]
+    // 미리보기의 글자 기준선 위치와 맞추려고 글꼴의 위쪽 높이만큼 올려 그린다.
+    let baseline = CGPoint(x: point.x + SegmentLightSpec.labelOffset.x, y: point.y + SegmentLightSpec.labelOffset.y)
+    (text as NSString).draw(at: CGPoint(x: baseline.x, y: baseline.y - font.ascender), withAttributes: attributes)
+  }
+
+  /// 반경 그라데이션 빛(가산 합성). stops는 (색, 불투명도, 위치 0~1).
+  private func fillRadialGlow(at center: CGPoint, radius: CGFloat, stops: [(UIColor, CGFloat, CGFloat)]) {
+    guard radius > 0, let ctx = UIGraphicsGetCurrentContext(), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+    let colors = stops.map { $0.0.withAlphaComponent($0.1).cgColor } as CFArray
+    let locations = stops.map { $0.2 }
+    guard let gradient = CGGradient(colorsSpace: space, colors: colors, locations: locations) else { return }
+    ctx.saveGState()
+    ctx.setBlendMode(.plusLighter)
+    ctx.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+    ctx.restoreGState()
   }
 
   /// 배경을 출력 크기(1080×1920)로 한 번만 크롭·스케일한다(짧은 축 기준 확대 후 중앙 크롭).
@@ -906,7 +966,7 @@ public class RouteRendererModule: Module {
     totalDistance: Double,
     progressFraction: Double,
     holdSeconds: Double,
-    lightingBounds: [(start: Double, end: Double)],
+    lightingBounds: [(start: Double, end: Double, endMeters: Double)],
     drawingOverlay: UIImage?,
     stamp: RenderClipOptionsInput,
     renderer: UIGraphicsImageRenderer
@@ -980,33 +1040,58 @@ public class RouteRendererModule: Module {
         }
 
       case .segmentLighting:
-        // §6-3: 경로 전체가 희미하게 깔린 채 시작, 구간이 하나씩 켜진다.
-        // 완료된 구간은 밝게(+짧은 반짝임), 그리는 중인 구간은 중간 밝기.
+        // §6-3: 경로 전체가 희미하게 깔린 채 시작한다. 그리는 중인 구간은 흐리게 흐르고, 경계를 지나면
+        // 그 구간이 밝아지며 빛이 잠깐 번졌다가 가라앉는다. 마지막 구간이 켜지면 켜진 구간 전체가 한 번 더
+        // 밝아진다. 경계에는 밝은 점 하나와 은은한 빛, km 글자가 남는다(2026-11-30). 수치는 SegmentLightSpec.
         self.strokePath(projectedPoints, color: UIColor.white.withAlphaComponent(0.2), width: 10 * widthScale)
         guard totalDistance > 0 else { return }
+        let isWarm = stamp.routeColor.isEmpty || stamp.routeColor.uppercased() == "#FFF3EC"
+        let segmentGlow = isWarm ? SegmentLightSpec.warmGlow : routeColor
+        let segmentCore = isWarm ? routeColor : self.runnerLightColors(routeColor).core
+        let hold = progressFraction >= 1 ? holdSeconds : -1
+        let routeScale = stamp.transform.scale.isFinite && stamp.transform.scale > 0 ? Double(stamp.transform.scale) : 1
 
-        var completedMarkers: [(point: CGPoint, flash: Double)] = []
-        for bound in lightingBounds {
+        var completedMarkers: [(point: CGPoint, age: Double, label: String?, isFinish: Bool)] = []
+        for (index, bound) in lightingBounds.enumerated() {
           let segStartDist = bound.start * totalDistance
           let segEndDist = bound.end * totalDistance
           if progressFraction <= bound.start { break }
 
-          let done = progressFraction >= bound.end
+          let age = (progressFraction - bound.end) * ClipSpec.drawSeconds + max(0, holdSeconds)
+          let light = SegmentLightSpec.state(age: progressFraction >= bound.end ? age : -1, hold: hold)
           let endDistance = min(segEndDist, progressFraction * totalDistance)
-          let segPoints = self.pointsUpTo(distance: endDistance, projected: projectedPoints, cumulative: cumulativeDistances)
-          let before = self.pointsUpTo(distance: segStartDist, projected: projectedPoints, cumulative: cumulativeDistances)
-          // 경계가 원래 꼭짓점 사이에 있어도 이전 꼭짓점으로 되돌아가지 않는다.
-          var slice = Array(segPoints.dropFirst(before.count - 1))
-          if let start = before.last { slice.insert(start, at: 0) }
-          let justLit = done ? max(0, 1 - (progressFraction - bound.end) * 14) : 0
-          self.strokePath(slice, color: routeColor.withAlphaComponent(done ? 0.95 : 0.5),
-            width: (10 + CGFloat(justLit) * 4) * widthScale,
-            glowRadius: done ? 14 + CGFloat(justLit) * 26 : 0, glowColor: routeGlow)
-          if done, let boundary = segPoints.last { completedMarkers.append((point: boundary.point, flash: justLit * justLit)) }
+          let slice = SegmentedRoute.slice(from: segStartDist, to: endDistance, points: projectedPoints, cumulative: cumulativeDistances)
+          self.strokePath(slice, color: routeColor.withAlphaComponent(CGFloat(0.5 + 0.45 * light.on)),
+            width: (10 + CGFloat(light.flash) * 4) * widthScale,
+            glowRadius: light.lit ? 14 * CGFloat(light.glow) : 0, glowColor: segmentGlow)
+          if light.lit, let boundary = self.pointsUpTo(distance: segEndDist, projected: projectedPoints, cumulative: cumulativeDistances).last {
+            let isFinish = index == lightingBounds.count - 1
+            completedMarkers.append((point: boundary.point, age: age, label: isFinish ? nil : SegmentLightSpec.label(endMeters: bound.endMeters),
+              isFinish: isFinish))
+          }
+        }
+        // 그려지는 선 끝(머리): 끝으로 갈수록 조금씩 밝아지고 둘레는 가장자리 없이 사라지는 작은 빛.
+        if progressFraction < 1 {
+          let tip = SegmentLightSpec.headTipPx * routeScale
+          for part in 0..<SegmentLightSpec.headTipParts {
+            let a = Double(part) / Double(SegmentLightSpec.headTipParts), b = Double(part + 1) / Double(SegmentLightSpec.headTipParts)
+            let piece = SegmentedRoute.slice(from: targetDistance - tip * (1 - a), to: targetDistance - tip * (1 - b),
+              points: projectedPoints, cumulative: cumulativeDistances)
+            self.strokePath(piece, color: segmentCore.withAlphaComponent(CGFloat(0.5 + 0.45 * b)), width: 10 * CGFloat(1 + 0.35 * b) * widthScale,
+              cap: part == SegmentLightSpec.headTipParts - 1 ? .round : .butt)
+          }
+          if let head = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances).last {
+            self.fillRadialGlow(at: head.point, radius: SegmentLightSpec.headGlowRadius * widthScale,
+              stops: [(segmentCore, 0.55, 0), (segmentGlow, 0.3, 0.2), (segmentGlow, 0.09, 0.55), (segmentGlow, 0, 1)])
+            self.fillDot(at: head.point, radius: SegmentLightSpec.headDotRadius * widthScale, color: segmentCore)
+          }
         }
         // 선을 모두 그린 뒤 표시해 다음 구간이 경계 점을 덮지 않게 한다.
         for marker in completedMarkers {
-          self.fillSegmentMarker(at: marker.point, color: routeColor, widthScale: widthScale, flash: marker.flash)
+          let light = SegmentLightSpec.state(age: marker.age, hold: hold)
+          self.fillSegmentMarker(at: marker.point, glow: segmentGlow, core: segmentCore, widthScale: widthScale,
+            pop: light.pop, isFinish: marker.isFinish)
+          if let label = marker.label { self.drawSegmentLabel(label, at: marker.point, big: light.big) }
         }
       }
 
@@ -1741,7 +1826,8 @@ public class RouteRendererModule: Module {
     let unit = segmentUnitMeters(meters)
     let count = preset == .segmentLighting && meters.isFinite && meters > 0 ? Int(ceil(meters / unit)) : 0
     let lightingBounds = (0..<count).map { index in
-      (start: Double(index) * unit / meters, end: min(meters, Double(index + 1) * unit) / meters)
+      (start: Double(index) * unit / meters, end: min(meters, Double(index + 1) * unit) / meters,
+       endMeters: min(meters, Double(index + 1) * unit))
     }
     if FileManager.default.fileExists(atPath: outputURL.path) {
       try? FileManager.default.removeItem(at: outputURL)
@@ -1795,7 +1881,8 @@ public class RouteRendererModule: Module {
       var completedFrame: CVPixelBuffer?
       // 사진 배경은 완주 뒤 장면 하나를 반복한다. 불빛 러너는 마무리(§6-2)가 움직이므로
       // 그 시간만큼 더 그린 뒤의 장면을 반복한다.
-      let stillFrameIndex = ClipSpec.drawFrames + (preset == .lightRunner ? LightRunnerSpec.endingFrames : 0)
+      let stillFrameIndex = ClipSpec.drawFrames + (preset == .lightRunner ? LightRunnerSpec.endingFrames
+        : preset == .segmentLighting ? SegmentLightSpec.endingFrames : 0)
       var frameIndex = 0
       var parallelBatches = 0
       var serialBatches = 0
