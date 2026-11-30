@@ -12,6 +12,7 @@ import CoreGraphics
     precondition(tail.start == 740 && head.end == 1000 && head.width == LightRunnerSpec.cometWidthHead, "Comet spans the trail")
     // 구간 점등: TS segmentLightingState, segmentLabel과 같은 결과.
     precondition(!SegmentLightSpec.state(age: -0.1, hold: -1).lit, "Not lit before the boundary")
+    precondition(abs(SegmentLightSpec.state(age: SegmentLightSpec.onSeconds, hold: -1).on - 1) < 1e-9, "Fully on after onSeconds")
     precondition(abs(SegmentLightSpec.state(age: 0, hold: -1).glow - (1 + SegmentLightSpec.flashBoost)) < 1e-9, "Flash at lighting")
     precondition(abs(SegmentLightSpec.state(age: 5, hold: 0).glow - (1 + SegmentLightSpec.pulseBoost)) < 1e-9, "Pulse at finish")
     precondition(SegmentLightSpec.state(age: 1, hold: -1).big && !SegmentLightSpec.state(age: 1.2, hold: -1).big, "Label shrinks")

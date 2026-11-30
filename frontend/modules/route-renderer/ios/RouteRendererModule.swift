@@ -33,6 +33,25 @@ private enum ClipSpec {
 
 // 불빛 러너(§6-2)와 구간 점등(§6-3)의 수치와 계산은 PresetSpecs.swift에 있다.
 
+/// 구간 점등 km 글자의 글꼴과 그림자(큰 글자, 작은 글자). 영상 하나를 만들 때 한 번만 만들어 프레임끼리 나눠 쓴다.
+private struct SegmentLabelStyle {
+  let big: (attributes: [NSAttributedString.Key: Any], ascender: CGFloat)
+  let small: (attributes: [NSAttributedString.Key: Any], ascender: CGFloat)
+
+  static func make() -> SegmentLabelStyle {
+    let shadow = NSShadow()
+    shadow.shadowOffset = .zero
+    shadow.shadowBlurRadius = 8
+    shadow.shadowColor = UIColor.black.withAlphaComponent(0.6)
+    func look(size: CGFloat, opacity: CGFloat) -> (attributes: [NSAttributedString.Key: Any], ascender: CGFloat) {
+      let font = UIFont(name: "Pretendard-Bold", size: size) ?? UIFont.boldSystemFont(ofSize: size)
+      return ([.font: font, .foregroundColor: UIColor.white.withAlphaComponent(opacity), .shadow: shadow], font.ascender)
+    }
+    return SegmentLabelStyle(big: look(size: SegmentLightSpec.labelBigSize, opacity: 1),
+      small: look(size: SegmentLightSpec.labelSmallSize, opacity: SegmentLightSpec.labelSmallOpacity))
+  }
+}
+
 struct RoutePointInput: Record {
   @Field var latitude: Double = 0
   @Field var longitude: Double = 0
@@ -777,19 +796,11 @@ public class RouteRendererModule: Module {
   }
 
   /// 경계의 km 글자. 경로 변형과 상관없이 늘 똑바로, 같은 크기로 그린다(미리보기도 변형을 되돌려 맞춘다).
-  private func drawSegmentLabel(_ text: String, at point: CGPoint, big: Bool) {
-    let size = big ? SegmentLightSpec.labelBigSize : SegmentLightSpec.labelSmallSize
-    let font = UIFont(name: "Pretendard-Bold", size: size) ?? UIFont.boldSystemFont(ofSize: size)
-    let shadow = NSShadow()
-    shadow.shadowOffset = .zero
-    shadow.shadowBlurRadius = 8
-    shadow.shadowColor = UIColor.black.withAlphaComponent(0.6)
-    let attributes: [NSAttributedString.Key: Any] = [
-      .font: font, .foregroundColor: UIColor.white.withAlphaComponent(big ? 1 : SegmentLightSpec.labelSmallOpacity), .shadow: shadow,
-    ]
+  private func drawSegmentLabel(_ text: String, at point: CGPoint, big: Bool, style: SegmentLabelStyle) {
+    let look = big ? style.big : style.small
     // 미리보기의 글자 기준선 위치와 맞추려고 글꼴의 위쪽 높이만큼 올려 그린다.
     let baseline = CGPoint(x: point.x + SegmentLightSpec.labelOffsetX, y: point.y + SegmentLightSpec.labelOffsetY)
-    (text as NSString).draw(at: CGPoint(x: baseline.x, y: baseline.y - font.ascender), withAttributes: attributes)
+    (text as NSString).draw(at: CGPoint(x: baseline.x, y: baseline.y - look.ascender), withAttributes: look.attributes)
   }
 
   /// 반경 그라데이션 빛(가산 합성). stops는 (색, 불투명도, 위치 0~1).
@@ -875,6 +886,7 @@ public class RouteRendererModule: Module {
     progressFraction: Double,
     holdSeconds: Double,
     lightingBounds: [(start: Double, end: Double, endMeters: Double)],
+    labelStyle: SegmentLabelStyle?,
     drawingOverlay: UIImage?,
     stamp: RenderClipOptionsInput,
     renderer: UIGraphicsImageRenderer
@@ -1002,7 +1014,7 @@ public class RouteRendererModule: Module {
           let light = SegmentLightSpec.state(age: marker.age, hold: hold)
           self.fillSegmentMarker(at: marker.point, glow: segmentGlow, core: segmentCore, lineScale: lineScale,
             routeScale: routeScale, pop: light.pop, isFinish: marker.isFinish)
-          if let label = marker.label { self.drawSegmentLabel(label, at: marker.point, big: light.big) }
+          if let label = marker.label, let labelStyle { self.drawSegmentLabel(label, at: marker.point, big: light.big, style: labelStyle) }
         }
       }
 
@@ -1792,6 +1804,8 @@ public class RouteRendererModule: Module {
       var completedFrame: CVPixelBuffer?
       // 사진 배경은 완주 뒤 장면 하나를 반복한다. 불빛 러너는 마무리(§6-2)가 움직이므로
       // 그 시간만큼 더 그린 뒤의 장면을 반복한다.
+      // km 글자 글꼴과 그림자는 프레임마다 만들지 않고 영상 하나에 한 번만 만든다.
+      let labelStyle = preset == .segmentLighting ? SegmentLabelStyle.make() : nil
       let stillFrameIndex = ClipSpec.drawFrames + (preset == .lightRunner ? LightRunnerSpec.endingFrames(fps: Int(ClipSpec.fps))
         : preset == .segmentLighting ? SegmentLightSpec.endingFrames(fps: Int(ClipSpec.fps)) : 0)
       var frameIndex = 0
@@ -1842,7 +1856,7 @@ public class RouteRendererModule: Module {
                     cumulativeDistances: cumulativeDistances, totalDistance: totalDistance,
                     progressFraction: min(1, Double(batchStart + lane) / Double(ClipSpec.drawFrames)),
                     holdSeconds: max(0, Double(batchStart + lane - ClipSpec.drawFrames) / Double(ClipSpec.fps)),
-                    lightingBounds: lightingBounds, drawingOverlay: drawingOverlay, stamp: stamp, renderer: lanes[lane]
+                    lightingBounds: lightingBounds, labelStyle: labelStyle, drawingOverlay: drawingOverlay, stamp: stamp, renderer: lanes[lane]
                   )
                   slots[lane].rasterSeconds = CFAbsoluteTimeGetCurrent() - rasterStart
                   try job.checkCancellation()

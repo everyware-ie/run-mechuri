@@ -8,6 +8,14 @@ const PRETENDARD_BOLD = require('@/assets/fonts/Pretendard-Bold.otf');
 
 let loaded: SkTypeface | null = null;
 let loading: Promise<SkTypeface | null> | null = null;
+// 글꼴을 기다리는 화면들. 첫 읽기가 실패해도 나중에 다른 화면이 읽어 내면 함께 받는다.
+const listeners = new Set<(face: SkTypeface) => void>();
+
+/** 글꼴이 읽히면 알려 준다. 돌려받은 함수로 그만 받는다. */
+export function onSegmentLabelTypeface(listener: (face: SkTypeface) => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 /** 글꼴을 한 번만 읽는다. 실패하면 다음 호출에서 다시 시도한다. */
 export function loadSegmentLabelTypeface(): Promise<SkTypeface | null> {
@@ -16,7 +24,8 @@ export function loadSegmentLabelTypeface(): Promise<SkTypeface | null> {
     loading = loadData(PRETENDARD_BOLD, data => Skia.Typeface.MakeFreeTypeFaceFromData(data))
       .then(face => {
         loaded = face;
-        if (!face) loading = null;
+        if (face) listeners.forEach(listener => listener(face));
+        else loading = null;
         return face;
       })
       .catch(() => {
@@ -31,6 +40,7 @@ export function loadSegmentLabelTypeface(): Promise<SkTypeface | null> {
 export function resetSegmentLabelTypefaceForTest() {
   loaded = null;
   loading = null;
+  listeners.clear();
 }
 
 /** enabled일 때만 글꼴을 쓴다. 읽기 전에는 null이라 글자를 그리지 않는다. */
@@ -39,8 +49,9 @@ export function useSegmentLabelFont(enabled: boolean): SkFont | null {
   useEffect(() => {
     if (!enabled || face) return;
     let alive = true;
+    const unsubscribe = onSegmentLabelTypeface(next => { if (alive) setFace(next); });
     loadSegmentLabelTypeface().then(next => { if (alive && next) setFace(next); });
-    return () => { alive = false; };
+    return () => { alive = false; unsubscribe(); };
   }, [enabled, face]);
   return useMemo(() => (enabled && face ? Skia.Font(face, SEGMENT_LIGHT.labelBigSize) : null), [enabled, face]);
 }

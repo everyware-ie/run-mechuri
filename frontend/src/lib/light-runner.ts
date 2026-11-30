@@ -2,7 +2,7 @@
 // Swift 렌더러(modules/route-renderer/ios/PresetSpecs.swift)가 같은 이름, 같은 값을 쓴다(preset-spec-parity.test.ts).
 // 수치는 1080×1920 캔버스 기준. 디자인 근거는 docs/product/features/light-runner-refinement.md.
 export const LIGHT_RUNNER = {
-  /** 최근 잔광(혜성 꼬리) 길이. 경로 길이와 상관없이 화면에서 같은 크기로 따라가게 픽셀로 고정한다. */
+  /** 최근 잔광(혜성 꼬리) 길이. 경로 길이와 상관없이 같은 크기로 따라가게 픽셀로 고정한다(경로 크기 1배 기준, 경로 크기는 따른다). */
   hotTrailPx: 260,
   /** 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다. */
   cometSegments: 6,

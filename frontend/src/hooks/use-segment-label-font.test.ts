@@ -1,4 +1,4 @@
-import { loadSegmentLabelTypeface, resetSegmentLabelTypefaceForTest } from './use-segment-label-font';
+import { loadSegmentLabelTypeface, onSegmentLabelTypeface, resetSegmentLabelTypefaceForTest } from './use-segment-label-font';
 
 // jest.mock은 import보다 먼저 적용된다(babel-jest가 끌어올림).
 const mockLoadData = jest.fn();
@@ -28,5 +28,16 @@ describe('구간 점등 km 글자 글꼴', () => {
     await expect(loadSegmentLabelTypeface()).resolves.toBeNull();
     await expect(loadSegmentLabelTypeface()).resolves.toEqual({ id: 'face' });
     expect(mockLoadData).toHaveBeenCalledTimes(2);
+  });
+
+  test('첫 읽기가 실패해 기다리던 화면도 나중에 읽힌 글꼴을 받는다', async () => {
+    const waiting = jest.fn();
+    const unsubscribe = onSegmentLabelTypeface(waiting);
+    mockLoadData.mockRejectedValueOnce(new Error('asset missing')).mockResolvedValueOnce({ id: 'face' });
+    await loadSegmentLabelTypeface();
+    expect(waiting).not.toHaveBeenCalled();
+    await loadSegmentLabelTypeface();
+    expect(waiting).toHaveBeenCalledWith({ id: 'face' });
+    unsubscribe();
   });
 });
