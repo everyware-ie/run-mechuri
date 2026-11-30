@@ -31,6 +31,53 @@ private enum ClipSpec {
   static let marginRatio: CGFloat = 0.08
 }
 
+// MARK: - 불빛 러너 (§6-2)
+
+/// 미리보기의 src/lib/light-runner.ts와 같은 값과 계산. 한쪽을 바꾸면 다른 쪽도 바꾼다.
+/// 수치는 1080×1920 캔버스 기준. 근거: docs/product/features/light-runner-refinement.md
+private enum LightRunnerSpec {
+  static let hotTrailPx: Double = 260
+  static let cometSegments = 6
+  static let cometWidthTail: CGFloat = 4
+  static let cometWidthHead: CGFloat = 12
+  static let cometOpacityTail: CGFloat = 0.3
+  static let headRadius: CGFloat = 36
+  static let sweepHeadRadius: CGFloat = 28
+  static let sweepSeconds: Double = 0.9
+  static let ringSeconds: Double = 0.8
+  static let ringRadiusFrom: CGFloat = 24
+  static let ringRadiusTo: CGFloat = 216
+  static let ringWidth: CGFloat = 6.4
+  static let ringOpacity: CGFloat = 0.6
+  static let endDotRadius: CGFloat = 10.4
+  /// 마무리가 움직이는 프레임 수. 사진 배경 영상은 이만큼 더 그린 뒤 장면을 반복한다.
+  static var endingFrames: Int { Int((max(sweepSeconds, ringSeconds) * Double(ClipSpec.fps)).rounded(.up)) }
+
+  static func easeOutCubic(_ t: Double) -> Double {
+    let x = min(1, max(0, t))
+    return 1 - pow(1 - x, 3)
+  }
+
+  /// front: 밝아진 구간의 시작(경로 비율, 1이면 아직, 0이면 전체). ring: 빛 고리 진행(0~1).
+  static func ending(holdSeconds: Double) -> (front: Double, ring: Double) {
+    let hold = max(0, holdSeconds)
+    return (1 - easeOutCubic(hold / sweepSeconds), min(1, hold / ringSeconds))
+  }
+
+  static func ring(_ progress: Double) -> (radius: CGFloat, opacity: CGFloat) {
+    let k = min(1, max(0, progress))
+    return (ringRadiusFrom + (ringRadiusTo - ringRadiusFrom) * CGFloat(easeOutCubic(k)), k >= 1 ? 0 : ringOpacity * CGFloat(1 - k))
+  }
+
+  /// 혜성 꼬리의 index번째 조각(0이 뒤 끝). 거리는 캔버스 픽셀이고 trailLength는 꼬리 전체 길이.
+  static func cometSegment(_ index: Int, headDistance: Double, trailLength: Double) -> (start: Double, end: Double, width: CGFloat, opacity: CGFloat) {
+    let a = Double(index) / Double(cometSegments), b = Double(index + 1) / Double(cometSegments)
+    return (max(0, headDistance - trailLength * (1 - a)), max(0, headDistance - trailLength * (1 - b)),
+      cometWidthTail + (cometWidthHead - cometWidthTail) * CGFloat(b),
+      cometOpacityTail + (1 - cometOpacityTail) * CGFloat(b))
+  }
+}
+
 struct RoutePointInput: Record {
   @Field var latitude: Double = 0
   @Field var longitude: Double = 0
@@ -709,7 +756,8 @@ public class RouteRendererModule: Module {
     strokePath(points.map { RouteVertex(point: $0, segment: 0) }, color: color, width: width, glowRadius: glowRadius, glowColor: glowColor)
   }
 
-  private func strokePath(_ points: [RouteVertex], color: UIColor, width: CGFloat, glowRadius: CGFloat = 0, glowColor: UIColor? = nil) {
+  private func strokePath(_ points: [RouteVertex], color: UIColor, width: CGFloat, glowRadius: CGFloat = 0, glowColor: UIColor? = nil,
+    cap: CGLineCap = .round) {
     guard points.count >= 2 else { return }
     let path = UIBezierPath()
     path.move(to: points[0].point)
@@ -718,7 +766,7 @@ public class RouteRendererModule: Module {
       else { path.addLine(to: points[index].point) }
     }
     path.lineWidth = width
-    path.lineCapStyle = .round
+    path.lineCapStyle = cap
     path.lineJoinStyle = .round
 
     guard let ctx = UIGraphicsGetCurrentContext(), glowRadius > 0 else {
@@ -731,6 +779,26 @@ public class RouteRendererModule: Module {
     color.setStroke()
     path.stroke()
     ctx.restoreGState()
+  }
+
+  /// 테두리 없이 가장자리로 갈수록 사라지는 빛 번짐(가산 합성). 미리보기의 RadialGradient + blendMode plus와 같다.
+  private func fillBloom(at center: CGPoint, radius: CGFloat, core: UIColor, glow: UIColor, coreAlpha: CGFloat, glowAlpha: CGFloat) {
+    guard radius > 0, let ctx = UIGraphicsGetCurrentContext(), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return }
+    let colors = [core.withAlphaComponent(coreAlpha).cgColor, glow.withAlphaComponent(glowAlpha).cgColor,
+      glow.withAlphaComponent(0).cgColor] as CFArray
+    let locations: [CGFloat] = [0, 0.35, 1]
+    guard let gradient = CGGradient(colorsSpace: space, colors: colors, locations: locations) else { return }
+    ctx.saveGState()
+    ctx.setBlendMode(.plusLighter)
+    ctx.drawRadialGradient(gradient, startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
+    ctx.restoreGState()
+  }
+
+  private func strokeCircle(center: CGPoint, radius: CGFloat, width: CGFloat, color: UIColor) {
+    let circle = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+    circle.lineWidth = width
+    color.setStroke()
+    circle.stroke()
   }
 
   private func fillDot(at point: CGPoint, radius: CGFloat, color: UIColor, glowRadius: CGFloat = 0, glowColor: UIColor? = nil) {
@@ -837,6 +905,7 @@ public class RouteRendererModule: Module {
     cumulativeDistances: [Double],
     totalDistance: Double,
     progressFraction: Double,
+    holdSeconds: Double,
     lightingBounds: [(start: Double, end: Double)],
     drawingOverlay: UIImage?,
     stamp: RenderClipOptionsInput,
@@ -862,8 +931,10 @@ public class RouteRendererModule: Module {
         let coloredLight = !stamp.routeColor.isEmpty && stamp.routeColor.uppercased() != "#FFF3EC"
         let light = self.runnerLightColors(routeColor)
         let runnerGlow = coloredLight ? light.glow : routeGlow
-        // §6-2: 옅은 전체 경로 + 지나온 길(중간 밝기, 옅은 글로우) + 최근 6%(핫 트레일) +
-        // 머리 발광 점. 끝점에 닿는 순간 경로 전체가 밝아진다.
+        let coreColor = coloredLight ? light.core : routeColor
+        // §6-2: 옅은 전체 경로 + 지나온 길(중간 밝기, 옅은 글로우) + 최근 잔광(혜성 꼬리) +
+        // 테두리 없는 머리 빛 번짐. 끝점에 닿으면 빛이 경로를 거꾸로 훑으며 밝아지고
+        // 끝점에서 빛 고리가 한 번 퍼진다(2026-11-30). 수치는 src/lib/light-runner.ts와 같다.
         self.strokePath(projectedPoints, color: UIColor.white.withAlphaComponent(0.2), width: 5 * widthScale)
         let traveled = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
         // 목업의 "지나온 길" 레이어에도 옅은 글로우가 있다 — 처음 옮길 때 빠뜨렸던 부분.
@@ -871,19 +942,41 @@ public class RouteRendererModule: Module {
 
         let isComplete = progressFraction >= 1
         if !isComplete {
-          // 목업(2026-08-04)의 "최근 46점" 잔광을 거리 기준으로 옮긴 값(v0 근사,
-          // route-preview.tsx와 동일한 6% 값 — TS 쪽 주석 참고).
-          let hotStartDistance = max(0, targetDistance - totalDistance * 0.06)
-          let before = self.pointsUpTo(distance: hotStartDistance, projected: projectedPoints, cumulative: cumulativeDistances)
-          let hotTrail = Array(traveled.dropFirst(max(0, before.count - 1)))
+          // 최근 잔광 길이는 미리보기와 같이 픽셀로 고정한다(2026-11-30, 이전에는 총 거리의 6%).
+          // 미리보기는 사용자 크기 변형을 그림 전체에 적용하고 영상은 좌표에 미리 적용하므로 크기 배율을 곱한다.
+          let routeScale = stamp.transform.scale.isFinite && stamp.transform.scale > 0 ? Double(stamp.transform.scale) : 1
+          let trailLength = LightRunnerSpec.hotTrailPx * routeScale
+          let hotTrail = SegmentedRoute.slice(from: targetDistance - trailLength, to: targetDistance,
+            points: projectedPoints, cumulative: cumulativeDistances)
           self.strokePath(hotTrail, color: routeColor, width: 10 * widthScale, glowRadius: 14, glowColor: runnerGlow)
-          if coloredLight { self.strokePath(hotTrail, color: light.core, width: 3.4 * widthScale) }
+          for index in 0..<LightRunnerSpec.cometSegments {
+            let part = LightRunnerSpec.cometSegment(index, headDistance: targetDistance, trailLength: trailLength)
+            let piece = SegmentedRoute.slice(from: part.start, to: part.end, points: projectedPoints, cumulative: cumulativeDistances)
+            self.strokePath(piece, color: coreColor.withAlphaComponent(part.opacity), width: part.width * widthScale,
+              cap: index == LightRunnerSpec.cometSegments - 1 ? .round : .butt)
+          }
           if let head = traveled.last {
-            self.fillDot(at: head.point, radius: 8 * widthScale, color: coloredLight ? light.core : .white, glowRadius: 14, glowColor: runnerGlow)
+            self.fillBloom(at: head.point, radius: LightRunnerSpec.headRadius * widthScale, core: coreColor, glow: runnerGlow,
+              coreAlpha: 0.75, glowAlpha: 0.45)
           }
         } else {
-          self.strokePath(projectedPoints, color: routeColor, width: 14 * widthScale, glowRadius: 14, glowColor: runnerGlow)
-          if coloredLight { self.strokePath(projectedPoints, color: light.core, width: 4.3 * widthScale) }
+          let ending = LightRunnerSpec.ending(holdSeconds: holdSeconds)
+          let bright = SegmentedRoute.slice(from: totalDistance * ending.front, to: totalDistance,
+            points: projectedPoints, cumulative: cumulativeDistances)
+          self.strokePath(bright, color: routeColor, width: 14 * widthScale, glowRadius: 14, glowColor: runnerGlow)
+          if coloredLight { self.strokePath(bright, color: light.core, width: 4.3 * widthScale) }
+          if ending.front > 0.001, let front = bright.first {
+            self.fillBloom(at: front.point, radius: LightRunnerSpec.sweepHeadRadius * widthScale, core: coreColor, glow: runnerGlow,
+              coreAlpha: 0.6, glowAlpha: 0.36)
+          }
+          if let end = projectedPoints.last {
+            let ring = LightRunnerSpec.ring(ending.ring)
+            if ring.opacity > 0 {
+              self.strokeCircle(center: end.point, radius: ring.radius, width: LightRunnerSpec.ringWidth,
+                color: runnerGlow.withAlphaComponent(ring.opacity))
+            }
+            self.fillDot(at: end.point, radius: LightRunnerSpec.endDotRadius * widthScale, color: coreColor)
+          }
         }
 
       case .segmentLighting:
@@ -1700,6 +1793,9 @@ public class RouteRendererModule: Module {
       let size = CGSize(width: ClipSpec.width, height: ClipSpec.height)
       var renderers = [UIGraphicsImageRenderer(size: size)]
       var completedFrame: CVPixelBuffer?
+      // 사진 배경은 완주 뒤 장면 하나를 반복한다. 불빛 러너는 마무리(§6-2)가 움직이므로
+      // 그 시간만큼 더 그린 뒤의 장면을 반복한다.
+      let stillFrameIndex = ClipSpec.drawFrames + (preset == .lightRunner ? LightRunnerSpec.endingFrames : 0)
       var frameIndex = 0
       var parallelBatches = 0
       var serialBatches = 0
@@ -1710,7 +1806,7 @@ public class RouteRendererModule: Module {
           guard writer.status == .writing else { throw writer.error ?? RouteRendererError.encodingFailed }
           let batchStart = frameIndex
           let isHoldingStill = videoSource == nil && completedFrame != nil
-          let remainingToDraw = (videoSource == nil ? ClipSpec.drawFrames + 1 : ClipSpec.totalFrames) - frameIndex
+          let remainingToDraw = (videoSource == nil ? stillFrameIndex + 1 : ClipSpec.totalFrames) - frameIndex
           // 영상 압축 픽셀 차이는 제품 적용 노트에 기록하고, 자원 상황에 따라 직렬 전환한다.
           let canRenderParallel = budget.allowsParallel
           let count = isHoldingStill ? 1 : min(canRenderParallel ? 2 : 1, remainingToDraw)
@@ -1747,6 +1843,7 @@ public class RouteRendererModule: Module {
                     preset: preset, background: scenes[lane], projectedPoints: projectedPoints,
                     cumulativeDistances: cumulativeDistances, totalDistance: totalDistance,
                     progressFraction: min(1, Double(batchStart + lane) / Double(ClipSpec.drawFrames)),
+                    holdSeconds: max(0, Double(batchStart + lane - ClipSpec.drawFrames) / Double(ClipSpec.fps)),
                     lightingBounds: lightingBounds, drawingOverlay: drawingOverlay, stamp: stamp, renderer: lanes[lane]
                   )
                   slots[lane].rasterSeconds = CFAbsoluteTimeGetCurrent() - rasterStart
@@ -1792,7 +1889,7 @@ public class RouteRendererModule: Module {
               rasterSeconds += slot.rasterSeconds
               copySeconds += slot.copySeconds
             }
-            if videoSource == nil, index == ClipSpec.drawFrames { completedFrame = buffer }
+            if videoSource == nil, index == stillFrameIndex { completedFrame = buffer }
             slot.buffer = nil
             if index % 6 == 0 { reportProgress(index, job: job) }
           }

@@ -3,7 +3,8 @@ import { EMPTY_HAND_DRAWING, handDrawingBounds, type HandStroke } from '@/lib/ha
 import { SegmentGlowMarker } from './segment-glow-marker';
 import { lightingDistanceMeters, lightingSegments, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, type RouteStyle } from '@/lib/editor-style';
-import { Blur, Canvas, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, useImage } from '@shopify/react-native-skia';
+import { LIGHT_RUNNER } from '@/lib/light-runner';
+import { Blur, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, useImage } from '@shopify/react-native-skia';
 import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Defs, FeGaussianBlur, FeMerge, FeMergeNode, Filter, Svg } from 'react-native-svg';
@@ -115,6 +116,10 @@ export const RouteThumbnail = memo(function RouteThumbnail({
           </Path>
           {preset === 'light-runner' && light.colored && <Path path={path} style="stroke"
             strokeWidth={3.1 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
+          {/* §6-2 마무리 뒤 끝점에 남는 작은 점(미리보기·영상과 같은 크기). */}
+          {preset === 'light-runner' && projected.length > 0 && <Circle cx={projected[projected.length - 1].x}
+            cy={projected[projected.length - 1].y} r={LIGHT_RUNNER.endDotRadius * lineStyle.widthScale}
+            color={light.colored ? light.core : lineStyle.color} />}
           {markers.map((point, index) => point && <SegmentGlowMarker key={index} point={point}
             color={lineStyle.color} {...(index === markers.length - 1 ? finishMarkerSize : markerSize)} />)}
         </Group>

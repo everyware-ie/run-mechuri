@@ -4,11 +4,12 @@ import { SegmentGlowMarker } from './segment-glow-marker';
 import { lightingDistanceMeters, lightingSegments, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { buildPaceTimeline, paceAtProgress } from '@/lib/pace-timeline';
+import { cometSegment, LIGHT_RUNNER, lightRunnerEnding, lightRunnerRing, withAlpha } from '@/lib/light-runner';
 import { captionLines, captionMetrics, freeCaptionLines, freeCaptionMetrics, normalizeCaption } from '@/lib/caption-layout';
 import { captionItems, isFreeCaption } from '@/lib/stamp-caption';
 import { estimateOneLineTextWidth, estimateStampTextWidth, fitStampColumns } from '@/lib/stamp-columns';
 import { useIsFocused } from 'expo-router';
-import { Canvas, Circle, DashPathEffect, Group, Path, RoundedRect, Shadow, Skia } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, Group, Path, RadialGradient, RoundedRect, Shadow, Skia, vec } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { AppState, View } from 'react-native';
 import Reanimated, {
@@ -671,6 +672,15 @@ function useUIThreadProgress(
   playing: boolean,
   onProgressSample: (progress: number) => void
 ) {
+  return useUIThreadClock(isInteracting, playing, onProgressSample).progress;
+}
+
+// 진행률과 함께 경과 시간(초)도 낸다. 불빛 러너의 마무리(§6-2)는 완주 뒤 시간을 쓴다.
+function useUIThreadClock(
+  isInteracting: boolean,
+  playing: boolean,
+  onProgressSample: (progress: number) => void
+) {
   const elapsed = useSharedValue(0);
   const progress = useDerivedValue(() => Math.min(elapsed.value / DRAW_SECONDS, 1));
 
@@ -720,7 +730,7 @@ function useUIThreadProgress(
     }
   );
 
-  return progress;
+  return { progress, elapsed };
 }
 
 // 실기기 피드백(2026-09-01) "html처럼 부드럽지 않다, 앱의 한계냐" — 한계가 아니라
@@ -761,70 +771,116 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
   const light = runnerLightColors(lineStyle.color);
-  const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
   const targetDistance = useDerivedValue(() => totalDistance * progress.value);
+  const widthScale = lineStyle.widthScale;
+  const coreColor = light.colored ? light.core : lineStyle.color;
 
   // 잔광 길이는 "총 거리의 비율"이 아니라 캔버스 픽셀 고정값을 쓴다(2026-09,
   // 실기기 피드백 — 머리 점은 매끄러운데 뒤따르는 잔광이 끊겨 보인다는 것). 경로마다
   // 총 캔버스 길이(굴곡·왕복 여부)가 달라서 "총 거리의 10%"는 경로마다 실제 화면
-  // 픽셀 길이가 들쭉날쭉했다 — 고정 길이면 항상 같은 크기로 따라간다.
-  const HOT_TRAIL_LENGTH_PX = 260;
+  // 픽셀 길이가 들쭉날쭉했다 — 고정 길이면 항상 같은 크기로 따라간다. 영상(Swift)도 같은 값.
   const hotStartFraction = useDerivedValue(() => {
-    return totalDistance > 0 ? Math.max(0, targetDistance.value - HOT_TRAIL_LENGTH_PX) / totalDistance : 0;
+    return totalDistance > 0 ? Math.max(0, targetDistance.value - LIGHT_RUNNER.hotTrailPx) / totalDistance : 0;
   });
   const headX = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.x ?? 0);
   const headY = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.y ?? 0);
-  // 완주(progress===1) 시점에 잔광·머리 점 → 굵은 정지 글로우로 층이 바뀐다. 매 프레임
-  // 바뀌는 값이 아니라 두 상태 사이 전환이라, 엘리먼트를 마운트/언마운트하는 대신(그러면
-  // React 리렌더가 다시 필요해진다) opacity로 켜고 끈다 — 항상 같은 엘리먼트 트리를 유지.
-  const runningOpacity = useDerivedValue(() => (progress.value >= 1 ? 0 : 1));
-  const coreStartFraction = useDerivedValue(() => progress.value >= 1 ? 0 : hotStartFraction.value);
-  const completeOpacity = useDerivedValue(() => (progress.value >= 1 ? 1 : 0));
+  const headCenter = useDerivedValue(() => vec(headX.value, headY.value));
+  // 완주(progress===1) 시점에 잔광·머리 → 마무리 층으로 바뀐다. 매 프레임 바뀌는 값이
+  // 아니라 두 상태 사이 전환이라, 엘리먼트를 마운트/언마운트하는 대신(그러면 React
+  // 리렌더가 다시 필요해진다) opacity로 켜고 끈다 — 항상 같은 엘리먼트 트리를 유지.
+  const runningOpacity = useDerivedValue<number>(() => (progress.value >= 1 ? 0 : 1));
+  const completeOpacity = useDerivedValue<number>(() => (progress.value >= 1 ? 1 : 0));
+
+  // §6-2 마무리(2026-11-30): 끝점에 닿으면 빛이 경로를 거꾸로 훑으며 밝아지고 끝점에서
+  // 빛 고리가 한 번 퍼진다. 정지 상태(재생 전·재생 끝)는 마무리가 끝난 모습이다.
+  const holdSeconds = useDerivedValue(() => playing ? Math.max(0, elapsed.value - DRAW_SECONDS) : HOLD_SECONDS, [playing]);
+  const ending = useDerivedValue(() => lightRunnerEnding(holdSeconds.value));
+  const brightStart = useDerivedValue(() => (progress.value >= 1 ? ending.value.front : 1));
+  const sweepOpacity = useDerivedValue(() => (progress.value >= 1 && ending.value.front > 0.001 ? 1 : 0));
+  const sweepX = useDerivedValue(() => pointAtDistance(totalDistance * brightStart.value, projected, cumulative)?.x ?? 0);
+  const sweepY = useDerivedValue(() => pointAtDistance(totalDistance * brightStart.value, projected, cumulative)?.y ?? 0);
+  const sweepCenter = useDerivedValue(() => vec(sweepX.value, sweepY.value));
+  const ringRadius = useDerivedValue(() => lightRunnerRing(ending.value.ring).radius);
+  const ringOpacity = useDerivedValue(() => (progress.value >= 1 ? lightRunnerRing(ending.value.ring).opacity : 0));
+  const endPoint = projected[projected.length - 1] ?? { x: 0, y: 0 };
+  const headColors = [withAlpha(coreColor, 0.75), withAlpha(light.glow, 0.45), withAlpha(light.glow, 0)];
+  const sweepColors = [withAlpha(coreColor, 0.6), withAlpha(light.glow, 0.36), withAlpha(light.glow, 0)];
 
   return (
     <Group>
-      <Path path={rawFullPath} style="stroke" strokeWidth={4.5 * lineStyle.widthScale} color={GHOST} />
-      <Path path={fullPath} style="stroke" strokeWidth={7 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={BASE} />
+      <Path path={rawFullPath} style="stroke" strokeWidth={4.5 * widthScale} color={GHOST} />
+      <Path path={fullPath} style="stroke" strokeWidth={7 * widthScale} strokeCap="round" strokeJoin="round" color={BASE} />
       <Path
         path={fullPath}
         start={0}
         end={progress}
         style="stroke"
-        strokeWidth={9 * lineStyle.widthScale}
+        strokeWidth={9 * widthScale}
         strokeCap="round"
         strokeJoin="round"
         color={lineStyle.color + '99'}>
         <Shadow dx={0} dy={0} blur={30 * blurScale} color={light.glow} />
       </Path>
+      {/* 최근 잔광의 빛. 그 위에 머리 쪽으로 굵고 밝아지는 혜성 꼬리를 얹는다. */}
       <Path
         path={fullPath}
         start={hotStartFraction}
         end={progress}
         style="stroke"
-        strokeWidth={12 * lineStyle.widthScale}
+        strokeWidth={10 * widthScale}
         strokeCap="round"
         strokeJoin="round"
         color={lineStyle.color}
         opacity={runningOpacity}>
         <Shadow dx={0} dy={0} blur={60 * blurScale} color={light.glow} />
       </Path>
+      {Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, index) => (
+        <CometSegment key={index} index={index} targetDistance={targetDistance} totalDistance={totalDistance}
+          fullPath={fullPath} color={coreColor} widthScale={widthScale} visible={runningOpacity} />
+      ))}
+      {/* 마무리: 거꾸로 훑으며 밝아지는 선. 훑기가 끝나면 경로 전체가 밝다. */}
       <Path
         path={fullPath}
+        start={brightStart}
+        end={1}
         style="stroke"
-        strokeWidth={13 * lineStyle.widthScale}
+        strokeWidth={13 * widthScale}
         strokeCap="round"
         strokeJoin="round"
         color={lineStyle.color}
         opacity={completeOpacity}>
         <Shadow dx={0} dy={0} blur={60 * blurScale} color={light.glow} />
       </Path>
-      {light.colored && <Path path={fullPath} start={coreStartFraction} end={progress}
-        style="stroke" strokeWidth={4 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
-      <Circle cx={headX} cy={headY} r={16 * lineStyle.widthScale} color={light.colored ? light.core : '#FFFFFF'} opacity={runningOpacity}>
-        <Shadow dx={0} dy={0} blur={80 * blurScale} color={light.glow} />
+      {light.colored && <Path path={fullPath} start={brightStart} end={1} opacity={completeOpacity}
+        style="stroke" strokeWidth={4 * widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
+      {/* 머리: 테두리 없이 가장자리로 갈수록 사라지는 작은 빛 번짐 */}
+      <Circle cx={headX} cy={headY} r={LIGHT_RUNNER.headRadius * widthScale} opacity={runningOpacity} blendMode="plus">
+        <RadialGradient c={headCenter} r={LIGHT_RUNNER.headRadius * widthScale} colors={headColors} positions={[0, 0.35, 1]} />
       </Circle>
+      <Circle cx={sweepX} cy={sweepY} r={LIGHT_RUNNER.sweepHeadRadius * widthScale} opacity={sweepOpacity} blendMode="plus">
+        <RadialGradient c={sweepCenter} r={LIGHT_RUNNER.sweepHeadRadius * widthScale} colors={sweepColors} positions={[0, 0.35, 1]} />
+      </Circle>
+      <Circle cx={endPoint.x} cy={endPoint.y} r={ringRadius} style="stroke" strokeWidth={LIGHT_RUNNER.ringWidth}
+        color={light.glow} opacity={ringOpacity} />
+      <Circle cx={endPoint.x} cy={endPoint.y} r={LIGHT_RUNNER.endDotRadius * widthScale} color={coreColor} opacity={completeOpacity} />
     </Group>
   );
+});
+
+// 혜성 꼬리 한 조각. 조각마다 자식 컴포넌트로 둬 훅 호출 수를 고정한다.
+// 반투명 조각이 겹쳐 진해지지 않게 머리 쪽 끝 조각만 둥근 끝으로 그린다.
+const CometSegment = memo(function CometSegment({ index, targetDistance, totalDistance, fullPath, color, widthScale, visible }: {
+  index: number; targetDistance: SharedValue<number>; totalDistance: number; fullPath: ReturnType<typeof skPath>;
+  color: string; widthScale: number; visible: SharedValue<number>;
+}) {
+  const shape = cometSegment(index, 0);
+  const start = useDerivedValue(() => totalDistance > 0 ? cometSegment(index, targetDistance.value).start / totalDistance : 0, [index, totalDistance]);
+  const end = useDerivedValue(() => totalDistance > 0 ? cometSegment(index, targetDistance.value).end / totalDistance : 0, [index, totalDistance]);
+  const opacity = useDerivedValue(() => visible.value * shape.opacity, [shape.opacity]);
+  const isHead = index === LIGHT_RUNNER.cometSegments - 1;
+  return <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={shape.width * widthScale}
+    strokeCap={isHead ? 'round' : 'butt'} strokeJoin="round" color={color} opacity={opacity} />;
 });
 
 // 각 구간을 자식 컴포넌트로 둬 훅 호출 수를 고정하고 긴 기록도 끝까지 그린다.
