@@ -3,7 +3,7 @@ title: 러닝 드로잉 MVP 제품 요구 문서 (PRD)
 product: running
 type: prd
 status: draft
-updated: 2026-11-21
+updated: 2026-11-30
 related: [../../decisions/2026-08-18-native-ios-and-mvp-scope.md, ../../decisions/2026-08-25-react-native-expo-stack.md, ../../decisions/2026-09-01-frd-over-mockup.md]
 code_repo: https://github.com/everyware-ie/run-mechuri
 ---
@@ -318,7 +318,7 @@ code_repo: https://github.com/everyware-ie/run-mechuri
 
 | 프리셋 | 표현 | 어울리는 코스 |
 |---|---|---|
-| **불빛 러너** ✅ | 빛이 경로를 달리고 지나온 길에 잔광이 남는다. 출발점에 닿는 순간 전체가 밝아진다 | 닫힌 고리 |
+| **불빛 러너** ✅ | 빛이 경로를 달리고 지나온 길에 잔광이 남는다. 끝점에 닿으면 빛이 경로를 거꾸로 훑으며 전체가 밝아진다 ([FRD §6-2](../frd/route-rendering.md#6-2-불빛-러너)) | 닫힌 고리 |
 | **구간 점등** ✅ | 기록 거리에 따라 0.5·1·2·5km 단위로 구간이 켜지고 경계 점이 남는다 ([FRD §6-3](../frd/route-rendering.md#6-3-구간-점등)) | 도심, 복잡한 경로 |
 | **기본 경로 그림** ✅ | 경로가 처음부터 그려져 나간다 | 기본값 |
 | 페이스 색상 | 빠른 구간은 뜨겁게, 느린 구간은 차갑게 | 인터벌, 언덕 |
