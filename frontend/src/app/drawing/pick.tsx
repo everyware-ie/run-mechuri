@@ -158,7 +158,7 @@ export default function PickScreen() {
         {background === PHOTO_BACKGROUND && photo && (
           <>
             <Text style={styles.label}>보일 부분 고르기</Text>
-            <Text style={styles.note}>사진을 눌러 칸에 보일 중심을 정해요. 같은 선택이 세 배치에 모두 쓰여요.</Text>
+            <Text style={styles.note}>사진을 눌러 칸에 보일 중심을 정해요. 같은 선택이 두 배치에 모두 쓰여요.</Text>
             <Pressable
               onPress={(e) => setCrop({
                 x: Math.max(0, Math.min(1, e.nativeEvent.locationX / previewWidth)),

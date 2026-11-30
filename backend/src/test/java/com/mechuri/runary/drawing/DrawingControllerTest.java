@@ -143,7 +143,7 @@ class DrawingControllerTest {
         for (int i = 0; i < 4; i++) {
             t[i] = login("d-lock-" + i);
         }
-        String board = newBoard(t[0], "COLS_4");
+        String board = newBoard(t[0], "ROWS_4");
         for (int i = 1; i < 4; i++) {
             join(t[i], board);
         }

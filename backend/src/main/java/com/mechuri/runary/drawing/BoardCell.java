@@ -24,7 +24,7 @@ class BoardCell {
     @Column(nullable = false, length = 36)
     private String boardId;
 
-    // 0~3. 2×2는 왼쪽 위부터 오른쪽으로, 세로 4행은 위부터, 가로 4열은 왼쪽부터
+    // 0~3. 2×2는 왼쪽 위부터 오른쪽으로, 세로 4행은 위부터
     @Column(nullable = false)
     private int slot;
 

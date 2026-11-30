@@ -64,10 +64,9 @@ function CellContent({ layout, cell, token, width, height, frameScale, rect, pro
   if (cell.hidden || !cell.record) {
     return <View style={[styles.fill, styles.empty]}><Text style={styles.emptyText}>숨긴 칸</Text></View>;
   }
-  const compact = layout === 'COLS_4';
   const stats = formatCellStats(cell.record.distanceMeters, cell.record.durationSeconds);
   const index = defaultBackgroundIndex(cell.background);
-  const routeBox = layout === 'ROWS_4' ? { width: width * 0.45, height } : { width, height: height * (compact ? 0.62 : 0.66) };
+  const routeBox = layout === 'ROWS_4' ? { width: width * 0.45, height } : { width, height: height * 0.66 };
   // 전체 경로로 자리를 잡고, 진행 중이면 앞부분만 그린다(처음 그린 모양이 흔들리지 않게)
   const full = routePath(cell.record.points, routeBox.width, routeBox.height);
   const path = progress === undefined || progress >= 1 ? full : partialPath(full, progress);

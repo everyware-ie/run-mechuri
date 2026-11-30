@@ -17,7 +17,7 @@ class Board {
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final int CELLS = 4;
 
-    enum Layout { GRID_2X2, ROWS_4, COLS_4 }
+    enum Layout { GRID_2X2, ROWS_4 }
 
     // 초대 링크에 들어가는 값이라 추측하기 어려운 UUID 문자열을 쓴다
     @Id

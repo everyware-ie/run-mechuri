@@ -3,11 +3,10 @@ import { getSavedToken, request } from '@/lib/account';
 // FRD: docs/specs/frd/group-drawing.md
 // 규칙은 서버가 판단하고, 이 파일은 서버 호출과 화면이 쓰는 순수 계산(주, 칸 위치, 보일 부분, 경로 줄이기)만 둔다.
 
-export type Layout = 'GRID_2X2' | 'ROWS_4' | 'COLS_4';
+export type Layout = 'GRID_2X2' | 'ROWS_4';
 export const LAYOUTS: { id: Layout; name: string; hint: string }[] = [
   { id: 'GRID_2X2', name: '2×2', hint: '네 칸을 두 줄로' },
   { id: 'ROWS_4', name: '세로 4행', hint: '가로 띠 네 개' },
-  { id: 'COLS_4', name: '가로 4열', hint: '세로 띠 네 개' },
 ];
 export const layoutName = (layout: Layout) => LAYOUTS.find((l) => l.id === layout)?.name ?? '';
 
@@ -167,8 +166,8 @@ export const DIVIDER = 6;
 
 /** 9:16 틀 안의 네 칸 위치. 칸 사이는 DIVIDER만큼 비운다(FRD §9). */
 export function cellRects(layout: Layout, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
-  const cols = layout === 'COLS_4' ? 4 : layout === 'GRID_2X2' ? 2 : 1;
-  const rows = layout === 'ROWS_4' ? 4 : layout === 'GRID_2X2' ? 2 : 1;
+  const cols = layout === 'GRID_2X2' ? 2 : 1;
+  const rows = layout === 'ROWS_4' ? 4 : 2;
   const w = (frame.width - gap * (cols - 1)) / cols;
   const h = (frame.height - gap * (rows - 1)) / rows;
   const rects: Rect[] = [];

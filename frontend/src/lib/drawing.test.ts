@@ -31,7 +31,6 @@ describe('칸 위치', () => {
   test.each([
     ['GRID_2X2', 2, 2],
     ['ROWS_4', 1, 4],
-    ['COLS_4', 4, 1],
   ] as const)('%s는 %i열 %i행이고 틀을 벗어나지 않는다', (layout, cols, rows) => {
     const rects = cellRects(layout);
     expect(rects).toHaveLength(4);
@@ -46,25 +45,25 @@ describe('칸 위치', () => {
 
 describe('보일 부분', () => {
   const photo = { width: 4000, height: 3000 };
-  const quarter = cellRects('COLS_4')[0];
+  const strip = cellRects('ROWS_4')[0];
 
   test('사진 밖으로 나가지 않는다', () => {
-    const left = visibleRegion(photo, quarter, 0, 0.5);
+    const left = visibleRegion(photo, strip, 0, 0.5);
     expect(left.x).toBe(0);
-    const right = visibleRegion(photo, quarter, 1, 0.5);
+    const right = visibleRegion(photo, strip, 1, 0.5);
     expect(right.x + right.width).toBeCloseTo(4000);
   });
 
   test('중심점을 가운데에 둔다', () => {
-    const r = visibleRegion(photo, quarter, 0.5, 0.5);
+    const r = visibleRegion(photo, strip, 0.5, 0.5);
     expect(r.x + r.width / 2).toBeCloseTo(2000);
     expect(r.y + r.height / 2).toBeCloseTo(1500);
   });
 
   test('칸이 작을수록 보이는 부분도 작다', () => {
     const grid = visibleRegion(photo, cellRects('GRID_2X2')[0], 0.5, 0.5);
-    const cols = visibleRegion(photo, quarter, 0.5, 0.5);
-    expect(cols.width).toBeLessThan(grid.width);
+    const rows = visibleRegion(photo, strip, 0.5, 0.5);
+    expect(rows.height).toBeLessThan(grid.height);
   });
 });
 
