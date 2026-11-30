@@ -4,7 +4,8 @@ import { SegmentGlowMarker } from './segment-glow-marker';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, type RouteStyle } from '@/lib/editor-style';
 import { LIGHT_RUNNER } from '@/lib/light-runner';
-import { Blur, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, Text as SkiaText, useFont, useImage } from '@shopify/react-native-skia';
+import { Blur, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, Text as SkiaText, useImage } from '@shopify/react-native-skia';
+import { useSegmentLabelFont } from '@/hooks/use-segment-label-font';
 import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Defs, FeGaussianBlur, FeMerge, FeMergeNode, Filter, Svg } from 'react-native-svg';
@@ -39,9 +40,6 @@ type Props = {
   backgroundImagePath?: string;
 };
 
-// 구간 점등의 km 글자. 앱이 이미 등록해 쓰는 글꼴 파일이다(app/_layout.tsx).
-const PRETENDARD_BOLD = require('@/assets/fonts/Pretendard-Bold.otf');
-
 export const RouteThumbnail = memo(function RouteThumbnail({
   points,
   preset = 'default-drawing',
@@ -60,8 +58,8 @@ export const RouteThumbnail = memo(function RouteThumbnail({
   const light = runnerLightColors(lineStyle.color);
   const markerSize = segmentMarkerSize(lineStyle.widthScale);
   const segmentColors = segmentLightColors(lineStyle.color);
-  // 구간 점등만 km 글자에 쓸 글꼴을 읽는다(미리보기·영상과 같은 Pretendard Bold).
-  const labelFont = useFont(preset === 'segment-lighting' ? PRETENDARD_BOLD : null, SEGMENT_LIGHT.labelBigSize);
+  // 구간 점등만 km 글자 글꼴을 쓴다. 글꼴 파일은 앱 전체에서 한 번만 읽어 썸네일끼리 나눠 쓴다.
+  const labelFont = useSegmentLabelFont(preset === 'segment-lighting');
   const rawProjected = useMemo(() => projectPoints(points), [points]);
   const projected = useMemo(() => applySmoothing(rawProjected, smoothOptions), [rawProjected, smoothOptions]);
   const markers = useMemo(() => {
@@ -129,7 +127,9 @@ export const RouteThumbnail = memo(function RouteThumbnail({
             color={light.colored ? light.core : lineStyle.color} />}
           {/* 영상의 마지막 정지 장면과 같다. 완주 끝점은 조금 더 크다. */}
           {markers.map(({ point }, index) => point && <SegmentGlowMarker key={index} point={point}
-            glowColor={segmentColors.glow} coreColor={segmentColors.core} glowRadius={markerSize.glowRadius}
+            glowColor={segmentColors.glow} coreColor={segmentColors.core}
+            glowRadius={index === markers.length - 1 ? markerSize.finishGlowRadius : markerSize.glowRadius}
+            glowOpacity={index === markers.length - 1 ? SEGMENT_LIGHT.finishGlowOpacity : SEGMENT_LIGHT.markerGlowOpacity}
             coreRadius={index === markers.length - 1 ? markerSize.finishCoreRadius : markerSize.coreRadius} />)}
           {/* km 글자는 경로의 회전·크기 변형을 그 자리에서 되돌려 똑바로 둔다(작고 흐린 마지막 상태). */}
           {labelFont && markers.map(({ point, label }, index) => point && label && <Group key={`label-${index}`}

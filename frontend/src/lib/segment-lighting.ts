@@ -22,11 +22,12 @@ export function lightingSegments(meters: number) {
 export function segmentMarkerSize(widthScale: number) {
   const scale = Math.sqrt(widthScale);
   return { coreRadius: SEGMENT_LIGHT.markerCoreRadius * scale, finishCoreRadius: SEGMENT_LIGHT.finishCoreRadius * scale,
-    glowRadius: SEGMENT_LIGHT.markerGlowRadius * scale };
+    glowRadius: SEGMENT_LIGHT.markerGlowRadius * scale, finishGlowRadius: SEGMENT_LIGHT.finishGlowRadius * scale };
 }
 
 // FRD route-rendering §6-3 구간 점등의 2026-11-30 개정. 미리보기(route-preview.tsx)·썸네일과
-// Swift 렌더러(RouteRendererModule.swift)가 같은 값을 쓴다. 시간은 초, 길이는 1080×1920 캔버스 기준.
+// Swift 렌더러(modules/route-renderer/ios/PresetSpecs.swift)가 같은 이름, 같은 값을 쓴다(preset-spec-parity.test.ts).
+// 시간은 초, 길이는 1080×1920 캔버스 기준.
 export const SEGMENT_LIGHT = {
   /** 구간이 켜질 때 흐린 선에서 밝은 선으로 바뀌는 시간. */
   onSeconds: 0.3,
@@ -43,6 +44,9 @@ export const SEGMENT_LIGHT = {
   finishCoreRadius: 12,
   markerGlowRadius: 28,
   markerGlowOpacity: 0.55,
+  /** 완주 끝점은 마지막 정지 장면에서 조금 더 크고 밝다(FRD §6-3 구간 점등). */
+  finishGlowRadius: 35,
+  finishGlowOpacity: 0.75,
   /** km 글자: 켜진 뒤 이 시간 동안 크고 또렷하다가 작고 흐리게 남는다. */
   labelBigSeconds: 1.2,
   labelBigSize: 44,

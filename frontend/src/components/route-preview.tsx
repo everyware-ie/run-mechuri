@@ -9,7 +9,8 @@ import { captionLines, captionMetrics, freeCaptionLines, freeCaptionMetrics, nor
 import { captionItems, isFreeCaption } from '@/lib/stamp-caption';
 import { estimateOneLineTextWidth, estimateStampTextWidth, fitStampColumns } from '@/lib/stamp-columns';
 import { useIsFocused } from 'expo-router';
-import { Canvas, Circle, DashPathEffect, Group, Path, RadialGradient, RoundedRect, Shadow, Skia, Text as SkiaText, useFont, vec, type SkFont } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, Group, Path, RadialGradient, RoundedRect, Shadow, Skia, Text as SkiaText, vec, type SkFont } from '@shopify/react-native-skia';
+import { useSegmentLabelFont } from '@/hooks/use-segment-label-font';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { AppState, View } from 'react-native';
 import Reanimated, {
@@ -182,8 +183,6 @@ const STAMP_SYNC_STEPS = DRAW_SECONDS * STAMP_SAMPLE_FPS;
 // 시안 neon 테마 팔레트.
 const GLOW = '#FF5A2B';
 const GHOST = 'rgba(237,241,245,0.13)';
-// 구간 점등의 km 글자. 앱이 이미 등록해 쓰는 글꼴 파일이다(app/_layout.tsx).
-const PRETENDARD_BOLD = require('@/assets/fonts/Pretendard-Bold.otf');
 const BASE = 'rgba(237,241,245,0.20)';
 
 export type RouteTransform = { x: number; y: number; scale: number; rotationDeg: number };
@@ -925,7 +924,8 @@ const SegmentBoundary = memo(function SegmentBoundary({ clock, hold, finish, poi
   const opacity = useDerivedValue(() => state.value.lit ? 1 : 0);
   const coreRadius = useDerivedValue(() => (isFinish ? size.finishCoreRadius : size.coreRadius) * state.value.pop,
     [isFinish, size.coreRadius, size.finishCoreRadius]);
-  const glowRadius = useDerivedValue(() => size.glowRadius * state.value.pop, [size.glowRadius]);
+  const glowRadius = useDerivedValue(() => (isFinish ? size.finishGlowRadius : size.glowRadius) * state.value.pop,
+    [isFinish, size.glowRadius, size.finishGlowRadius]);
   const labelTransform = useDerivedValue(() => [
     { translateX: point.x },
     { translateY: point.y },
@@ -938,8 +938,8 @@ const SegmentBoundary = memo(function SegmentBoundary({ clock, hold, finish, poi
   const labelOpacity = useDerivedValue(() => state.value.lit ? (state.value.big ? 1 : SEGMENT_LIGHT.labelSmallOpacity) : 0);
   return <>
     <Group opacity={opacity}>
-      <SegmentGlowMarker point={point} glowColor={colors.glow} coreColor={colors.core}
-        coreRadius={coreRadius} glowRadius={glowRadius} />
+      <SegmentGlowMarker point={point} glowColor={colors.glow} coreColor={colors.core} coreRadius={coreRadius} glowRadius={glowRadius}
+        glowOpacity={isFinish ? SEGMENT_LIGHT.finishGlowOpacity : SEGMENT_LIGHT.markerGlowOpacity} />
     </Group>
     {label && font && <Group transform={labelTransform} opacity={labelOpacity}>
       <SkiaText x={0} y={0} text={label} font={font} color="#FFFFFF">
@@ -981,7 +981,7 @@ const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDi
   const headY = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.y ?? 0);
   const headCenter = useDerivedValue(() => vec(headX.value, headY.value));
   const colors = useMemo(() => segmentLightColors(lineStyle.color), [lineStyle.color]);
-  const font = useFont(PRETENDARD_BOLD, SEGMENT_LIGHT.labelBigSize);
+  const font = useSegmentLabelFont(true);
   const bounds = useMemo(() => lightingSegments(recordDistanceMeters), [recordDistanceMeters]);
   const markers = useMemo(() => bounds.map(bound => pointAtDistance(bound.endFraction * totalDistance, projected, cumulative)),
     [bounds, totalDistance, projected, cumulative]);
