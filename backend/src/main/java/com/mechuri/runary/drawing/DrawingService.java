@@ -36,13 +36,19 @@ class DrawingService {
     // FRD §8 마감 뒤 30일이 지나면 사진과 좌표를 지운다
     static final int RETENTION_DAYS = 30;
     private static final Pattern DEFAULT_BACKGROUND = Pattern.compile("default-[1-6]");
+    // FRD §5 러닝 데이터 모양 네 가지와 크기 세 단계
+    static final Set<String> STAT_STYLES = Set.of("STACK", "ROW", "BAR", "FOCUS");
+    static final Set<String> STAT_SIZES = Set.of("SMALL", "MEDIUM", "LARGE");
     private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "PRIVACY", "OTHER");
 
     record Point(double latitude, double longitude) {}
     record CellRecord(double startedAt, double durationSeconds, double distanceMeters, List<Point> points) {}
-    record CellRequest(String name, String background, Double cropX, Double cropY, CellRecord record) {}
+    /** 모양, 크기, 시간·페이스 표시는 생략하면 기본값(쌓기, 보통, 시간만 켬)이다. */
+    record CellRequest(String name, String background, Double cropX, Double cropY, CellRecord record,
+                       String statStyle, String statSize, Boolean showTime, Boolean showPace) {}
     record CellView(int slot, boolean mine, boolean hidden, String name, String background, Double cropX, Double cropY,
-                    String photoUrl, CellRecord record) {}
+                    String photoUrl, CellRecord record, String statStyle, String statSize, Boolean showTime,
+                    Boolean showPace) {}
     record BoardView(String id, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
                      int filled, boolean locked, List<CellView> cells) {}
     record Preview(String inviter, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
@@ -155,7 +161,10 @@ class DrawingService {
             cell.setPhotoFile(null);
         }
         cell.fill(req.name().trim(), req.background(), photo ? req.cropX() : null, photo ? req.cropY() : null,
-                json.writeValueAsString(req.record()));
+                json.writeValueAsString(req.record()),
+                req.statStyle() == null ? "STACK" : req.statStyle(),
+                req.statSize() == null ? "MEDIUM" : req.statSize(),
+                req.showTime() == null || req.showTime(), req.showPace() != null && req.showPace());
         try {
             cells.saveAndFlush(cell);
         } catch (DataIntegrityViolationException e) {
@@ -310,6 +319,10 @@ class DrawingService {
         if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_NAME) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_NAME");
         }
+        if ((req.statStyle() != null && !STAT_STYLES.contains(req.statStyle()))
+                || (req.statSize() != null && !STAT_SIZES.contains(req.statSize()))) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_STAT");
+        }
         boolean photo = req.background().equals("photo");
         if (!photo && !DEFAULT_BACKGROUND.matcher(req.background()).matches()) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_BACKGROUND");
@@ -342,13 +355,14 @@ class DrawingService {
             boolean mine = c.getAccountId().equals(me);
             if (!mine && hidden.contains(c.getAccountId())) {
                 // 숨긴 사람의 칸은 내용 없이 내려간다(FRD §10)
-                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null));
+                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null));
                 continue;
             }
             String photoUrl = c.getPhotoFile() == null ? null
                     : "/boards/" + board.getId() + "/cells/" + c.getSlot() + "/photo";
             views.add(new CellView(c.getSlot(), mine, false, c.getDisplayName(), c.getBackground(), c.getCropX(),
-                    c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class)));
+                    c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class), c.getStatStyle(),
+                    c.getStatSize(), c.isShowTime(), c.isShowPace()));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),

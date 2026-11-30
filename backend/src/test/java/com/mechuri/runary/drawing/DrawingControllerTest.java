@@ -125,6 +125,37 @@ class DrawingControllerTest {
     }
 
     @Test
+    void 러닝_데이터_모양과_크기와_항목은_저장되고_생략하면_기본값이다() throws Exception {
+        String a = login("d-stat-a");
+        String b = login("d-stat-b");
+        String board = newBoard(a, "GRID_2X2");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].statStyle").value("STACK"))
+                .andExpect(jsonPath("$.cells[0].statSize").value("MEDIUM"))
+                .andExpect(jsonPath("$.cells[0].showTime").value(true))
+                .andExpect(jsonPath("$.cells[0].showPace").value(false));
+        String custom = cell("민", "default-2").replaceFirst("\\{", "{\"statStyle\":\"FOCUS\",\"statSize\":\"LARGE\",\"showTime\":false,\"showPace\":true,");
+        fill(b, board, 1, custom).andExpect(status().isOk());
+        // 다른 사람 폰에서도 같은 값으로 보인다
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
+                .andExpect(jsonPath("$.cells[1].statStyle").value("FOCUS"))
+                .andExpect(jsonPath("$.cells[1].statSize").value("LARGE"))
+                .andExpect(jsonPath("$.cells[1].showTime").value(false))
+                .andExpect(jsonPath("$.cells[1].showPace").value(true));
+    }
+
+    @Test
+    void 정해지지_않은_모양이나_크기는_받지_않는다() throws Exception {
+        String a = login("d-stat-bad");
+        String board = newBoard(a, "GRID_2X2");
+        String badStyle = cell("지응", "default-1").replaceFirst("\\{", "{\"statStyle\":\"GLASS\",");
+        String badSize = cell("지응", "default-1").replaceFirst("\\{", "{\"statSize\":\"HUGE\",");
+        fill(a, board, 0, badStyle).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_STAT"));
+        fill(a, board, 0, badSize).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_STAT"));
+    }
+
+    @Test
     void 이번_주_밖의_기록과_잘못된_값은_받지_않는다() throws Exception {
         String a = login("d-invalid");
         String board = newBoard(a, "GRID_2X2");

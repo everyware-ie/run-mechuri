@@ -45,6 +45,14 @@ class BoardCell {
     // 올린 사진 파일 이름. 사진 배경인데 아직 올리지 않았으면 null
     private String photoFile;
 
+    // 칸 러닝 데이터(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
+    @Column(length = 20)
+    private String statStyle;
+    @Column(length = 20)
+    private String statSize;
+    private Boolean showTime;
+    private Boolean showPace;
+
     @Lob
     @Column(nullable = false)
     private String record;
@@ -61,7 +69,12 @@ class BoardCell {
         this.accountId = accountId;
     }
 
-    void fill(String displayName, String background, Double cropX, Double cropY, String record) {
+    void fill(String displayName, String background, Double cropX, Double cropY, String record,
+              String statStyle, String statSize, boolean showTime, boolean showPace) {
+        this.statStyle = statStyle;
+        this.statSize = statSize;
+        this.showTime = showTime;
+        this.showPace = showPace;
         this.displayName = displayName;
         this.background = background;
         this.cropX = cropX;
@@ -80,4 +93,8 @@ class BoardCell {
     String getPhotoFile() { return photoFile; }
     void setPhotoFile(String photoFile) { this.photoFile = photoFile; }
     String getRecord() { return record; }
+    String getStatStyle() { return statStyle == null ? "STACK" : statStyle; }
+    String getStatSize() { return statSize == null ? "MEDIUM" : statSize; }
+    boolean isShowTime() { return showTime == null || showTime; }
+    boolean isShowPace() { return showPace != null && showPace; }
 }

@@ -1,4 +1,4 @@
-import { DrawingError, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, primaryAction, remainingText, thinPoints, visibleRegion,
+import { DEFAULT_STAT, STAT_SIZES, STAT_STYLES, DrawingError, paceSecPerKm, sizeScale, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, primaryAction, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -158,5 +158,32 @@ describe('경로 그리기', () => {
     expect(defaultBackgroundIndex('default-6')).toBe(5);
     expect(defaultBackgroundIndex('photo')).toBe(-1);
     expect(defaultBackgroundIndex(null)).toBe(-1);
+  });
+});
+
+describe('칸 러닝 데이터', () => {
+  const record = { startedAt: 0, durationSeconds: 1700, distanceMeters: 5230, points: [] };
+
+  test('기본은 쌓기, 보통, 시간만 켠다', () => {
+    expect(DEFAULT_STAT).toEqual({ statStyle: 'STACK', statSize: 'MEDIUM', showTime: true, showPace: false });
+  });
+
+  test('모양은 네 가지, 크기는 세 단계다', () => {
+    expect(STAT_STYLES.map((s) => s.id)).toEqual(['STACK', 'ROW', 'BAR', 'FOCUS']);
+    expect(STAT_SIZES.map((s) => s.scale)).toEqual([0.85, 1, 1.25]);
+    expect(sizeScale('LARGE')).toBe(1.25);
+    expect(sizeScale(null)).toBe(1);
+  });
+
+  test('이름과 거리는 항상, 시간과 페이스는 켰을 때만 나온다', () => {
+    expect(statTexts(record, '지응', { showTime: false, showPace: false }))
+      .toEqual({ name: '지응', distance: '5.23km', time: null, pace: null });
+    expect(statTexts(record, '지응', { showTime: true, showPace: true }))
+      .toEqual({ name: '지응', distance: '5.23km', time: '28:20', pace: `5'25"` });
+  });
+
+  test('페이스를 낼 수 없으면 -로 보인다', () => {
+    expect(paceSecPerKm(0, 100)).toBeNull();
+    expect(statTexts({ ...record, distanceMeters: 0 }, '지응', { showTime: true, showPace: true }).pace).toBe('-');
   });
 });

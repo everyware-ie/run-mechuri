@@ -15,6 +15,24 @@ export const MAX_NAME = 10;
 export const DEFAULT_BACKGROUNDS = [1, 2, 3, 4, 5, 6].map((n) => `default-${n}`);
 export const PHOTO_BACKGROUND = 'photo';
 
+/** FRD §5 칸 러닝 데이터. 이름과 거리는 항상 보이고 시간과 페이스는 켜고 끈다. */
+export type StatStyle = 'STACK' | 'ROW' | 'BAR' | 'FOCUS';
+export type StatSize = 'SMALL' | 'MEDIUM' | 'LARGE';
+export const STAT_STYLES: { id: StatStyle; name: string }[] = [
+  { id: 'STACK', name: '쌓기' },
+  { id: 'ROW', name: '한 줄' },
+  { id: 'BAR', name: '띠' },
+  { id: 'FOCUS', name: '거리 강조' },
+];
+export const STAT_SIZES: { id: StatSize; name: string; scale: number }[] = [
+  { id: 'SMALL', name: '작게', scale: 0.85 },
+  { id: 'MEDIUM', name: '보통', scale: 1 },
+  { id: 'LARGE', name: '크게', scale: 1.25 },
+];
+export type StatOptions = { statStyle: StatStyle; statSize: StatSize; showTime: boolean; showPace: boolean };
+export const DEFAULT_STAT: StatOptions = { statStyle: 'STACK', statSize: 'MEDIUM', showTime: true, showPace: false };
+export const sizeScale = (size: StatSize | null | undefined) => STAT_SIZES.find((s) => s.id === size)?.scale ?? 1;
+
 export type DrawingPoint = { latitude: number; longitude: number };
 export type CellRecord = { startedAt: number; durationSeconds: number; distanceMeters: number; points: DrawingPoint[] };
 export type CellView = {
@@ -27,6 +45,10 @@ export type CellView = {
   cropY: number | null;
   photoUrl: string | null;
   record: CellRecord | null;
+  statStyle: StatStyle | null;
+  statSize: StatSize | null;
+  showTime: boolean | null;
+  showPace: boolean | null;
 };
 export type BoardView = {
   id: string;
@@ -48,7 +70,7 @@ export type Preview = {
   full: boolean;
   member: boolean;
 };
-export type CellRequest = {
+export type CellRequest = Partial<StatOptions> & {
   name: string;
   background: string;
   cropX?: number;
@@ -78,6 +100,7 @@ const ERROR_TEXT: Record<string, string> = {
   ALREADY_HAS_CELL: '이 판에는 이미 내 칸이 있어요',
   OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
+  INVALID_STAT: '러닝 데이터 모양이나 크기를 다시 골라 주세요',
   NOT_MEMBER: '참여한 판이 아니에요',
   NO_BOARD: '찾을 수 없는 판이에요',
 };
@@ -210,6 +233,20 @@ export function formatCellStats(distanceMeters: number, durationSeconds: number)
   const mm = String(m).padStart(2, '0');
   const ss = String(s).padStart(2, '0');
   return { distance: `${km}km`, time: h > 0 ? `${h}:${mm}:${ss}` : `${m}:${ss}` };
+}
+
+/** 평균 페이스(초/km). 거리나 시간이 없으면 null. */
+export function paceSecPerKm(distanceMeters: number, durationSeconds: number): number | null {
+  if (!(distanceMeters > 0) || !(durationSeconds > 0)) return null;
+  return durationSeconds / (distanceMeters / 1000);
+}
+
+/** 칸에 쓰는 글자들. 이름과 거리는 항상 있고, 시간과 페이스는 켰을 때만 있다(FRD §5). */
+export function statTexts(record: CellRecord, name: string, opts: Pick<StatOptions, 'showTime' | 'showPace'>) {
+  const { distance, time } = formatCellStats(record.distanceMeters, record.durationSeconds);
+  const pace = paceSecPerKm(record.distanceMeters, record.durationSeconds);
+  const paceText = pace === null ? '-' : `${Math.floor(Math.round(pace) / 60)}'${String(Math.round(pace) % 60).padStart(2, '0')}"`;
+  return { name, distance, time: opts.showTime ? time : null, pace: opts.showPace ? paceText : null };
 }
 
 /** 초대 링크. 스킴은 앱 설정(app.json scheme)을 따른다. 앱 미설치자 처리는 팀 확정 전이다(FRD §3). */

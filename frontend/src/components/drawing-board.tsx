@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { StatBar, StatBlock } from '@/components/drawing-stat';
 import { Colors, Fonts } from '@/constants/theme';
 import { DEFAULT_BACKGROUNDS } from '@/constants/default-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
-  FRAME, cellRects, defaultBackgroundIndex, formatCellStats, routePath, visibleRegion,
+  DEFAULT_STAT, FRAME, cellRects, defaultBackgroundIndex, routePath, sizeScale, visibleRegion,
   type BoardView, type CellView, type Layout,
 } from '@/lib/drawing';
 
@@ -64,13 +65,20 @@ function CellContent({ layout, cell, token, width, height, frameScale, rect, pro
   if (cell.hidden || !cell.record) {
     return <View style={[styles.fill, styles.empty]}><Text style={styles.emptyText}>숨긴 칸</Text></View>;
   }
-  const stats = formatCellStats(cell.record.distanceMeters, cell.record.durationSeconds);
+  const stat = {
+    statStyle: cell.statStyle ?? DEFAULT_STAT.statStyle, statSize: cell.statSize ?? DEFAULT_STAT.statSize,
+    showTime: cell.showTime ?? DEFAULT_STAT.showTime, showPace: cell.showPace ?? DEFAULT_STAT.showPace,
+    name: cell.name ?? '', record: cell.record,
+  };
   const index = defaultBackgroundIndex(cell.background);
-  const routeBox = layout === 'ROWS_4' ? { width: width * 0.45, height } : { width, height: height * 0.66 };
+  const barHeight = Math.max(10, Math.min(16, width / 12)) * sizeScale(stat.statSize) * 1.4 + 16;
+  // 띠는 칸 아래를 덮으므로 경로가 띠 위에 들어가게 높이를 줄인다
+  const routeBox = layout === 'ROWS_4'
+    ? { width: width * 0.45, height: stat.statStyle === 'BAR' ? Math.max(40, height - barHeight) : height }
+    : { width, height: height * (stat.statStyle === 'BAR' ? 0.6 : 0.66) };
   // 전체 경로로 자리를 잡고, 진행 중이면 앞부분만 그린다(처음 그린 모양이 흔들리지 않게)
   const full = routePath(cell.record.points, routeBox.width, routeBox.height);
   const path = progress === undefined || progress >= 1 ? full : partialPath(full, progress);
-  const fontSize = Math.max(10, Math.min(16, width / 12));
 
   let background: React.ReactNode = null;
   if (index >= 0) {
@@ -98,12 +106,13 @@ function CellContent({ layout, cell, token, width, height, frameScale, rect, pro
           <Path d={path} stroke={Colors.lineWarm} strokeWidth={Math.max(2, width / 70)} fill="none"
             strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-        <View style={[styles.text, layout === 'ROWS_4' && { flex: 1 }]}>
-          <Text numberOfLines={1} style={[styles.name, { fontSize }]}>{cell.name}</Text>
-          <Text numberOfLines={1} style={[styles.stat, { fontSize: fontSize - 1 }]}>{stats.distance}</Text>
-          <Text numberOfLines={1} style={[styles.stat, { fontSize: fontSize - 1 }]}>{stats.time}</Text>
-        </View>
+        {cell.statStyle !== 'BAR' && (
+          <View style={[styles.text, layout === 'ROWS_4' && { flex: 1 }]}>
+            <StatBlock {...stat} width={layout === 'ROWS_4' ? width * 0.55 : width} />
+          </View>
+        )}
       </View>
+      {cell.statStyle === 'BAR' && <StatBar {...stat} width={width} />}
       {cell.mine && <View style={styles.mineTag}><Text style={styles.mineTagText}>내 칸</Text></View>}
     </View>
   );
@@ -135,6 +144,4 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   column: { flex: 1 },
   text: { paddingHorizontal: 8, paddingBottom: 6, gap: 1, alignItems: 'center' },
-  name: { color: Colors.text, fontFamily: Fonts.sansBold },
-  stat: { color: Colors.text, fontFamily: Fonts.mono },
 });
