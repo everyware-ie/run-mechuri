@@ -187,3 +187,16 @@ describe('칸 러닝 데이터', () => {
     expect(statTexts({ ...record, distanceMeters: 0 }, '지응', { showTime: true, showPace: true }).pace).toBe('-');
   });
 });
+
+describe('합동 그리기 기본 배경 에셋', () => {
+  // 서버는 default-1~6만 받는다(DrawingService). 순서와 개수가 어긋나면 칸이 빈 배경으로 보인다
+  it('서버가 받는 default-1~6과 같은 순서로 6장이 있고 배치마다 따로 자른 두 벌이 있다', () => {
+    const { DRAWING_BACKGROUNDS, drawingBackgroundSource } = require('@/constants/drawing-backgrounds');
+    expect(DRAWING_BACKGROUNDS.map((b: { id: string }) => b.id)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `default-${n}`));
+    for (const bg of DRAWING_BACKGROUNDS) {
+      expect(drawingBackgroundSource(bg, 'ROWS_4')).toBe(bg.wide);
+      expect(drawingBackgroundSource(bg, 'GRID_2X2')).toBe(bg.portrait);
+      expect(bg.wide).not.toBe(bg.portrait);
+    }
+  });
+});

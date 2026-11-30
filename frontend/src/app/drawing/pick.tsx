@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatBar, StatBlock } from '@/components/drawing-stat';
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { DEFAULT_BACKGROUNDS } from '@/constants/default-backgrounds';
+import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { fetchMe, getSavedToken } from '@/lib/account';
 import {
   DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, STAT_SIZES, STAT_STYLES, cellRects, errorText, fillCell, formatCellStats, isThisWeek, thinPoints,
@@ -184,12 +184,12 @@ export default function PickScreen() {
             {photo ? <Image source={{ uri: photo.uri }} style={styles.tileImage} contentFit="cover" />
               : <Text style={styles.tileText}>내 사진</Text>}
           </Pressable>
-          {DEFAULT_BACKGROUNDS.map((bg, i) => {
-            const value = `default-${i + 1}`;
+          {DRAWING_BACKGROUNDS.map((bg) => {
+            const value = bg.id;
             return (
               <Pressable key={value} onPress={() => setBackground(value)} accessibilityRole="button" accessibilityLabel={bg.label}
                 style={[styles.tile, background === value && styles.tileOn]}>
-                <Image source={bg.source} style={styles.tileImage} contentFit="cover" />
+                <Image source={bg.portrait} style={styles.tileImage} contentFit="cover" />
               </Pressable>
             );
           })}

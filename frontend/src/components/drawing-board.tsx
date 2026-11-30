@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { StatBar, StatBlock } from '@/components/drawing-stat';
 import { Colors, Fonts } from '@/constants/theme';
-import { DEFAULT_BACKGROUNDS } from '@/constants/default-backgrounds';
+import { DRAWING_BACKGROUNDS, drawingBackgroundSource } from '@/constants/drawing-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
   DEFAULT_STAT, FRAME, cellRects, defaultBackgroundIndex, routePath, sizeScale, visibleRegion,
@@ -82,7 +82,7 @@ function CellContent({ layout, cell, token, width, height, frameScale, rect, pro
 
   let background: React.ReactNode = null;
   if (index >= 0) {
-    background = <Image source={DEFAULT_BACKGROUNDS[index].source} style={styles.fill} contentFit="cover" />;
+    background = <Image source={drawingBackgroundSource(DRAWING_BACKGROUNDS[index], layout)} style={styles.fill} contentFit="cover" />;
   } else if (cell.photoUrl && apiBase && token) {
     // 사진은 9:16 틀을 덮게 맞춘 뒤 칸 크기만큼의 창만 보인다(FRD §6)
     const region = photo && visibleRegion(photo, rect, cell.cropX ?? 0.5, cell.cropY ?? 0.5);
