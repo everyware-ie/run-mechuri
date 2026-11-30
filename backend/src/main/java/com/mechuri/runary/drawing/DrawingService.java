@@ -246,19 +246,20 @@ class DrawingService {
     }
 
     @Transactional
-    void hide(Long me, Long other) {
-        if (me.equals(other)) {
+    void hideCell(Long me, String boardId, int slot, boolean hide) {
+        board(boardId);
+        requireMember(boardId, me);
+        BoardCell cell = cells.findByBoardIdAndSlot(boardId, slot)
+                .orElseThrow(() -> new DrawingException(HttpStatus.NOT_FOUND, "NO_CELL"));
+        Long other = cell.getAccountId();
+        if (other.equals(me)) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "OWN_CELL");
         }
-        if (!hides.existsByAccountIdAndHiddenAccountId(me, other)) {
+        if (hide && !hides.existsByAccountIdAndHiddenAccountId(me, other)) {
             hides.save(new AccountHide(me, other));
+        } else if (!hide) {
+            hides.findByAccountId(me).stream().filter(h -> h.getHiddenAccountId().equals(other)).forEach(hides::delete);
         }
-    }
-
-    @Transactional
-    void unhide(Long me, Long other) {
-        hides.findByAccountId(me).stream().filter(h -> h.getHiddenAccountId().equals(other))
-                .forEach(hides::delete);
     }
 
     /** FRD §7 탈퇴하면 내 칸이 지워진다. */

@@ -6,6 +6,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RouteThumbnail } from '@/components/route-thumbnail';
+import { DrawingEntry } from '@/components/drawing-entry';
 import { AppPermissionsLink } from '@/components/internal-run-entry';
 import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
 import { ThemedButton } from '@/components/ui';
@@ -155,6 +156,8 @@ export default function HomeScreen() {
                 <Text style={styles.archiveCount}>ARCHIVE · {results.length}</Text>
               )}
             </View>
+
+            <DrawingEntry />
 
             {draft && (
               <Pressable onPress={handleResumeDraft} style={styles.draftBar}>

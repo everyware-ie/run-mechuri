@@ -79,11 +79,6 @@ class DrawingControllerTest {
                 .andExpect(status().isNoContent());
     }
 
-    private long idOf(String token) {
-        String claims = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        return Long.parseLong(JsonPath.<String>read(claims, "$.sub"));
-    }
-
     @Test
     void 만들면_네_칸이_모두_비어_있고_만든_사람이_참여한다() throws Exception {
         String a = login("d-create");
@@ -238,11 +233,11 @@ class DrawingControllerTest {
                         .content("{\"reason\":\"INAPPROPRIATE\"}"))
                 .andExpect(status().isNoContent());
 
-        mvc.perform(post("/me/hides/" + idOf(a)).header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        mvc.perform(post("/boards/" + board + "/cells/0/hide").header("Authorization", bearer(b))).andExpect(status().isNoContent());
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
                 .andExpect(jsonPath("$.cells[0].hidden").value(true))
                 .andExpect(jsonPath("$.cells[0].name").doesNotExist());
-        mvc.perform(delete("/me/hides/" + idOf(a)).header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        mvc.perform(delete("/boards/" + board + "/cells/0/hide").header("Authorization", bearer(b))).andExpect(status().isNoContent());
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
                 .andExpect(jsonPath("$.cells[0].name").value("지응"));
     }

@@ -97,15 +97,16 @@ class DrawingController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/me/hides/{accountId}")
-    ResponseEntity<Void> hide(@AuthenticationPrincipal Jwt jwt, @PathVariable Long accountId) {
-        service.hide(me(jwt), accountId);
+    /** 칸 번호로 숨긴다. 다른 사람의 계정 번호를 앱에 내려 주지 않기 위해서다. */
+    @PostMapping("/boards/{id}/cells/{slot}/hide")
+    ResponseEntity<Void> hide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
+        service.hideCell(me(jwt), id, slot, true);
         return ResponseEntity.noContent().build();
     }
 
-    @DeleteMapping("/me/hides/{accountId}")
-    ResponseEntity<Void> unhide(@AuthenticationPrincipal Jwt jwt, @PathVariable Long accountId) {
-        service.unhide(me(jwt), accountId);
+    @DeleteMapping("/boards/{id}/cells/{slot}/hide")
+    ResponseEntity<Void> unhide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
+        service.hideCell(me(jwt), id, slot, false);
         return ResponseEntity.noContent().build();
     }
 
