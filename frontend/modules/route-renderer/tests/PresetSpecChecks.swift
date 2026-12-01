@@ -10,6 +10,9 @@ import CoreGraphics
     let tail = LightRunnerSpec.cometSegment(0, headDistance: 1000, trailLength: 260)
     let head = LightRunnerSpec.cometSegment(LightRunnerSpec.cometSegments - 1, headDistance: 1000, trailLength: 260)
     precondition(tail.start == 740 && head.end == 1000 && head.width == LightRunnerSpec.cometWidthHead, "Comet spans the trail")
+    let layers = LightRunnerSpec.glowLayers(width: 6, strength: 0.5)
+    precondition(layers.count == 3 && layers[0].width == 39 && abs(layers[2].opacity - 0.1) < 1e-9, "Three glow layers")
+    precondition(head.glowStrength == LightRunnerSpec.cometGlowStrengthHead && head.opacity == 1, "Comet head is brightest")
     // 구간 점등: TS segmentLightingState, segmentLabel과 같은 결과.
     precondition(!SegmentLightSpec.state(age: -0.1, hold: -1).lit, "Not lit before the boundary")
     precondition(abs(SegmentLightSpec.state(age: SegmentLightSpec.onSeconds, hold: -1).on - 1) < 1e-9, "Fully on after onSeconds")
@@ -19,6 +22,6 @@ import CoreGraphics
     precondition(SegmentLightSpec.label(endMeters: 500) == "0.5 km" && SegmentLightSpec.label(endMeters: 1500) == "1.5 km", "Half km labels")
     precondition(SegmentLightSpec.label(endMeters: 6000) == "6 km" && SegmentLightSpec.label(endMeters: 10000) == "10 km", "Whole km labels")
     precondition(SegmentLightSpec.endingFrames(fps: 30) == 36, "Ending frames at 30fps")
-    print("Preset specs: 13 checks passed")
+    print("Preset specs: 15 checks passed")
   }
 }

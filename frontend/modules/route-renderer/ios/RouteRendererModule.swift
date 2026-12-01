@@ -733,7 +733,7 @@ public class RouteRendererModule: Module {
   }
 
   private func strokePath(_ points: [RouteVertex], color: UIColor, width: CGFloat, glowRadius: CGFloat = 0, glowColor: UIColor? = nil,
-    cap: CGLineCap = .round) {
+    cap: CGLineCap = .round, blend: CGBlendMode = .normal) {
     guard points.count >= 2 else { return }
     let path = UIBezierPath()
     path.move(to: points[0].point)
@@ -747,14 +747,21 @@ public class RouteRendererModule: Module {
 
     guard let ctx = UIGraphicsGetCurrentContext(), glowRadius > 0 else {
       color.setStroke()
-      path.stroke()
+      path.stroke(with: blend, alpha: 1)
       return
     }
     ctx.saveGState()
     ctx.setShadow(offset: .zero, blur: glowRadius, color: (glowColor ?? color).cgColor)
     color.setStroke()
-    path.stroke()
+    path.stroke(with: blend, alpha: 1)
     ctx.restoreGState()
+  }
+
+  /// 빛 세 겹(가산 합성). 같은 선을 굵기만 바꿔 세 번 그린다. 미리보기의 blendMode plus 경로(glowLayers)와 같다.
+  private func strokeGlow(_ points: [RouteVertex], color: UIColor, width: CGFloat, strength: CGFloat, cap: CGLineCap = .round) {
+    for layer in LightRunnerSpec.glowLayers(width: width, strength: strength) {
+      strokePath(points, color: color.withAlphaComponent(layer.opacity), width: layer.width, cap: cap, blend: .plusLighter)
+    }
   }
 
   /// 테두리 없이 가장자리로 갈수록 사라지는 빛 번짐(가산 합성). 미리보기의 RadialGradient + blendMode plus와 같다.
@@ -917,38 +924,46 @@ public class RouteRendererModule: Module {
         // 따뜻한 흰색의 주변 빛은 미리보기(runnerLightColors)와 같은 #FF5A2B.
         let runnerGlow = coloredLight ? light.glow : runnerWarmGlow
         let coreColor = coloredLight ? light.core : routeColor
-        // §6-2: 옅은 전체 경로 + 지나온 길(중간 밝기, 옅은 글로우) + 최근 잔광(혜성 꼬리) +
-        // 테두리 없는 머리 빛 번짐. 끝점에 닿으면 빛이 경로를 거꾸로 훑으며 밝아지고
-        // 끝점에서 빛 고리가 한 번 퍼진다(2026-11-30). 수치는 src/lib/light-runner.ts와 같다.
-        self.strokePath(projectedPoints, color: UIColor.white.withAlphaComponent(0.2), width: 5 * widthScale)
-        let traveled = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
-        // 목업의 "지나온 길" 레이어에도 옅은 글로우가 있다 — 처음 옮길 때 빠뜨렸던 부분.
-        self.strokePath(traveled, color: routeColor.withAlphaComponent(0.55), width: 8 * widthScale, glowRadius: 10 * routeScale, glowColor: runnerGlow)
-
+        // §6-2 시작 상태는 빈 화면이라 아직 지나지 않은 경로는 그리지 않는다. 시안(2026-12-01 현수 확인)대로
+        // 지나온 길은 가는 중심 선과 옅은 빛 세 겹(가산 합성)으로 은은하게 남기고 혜성 꼬리와 머리만 밝게 한다.
+        // 선 아래 옅은 그림자 세 겹은 밝은 배경에서도 선이 보이게 한다. 끝점에 닿으면 빛이 경로를 거꾸로 훑으며
+        // 밝아지고 끝점에서 빛 고리가 한 번 퍼진다(2026-11-30). 수치는 LightRunnerSpec(src/lib/light-runner.ts와 같음).
         let isComplete = progressFraction >= 1
+        let traveled = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
+        let shadowColor = routeHexColor(LightRunnerSpec.shadowColor) ?? .black
+        for layer in LightRunnerSpec.glowLayers(width: LightRunnerSpec.shadowWidth * widthScale, strength: LightRunnerSpec.shadowStrength) {
+          self.strokePath(traveled, color: shadowColor.withAlphaComponent(layer.opacity), width: layer.width)
+        }
+        let ending = isComplete ? LightRunnerSpec.ending(holdSeconds: holdSeconds) : (front: 1.0, ring: 0.0)
+        // 지나온 길. 완주 뒤에는 아직 밝아지지 않은 앞부분만 남는다.
+        let dim = isComplete
+          ? SegmentedRoute.slice(from: 0, to: totalDistance * ending.front, points: projectedPoints, cumulative: cumulativeDistances)
+          : traveled
+        self.strokeGlow(dim, color: runnerGlow, width: LightRunnerSpec.trailWidth * widthScale, strength: LightRunnerSpec.trailGlowStrength)
+        self.strokePath(dim, color: coreColor.withAlphaComponent(LightRunnerSpec.trailOpacity), width: LightRunnerSpec.trailWidth * widthScale)
+
         if !isComplete {
           // 최근 잔광 길이는 미리보기와 같이 픽셀로 고정한다(2026-11-30, 이전에는 총 거리의 6%).
           // 미리보기는 사용자 크기 변형을 그림 전체에 적용하고 영상은 좌표에 미리 적용하므로 크기 배율을 곱한다.
           let trailLength = LightRunnerSpec.hotTrailPx * Double(routeScale)
-          let hotTrail = SegmentedRoute.slice(from: targetDistance - trailLength, to: targetDistance,
-            points: projectedPoints, cumulative: cumulativeDistances)
-          self.strokePath(hotTrail, color: routeColor, width: 10 * widthScale, glowRadius: 14 * routeScale, glowColor: runnerGlow)
           for index in 0..<LightRunnerSpec.cometSegments {
             let part = LightRunnerSpec.cometSegment(index, headDistance: targetDistance, trailLength: trailLength)
             let piece = SegmentedRoute.slice(from: part.start, to: part.end, points: projectedPoints, cumulative: cumulativeDistances)
-            self.strokePath(piece, color: coreColor.withAlphaComponent(part.opacity), width: part.width * widthScale,
-              cap: index == LightRunnerSpec.cometSegments - 1 ? .round : .butt)
+            let cap: CGLineCap = index == LightRunnerSpec.cometSegments - 1 ? .round : .butt
+            self.strokeGlow(piece, color: runnerGlow, width: part.glowWidth * widthScale, strength: part.glowStrength, cap: cap)
+            self.strokePath(piece, color: coreColor.withAlphaComponent(part.opacity), width: part.width * widthScale, cap: cap)
           }
           if let head = traveled.last {
             self.fillBloom(at: head.point, radius: LightRunnerSpec.headRadius * widthScale, core: coreColor, glow: runnerGlow,
               coreAlpha: 0.75, glowAlpha: 0.45)
           }
         } else {
-          let ending = LightRunnerSpec.ending(holdSeconds: holdSeconds)
           let bright = SegmentedRoute.slice(from: totalDistance * ending.front, to: totalDistance,
             points: projectedPoints, cumulative: cumulativeDistances)
-          self.strokePath(bright, color: routeColor, width: 14 * widthScale, glowRadius: 14 * routeScale, glowColor: runnerGlow)
-          if coloredLight { self.strokePath(bright, color: light.core, width: 4.3 * widthScale) }
+          self.strokeGlow(bright, color: runnerGlow, width: LightRunnerSpec.finishGlowWidth * widthScale,
+            strength: LightRunnerSpec.finishGlowStrength)
+          self.strokePath(bright, color: coreColor.withAlphaComponent(LightRunnerSpec.finishOpacity),
+            width: LightRunnerSpec.finishWidth * widthScale)
           if ending.front > 0.001, let front = bright.first {
             self.fillBloom(at: front.point, radius: LightRunnerSpec.sweepHeadRadius * widthScale, core: coreColor, glow: runnerGlow,
               coreAlpha: 0.6, glowAlpha: 0.36)
@@ -1748,9 +1763,11 @@ public class RouteRendererModule: Module {
       : (self.cumulativeDistances(stamp.points).last ?? 0)
     let unit = segmentUnitMeters(meters)
     let count = preset == .segmentLighting && meters.isFinite && meters > 0 ? Int(ceil(meters / unit)) : 0
-    let lightingBounds = (0..<count).map { index in
-      (start: Double(index) * unit / meters, end: min(meters, Double(index + 1) * unit) / meters,
-       endMeters: min(meters, Double(index + 1) * unit))
+    // 튜플 리터럴 하나로 쓰면 Swift 타입 추론이 시간 초과로 빌드가 실패한다(2026-12-01 맥 빌드). 타입을 적고 나눠 계산한다.
+    let lightingBounds: [(start: Double, end: Double, endMeters: Double)] = (0..<count).map { index in
+      let startMeters: Double = Double(index) * unit
+      let endMeters: Double = min(meters, Double(index + 1) * unit)
+      return (start: startMeters / meters, end: endMeters / meters, endMeters: endMeters)
     }
     if FileManager.default.fileExists(atPath: outputURL.path) {
       try? FileManager.default.removeItem(at: outputURL)

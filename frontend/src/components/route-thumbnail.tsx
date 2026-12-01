@@ -3,7 +3,7 @@ import { EMPTY_HAND_DRAWING, handDrawingBounds, type HandStroke } from '@/lib/ha
 import { SegmentGlowMarker } from './segment-glow-marker';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, type RouteStyle } from '@/lib/editor-style';
-import { LIGHT_RUNNER } from '@/lib/light-runner';
+import { glowLayers, LIGHT_RUNNER, withAlpha } from '@/lib/light-runner';
 import { Blur, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, Text as SkiaText, useImage } from '@shopify/react-native-skia';
 import { useSegmentLabelFont } from '@/hooks/use-segment-label-font';
 import { memo, useMemo, useState } from 'react';
@@ -109,18 +109,28 @@ export const RouteThumbnail = memo(function RouteThumbnail({
       )}
       <Canvas style={{ flex: 1 }}>
         <Group transform={groupTransform}>
-          <Path
+          {/* §6-2 불빛 러너의 마지막 장면: 옅은 그림자 세 겹 + 옅은 빛 세 겹 + 밝은 중심 선(미리보기·영상과 같은 수치). */}
+          {preset === 'light-runner' ? <>
+            {glowLayers(LIGHT_RUNNER.shadowWidth * lineStyle.widthScale, LIGHT_RUNNER.shadowStrength).map((layer, i) => (
+              <Path key={`shadow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
+                color={withAlpha(LIGHT_RUNNER.shadowColor, layer.opacity)} />
+            ))}
+            {glowLayers(LIGHT_RUNNER.finishGlowWidth * lineStyle.widthScale, LIGHT_RUNNER.finishGlowStrength).map((layer, i) => (
+              <Path key={`glow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
+                color={withAlpha(light.glow, layer.opacity)} blendMode="plus" />
+            ))}
+            <Path path={path} style="stroke" strokeWidth={LIGHT_RUNNER.finishWidth * lineStyle.widthScale} strokeCap="round"
+              strokeJoin="round" color={withAlpha(light.colored ? light.core : lineStyle.color, LIGHT_RUNNER.finishOpacity)} />
+          </> : <Path
             path={path}
             style="stroke"
             strokeWidth={10 * lineStyle.widthScale}
             strokeCap="round"
             strokeJoin="round"
             color={lineStyle.color}>
-            <Shadow dx={0} dy={0} blur={60} color={preset === 'light-runner' ? light.glow
-              : preset === 'segment-lighting' ? segmentColors.glow : lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
-          </Path>
-          {preset === 'light-runner' && light.colored && <Path path={path} style="stroke"
-            strokeWidth={3.1 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
+            <Shadow dx={0} dy={0} blur={60} color={preset === 'segment-lighting' ? segmentColors.glow
+              : lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
+          </Path>}
           {/* §6-2 마무리 뒤 끝점에 남는 작은 점(미리보기·영상과 같은 크기). */}
           {preset === 'light-runner' && projected.length > 0 && <Circle cx={projected[projected.length - 1].x}
             cy={projected[projected.length - 1].y} r={LIGHT_RUNNER.endDotRadius * lineStyle.widthScale}

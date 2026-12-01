@@ -6,9 +6,37 @@ export const LIGHT_RUNNER = {
   hotTrailPx: 260,
   /** 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다. */
   cometSegments: 6,
-  cometWidthTail: 4,
-  cometWidthHead: 12,
-  cometOpacityTail: 0.3,
+  cometWidthTail: 4.4,
+  cometWidthHead: 10.4,
+  cometOpacityTail: 0.25,
+  /** 혜성 꼬리 조각마다 까는 빛의 기준 굵기와 세기. 머리 쪽으로 굵고 진해진다. */
+  cometGlowWidthTail: 4.4,
+  cometGlowWidthHead: 10,
+  cometGlowStrengthTail: 0.25,
+  cometGlowStrengthHead: 0.9,
+  /** 지나온 길: 가는 중심 선과 옅은 빛. 혜성 꼬리만 밝고 지나온 길은 은은하게 남는다(시안 2026-12-01). */
+  trailWidth: 6,
+  trailOpacity: 0.6,
+  trailGlowStrength: 0.5,
+  /** 마무리에서 밝아진 선. */
+  finishWidth: 9.2,
+  finishOpacity: 0.96,
+  finishGlowWidth: 8.8,
+  finishGlowStrength: 1.15,
+  /** 빛 세 겹(가산 합성). 기준 굵기의 배수와 불투명도. 바깥 겹부터. 세기를 곱한다. */
+  glowWideScale: 6.5,
+  glowWideOpacity: 0.045,
+  glowMidScale: 3.6,
+  glowMidOpacity: 0.09,
+  glowNearScale: 2,
+  glowNearOpacity: 0.2,
+  /**
+   * 선 아래 옅은 그림자. 빛과 같은 세 겹(glowLayers)을 어두운 색으로 보통 합성한다.
+   * 한 겹짜리 어두운 밑선은 앱 크기에서 또렷한 테두리로 보여서(2026-12-01 현수 의견) 가장자리가 없게 바꿨다.
+   */
+  shadowColor: '#080A0E',
+  shadowWidth: 3.5,
+  shadowStrength: 1,
   /** 테두리 없는 머리 빛 번짐의 반지름. */
   headRadius: 36,
   /** 마무리에서 거꾸로 훑는 빛의 앞장선 번짐 반지름. */
@@ -24,6 +52,20 @@ export const LIGHT_RUNNER = {
   /** 마무리 뒤 끝점에 남는 작은 점. */
   endDotRadius: 10.4,
 } as const;
+
+/**
+ * 빛 세 겹의 굵기와 불투명도. width는 기준 굵기, strength는 세기(불투명도에 곱함).
+ * 시안의 glow(): 같은 선을 굵기만 바꿔 가산 합성으로 세 번 그린다.
+ */
+export function glowLayers(width: number, strength: number) {
+  'worklet';
+  const L = LIGHT_RUNNER;
+  return [
+    { width: width * L.glowWideScale, opacity: Math.min(1, L.glowWideOpacity * strength) },
+    { width: width * L.glowMidScale, opacity: Math.min(1, L.glowMidOpacity * strength) },
+    { width: width * L.glowNearScale, opacity: Math.min(1, L.glowNearOpacity * strength) },
+  ];
+}
 
 export function easeOutCubic(t: number) {
   'worklet';
@@ -70,6 +112,8 @@ export function cometSegment(index: number, headDistance: number) {
     end: Math.max(0, headDistance - length * (1 - b)),
     width: LIGHT_RUNNER.cometWidthTail + (LIGHT_RUNNER.cometWidthHead - LIGHT_RUNNER.cometWidthTail) * b,
     opacity: LIGHT_RUNNER.cometOpacityTail + (1 - LIGHT_RUNNER.cometOpacityTail) * b,
+    glowWidth: LIGHT_RUNNER.cometGlowWidthTail + (LIGHT_RUNNER.cometGlowWidthHead - LIGHT_RUNNER.cometGlowWidthTail) * b,
+    glowStrength: LIGHT_RUNNER.cometGlowStrengthTail + (LIGHT_RUNNER.cometGlowStrengthHead - LIGHT_RUNNER.cometGlowStrengthTail) * b,
   };
 }
 
