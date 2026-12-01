@@ -800,27 +800,26 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   const headColors = [withAlpha(coreColor, 0.75), withAlpha(light.glow, 0.45), withAlpha(light.glow, 0)];
   const sweepColors = [withAlpha(coreColor, 0.6), withAlpha(light.glow, 0.36), withAlpha(light.glow, 0)];
 
-  // 시안(2026-12-01 현수 확인): 지나온 길은 가는 중심 선과 옅은 빛 세 겹(가산 합성)으로 은은하게 남기고,
-  // 혜성 꼬리와 머리만 밝게 한다. 선 아래에는 옅은 그림자 세 겹을 깔아 밝은 배경에서도 선이 묻히지 않게 한다.
+  // 시안(2026-12-01 현수 확인): 지나온 길은 가는 중심 선과 옅은 빛 세 겹으로 은은하게 남기고,
+  // 혜성 꼬리와 머리만 밝게 한다. 빛은 보통 합성이라 밝은 배경에서도 선 둘레에 빛 색이 옅게 남는다.
   // §6-2 시작 상태는 빈 화면이라 아직 지나지 않은 경로는 그리지 않는다. 수치는 LIGHT_RUNNER(영상과 같음).
-  const trailEnd = useDerivedValue(() => Math.min(progress.value, brightStart.value));
-  const shadow = glowLayers(LIGHT_RUNNER.shadowWidth * widthScale, LIGHT_RUNNER.shadowStrength);
+  // 지나온 길은 혜성 꼬리가 시작하는 곳까지만 그린다. 꼬리의 뒤 끝이 지나온 길과 같은 굵기와 밝기라
+  // 둘이 겹치지 않고 이음매 없이 이어진다. 완주 뒤에는 아직 밝아지지 않은 앞부분이다.
+  const trailEnd = useDerivedValue(() => progress.value >= 1 ? brightStart.value
+    : totalDistance > 0 ? Math.max(0, targetDistance.value - LIGHT_RUNNER.hotTrailPx) / totalDistance : 0);
   const trailGlow = glowLayers(LIGHT_RUNNER.trailWidth * widthScale, LIGHT_RUNNER.trailGlowStrength);
   const finishGlow = glowLayers(LIGHT_RUNNER.finishGlowWidth * widthScale, LIGHT_RUNNER.finishGlowStrength);
   const stroke = { style: 'stroke', strokeCap: 'round', strokeJoin: 'round' } as const;
+  const trailStroke = { ...stroke, strokeCap: 'butt' } as const;
 
   return (
     <Group>
-      {shadow.map((layer, i) => (
-        <Path key={`shadow-${i}`} path={fullPath} start={0} end={progress} {...stroke} strokeWidth={layer.width}
-          color={withAlpha(LIGHT_RUNNER.shadowColor, layer.opacity)} />
-      ))}
       {/* 지나온 길 */}
       {trailGlow.map((layer, i) => (
-        <Path key={`trail-glow-${i}`} path={fullPath} start={0} end={trailEnd} {...stroke} strokeWidth={layer.width}
-          color={withAlpha(light.glow, layer.opacity)} blendMode="plus" />
+        <Path key={`trail-glow-${i}`} path={fullPath} start={0} end={trailEnd} {...trailStroke} strokeWidth={layer.width}
+          color={withAlpha(light.glow, layer.opacity)} />
       ))}
-      <Path path={fullPath} start={0} end={trailEnd} {...stroke} strokeWidth={LIGHT_RUNNER.trailWidth * widthScale}
+      <Path path={fullPath} start={0} end={trailEnd} {...trailStroke} strokeWidth={LIGHT_RUNNER.trailWidth * widthScale}
         color={withAlpha(coreColor, LIGHT_RUNNER.trailOpacity)} />
       {/* 최근 잔광: 머리 쪽으로 굵고 밝아지는 혜성 꼬리 */}
       {Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, index) => (
@@ -830,7 +829,7 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
       {/* 마무리: 거꾸로 훑으며 밝아지는 선. 훑기가 끝나면 경로 전체가 밝다. */}
       {finishGlow.map((layer, i) => (
         <Path key={`finish-glow-${i}`} path={fullPath} start={brightStart} end={1} {...stroke} strokeWidth={layer.width}
-          color={withAlpha(light.glow, layer.opacity)} opacity={completeOpacity} blendMode="plus" />
+          color={withAlpha(light.glow, layer.opacity)} opacity={completeOpacity} />
       ))}
       <Path path={fullPath} start={brightStart} end={1} {...stroke} strokeWidth={LIGHT_RUNNER.finishWidth * widthScale}
         color={withAlpha(coreColor, LIGHT_RUNNER.finishOpacity)} opacity={completeOpacity} />
@@ -866,7 +865,7 @@ const CometSegment = memo(function CometSegment({ index, targetDistance, totalDi
     <Group>
       {glow.map((layer, i) => (
         <Path key={i} path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width} strokeCap={cap} strokeJoin="round"
-          color={withAlpha(glowColor, layer.opacity)} opacity={visible} blendMode="plus" />
+          color={withAlpha(glowColor, layer.opacity)} opacity={visible} />
       ))}
       <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={shape.width * widthScale}
         strokeCap={cap} strokeJoin="round" color={color} opacity={opacity} />

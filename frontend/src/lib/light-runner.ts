@@ -4,16 +4,22 @@
 export const LIGHT_RUNNER = {
   /** 최근 잔광(혜성 꼬리) 길이. 경로 길이와 상관없이 같은 크기로 따라가게 픽셀로 고정한다(경로 크기 1배 기준, 경로 크기는 따른다). */
   hotTrailPx: 260,
-  /** 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다. */
-  cometSegments: 6,
-  cometWidthTail: 4.4,
+  /**
+   * 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다.
+   * 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01, 꼬리가 중간에 끊겨 보인다는 의견).
+   */
+  cometSegments: 12,
+  cometWidthTail: 6,
   cometWidthHead: 10.4,
-  cometOpacityTail: 0.25,
-  /** 혜성 꼬리 조각마다 까는 빛의 기준 굵기와 세기. 머리 쪽으로 굵고 진해진다. */
-  cometGlowWidthTail: 4.4,
+  cometOpacityTail: 0.6,
+  /**
+   * 혜성 꼬리 조각마다 까는 빛의 기준 굵기와 세기. 머리 쪽으로 굵고 진해진다.
+   * 시안은 지나온 길의 빛(0.5) 위에 꼬리 빛(0.25 → 0.9)을 겹친다. 앱은 겹치지 않고 이어 그려서 그 합을 쓴다(머리 쪽 1.4).
+   */
+  cometGlowWidthTail: 6,
   cometGlowWidthHead: 10,
-  cometGlowStrengthTail: 0.25,
-  cometGlowStrengthHead: 0.9,
+  cometGlowStrengthTail: 0.5,
+  cometGlowStrengthHead: 1.4,
   /** 지나온 길: 가는 중심 선과 옅은 빛. 혜성 꼬리만 밝고 지나온 길은 은은하게 남는다(시안 2026-12-01). */
   trailWidth: 6,
   trailOpacity: 0.6,
@@ -23,20 +29,17 @@ export const LIGHT_RUNNER = {
   finishOpacity: 0.96,
   finishGlowWidth: 8.8,
   finishGlowStrength: 1.15,
-  /** 빛 세 겹(가산 합성). 기준 굵기의 배수와 불투명도. 바깥 겹부터. 세기를 곱한다. */
+  /**
+   * 빛 세 겹. 기준 굵기의 배수와 불투명도. 바깥 겹부터. 세기를 곱한다.
+   * 시안은 가산 합성이지만 밝은 배경에서는 빛이 사라져 보통 합성으로 그린다(2026-12-01).
+   * 어두운 배경에서는 두 방식이 거의 같고, 밝은 배경에서는 선 둘레에 빛 색이 옅게 번진다.
+   */
   glowWideScale: 6.5,
   glowWideOpacity: 0.045,
   glowMidScale: 3.6,
   glowMidOpacity: 0.09,
   glowNearScale: 2,
   glowNearOpacity: 0.2,
-  /**
-   * 선 아래 옅은 그림자. 빛과 같은 세 겹(glowLayers)을 어두운 색으로 보통 합성한다.
-   * 한 겹짜리 어두운 밑선은 앱 크기에서 또렷한 테두리로 보여서(2026-12-01 현수 의견) 가장자리가 없게 바꿨다.
-   */
-  shadowColor: '#080A0E',
-  shadowWidth: 3.5,
-  shadowStrength: 1,
   /** 테두리 없는 머리 빛 번짐의 반지름. */
   headRadius: 36,
   /** 마무리에서 거꾸로 훑는 빛의 앞장선 번짐 반지름. */
@@ -55,7 +58,7 @@ export const LIGHT_RUNNER = {
 
 /**
  * 빛 세 겹의 굵기와 불투명도. width는 기준 굵기, strength는 세기(불투명도에 곱함).
- * 시안의 glow(): 같은 선을 굵기만 바꿔 가산 합성으로 세 번 그린다.
+ * 시안의 glow(): 같은 선을 굵기만 바꿔 세 번 그린다.
  */
 export function glowLayers(width: number, strength: number) {
   'worklet';

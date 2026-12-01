@@ -9,14 +9,15 @@ import CoreGraphics
 
 enum LightRunnerSpec {
   static let hotTrailPx: Double = 260
-  static let cometSegments = 6
-  static let cometWidthTail: CGFloat = 4.4
+  // 혜성 꼬리의 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01).
+  static let cometSegments = 12
+  static let cometWidthTail: CGFloat = 6
   static let cometWidthHead: CGFloat = 10.4
-  static let cometOpacityTail: CGFloat = 0.25
-  static let cometGlowWidthTail: CGFloat = 4.4
+  static let cometOpacityTail: CGFloat = 0.6
+  static let cometGlowWidthTail: CGFloat = 6
   static let cometGlowWidthHead: CGFloat = 10
-  static let cometGlowStrengthTail: CGFloat = 0.25
-  static let cometGlowStrengthHead: CGFloat = 0.9
+  static let cometGlowStrengthTail: CGFloat = 0.5
+  static let cometGlowStrengthHead: CGFloat = 1.4
   // 지나온 길: 가는 중심 선과 옅은 빛. 혜성 꼬리만 밝고 지나온 길은 은은하게 남는다(시안 2026-12-01).
   static let trailWidth: CGFloat = 6
   static let trailOpacity: CGFloat = 0.6
@@ -26,18 +27,14 @@ enum LightRunnerSpec {
   static let finishOpacity: CGFloat = 0.96
   static let finishGlowWidth: CGFloat = 8.8
   static let finishGlowStrength: CGFloat = 1.15
-  // 빛 세 겹(가산 합성). 기준 굵기의 배수와 불투명도. 바깥 겹부터. 세기를 곱한다.
+  // 빛 세 겹. 기준 굵기의 배수와 불투명도. 바깥 겹부터. 세기를 곱한다.
+  // 밝은 배경에서도 빛이 보이게 보통 합성으로 그린다(2026-12-01). 어두운 배경에서는 가산 합성과 거의 같다.
   static let glowWideScale: CGFloat = 6.5
   static let glowWideOpacity: CGFloat = 0.045
   static let glowMidScale: CGFloat = 3.6
   static let glowMidOpacity: CGFloat = 0.09
   static let glowNearScale: CGFloat = 2
   static let glowNearOpacity: CGFloat = 0.2
-  // 선 아래 옅은 그림자. 빛과 같은 세 겹(glowLayers)을 어두운 색으로 보통 합성한다.
-  // 한 겹짜리 어두운 밑선은 또렷한 테두리로 보여서(2026-12-01) 가장자리가 없게 바꿨다.
-  static let shadowColor = "#080A0E"
-  static let shadowWidth: CGFloat = 3.5
-  static let shadowStrength: CGFloat = 1
   static let headRadius: CGFloat = 36
   static let sweepHeadRadius: CGFloat = 28
   static let sweepSeconds: Double = 0.9

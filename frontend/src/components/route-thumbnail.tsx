@@ -109,15 +109,11 @@ export const RouteThumbnail = memo(function RouteThumbnail({
       )}
       <Canvas style={{ flex: 1 }}>
         <Group transform={groupTransform}>
-          {/* §6-2 불빛 러너의 마지막 장면: 옅은 그림자 세 겹 + 옅은 빛 세 겹 + 밝은 중심 선(미리보기·영상과 같은 수치). */}
+          {/* §6-2 불빛 러너의 마지막 장면: 옅은 빛 세 겹 + 밝은 중심 선(미리보기·영상과 같은 수치). */}
           {preset === 'light-runner' ? <>
-            {glowLayers(LIGHT_RUNNER.shadowWidth * lineStyle.widthScale, LIGHT_RUNNER.shadowStrength).map((layer, i) => (
-              <Path key={`shadow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
-                color={withAlpha(LIGHT_RUNNER.shadowColor, layer.opacity)} />
-            ))}
             {glowLayers(LIGHT_RUNNER.finishGlowWidth * lineStyle.widthScale, LIGHT_RUNNER.finishGlowStrength).map((layer, i) => (
               <Path key={`glow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
-                color={withAlpha(light.glow, layer.opacity)} blendMode="plus" />
+                color={withAlpha(light.glow, layer.opacity)} />
             ))}
             <Path path={path} style="stroke" strokeWidth={LIGHT_RUNNER.finishWidth * lineStyle.widthScale} strokeCap="round"
               strokeJoin="round" color={withAlpha(light.colored ? light.core : lineStyle.color, LIGHT_RUNNER.finishOpacity)} />
