@@ -1,4 +1,4 @@
-import { cometSegment, easeOutCubic, glowLayers, LIGHT_RUNNER, lightRunnerEnding, lightRunnerRing, withAlpha } from './light-runner';
+import { cometLength, cometSegment, easeOutCubic, glowLayers, LIGHT_RUNNER, lightRunnerEnding, lightRunnerRing, withAlpha } from './light-runner';
 
 describe('light-runner', () => {
   it('완주 순간에는 아직 밝아지지 않았고 훑기가 끝나면 전체가 밝다', () => {
@@ -27,12 +27,12 @@ describe('light-runner', () => {
 
   it('혜성 꼬리 조각은 머리까지 빈틈없이 이어지고 머리 쪽이 굵고 밝다', () => {
     const head = 1000;
-    const parts = Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, i) => cometSegment(i, head));
-    expect(parts[0].start).toBe(head - LIGHT_RUNNER.hotTrailPx);
+    const parts = Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, i) => cometSegment(i, head, 260));
+    expect(parts[0].start).toBe(head - 260);
     expect(parts.at(-1)?.end).toBe(head);
     parts.slice(1).forEach((part, i) => {
       expect(part.start).toBeCloseTo(parts[i].end);
-      expect(part.width).toBeGreaterThan(parts[i].width);
+      expect(part.width).toBeGreaterThanOrEqual(parts[i].width);
       expect(part.opacity).toBeGreaterThan(parts[i].opacity);
     });
     expect(parts.at(-1)?.width).toBe(LIGHT_RUNNER.cometWidthHead);
@@ -49,7 +49,7 @@ describe('light-runner', () => {
   });
 
   it('혜성 꼬리의 빛도 머리 쪽으로 굵고 진해진다', () => {
-    const parts = Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, i) => cometSegment(i, 1000));
+    const parts = Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, i) => cometSegment(i, 1000, 260));
     parts.slice(1).forEach((part, i) => {
       expect(part.glowWidth).toBeGreaterThan(parts[i].glowWidth);
       expect(part.glowStrength).toBeGreaterThan(parts[i].glowStrength);
@@ -57,8 +57,18 @@ describe('light-runner', () => {
     expect(parts.at(-1)?.glowStrength).toBeCloseTo(LIGHT_RUNNER.cometGlowStrengthHead);
   });
 
+  it('꼬리 길이는 경로 길이의 16%이고 범위를 넘지 않는다', () => {
+    expect(cometLength(2000)).toBeCloseTo(320);
+    expect(cometLength(100)).toBe(LIGHT_RUNNER.hotTrailMinPx);
+    expect(cometLength(100000)).toBe(LIGHT_RUNNER.hotTrailMaxPx);
+  });
+
+  it('혜성 꼬리는 지나온 길보다 가늘어지지 않는다', () => {
+    expect(cometSegment(0, 1000, 260).width).toBe(LIGHT_RUNNER.trailWidth);
+  });
+
   it('출발 직후에는 꼬리가 경로 시작보다 앞으로 나가지 않는다', () => {
-    const part = cometSegment(0, 50);
+    const part = cometSegment(0, 50, 260);
     expect(part.start).toBe(0);
     expect(part.end).toBe(0);
   });

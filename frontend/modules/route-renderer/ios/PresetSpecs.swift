@@ -8,10 +8,14 @@ import CoreGraphics
 // 수치는 1080×1920 캔버스 기준. 근거: docs/product/features/light-runner-refinement.md, segment-lighting-refinement.md
 
 enum LightRunnerSpec {
-  static let hotTrailPx: Double = 260
+  // 최근 잔광(혜성 꼬리) 길이: 시안처럼 경로 길이의 16%, 너무 짧거나 긴 경로만 범위 안으로(경로 크기 1배 px).
+  static let hotTrailRatio: Double = 0.16
+  static let hotTrailMinPx: Double = 200
+  static let hotTrailMaxPx: Double = 600
   // 혜성 꼬리의 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01).
-  static let cometSegments = 12
-  static let cometWidthTail: CGFloat = 6
+  static let cometSegments = 14
+  // 4.4에서 10.4로 굵어지되 지나온 길 굵기(trailWidth)보다 가늘어지지 않는다(시안과 같음).
+  static let cometWidthTail: CGFloat = 4.4
   static let cometWidthHead: CGFloat = 10.4
   static let cometOpacityTail: CGFloat = 0.6
   static let cometGlowWidthTail: CGFloat = 6
@@ -64,12 +68,17 @@ enum LightRunnerSpec {
     return (ringRadiusFrom + (ringRadiusTo - ringRadiusFrom) * CGFloat(easeOutCubic(k)), k >= 1 ? 0 : ringOpacity * CGFloat(1 - k))
   }
 
+  /// 혜성 꼬리 길이(px). totalDistance는 경로 전체 길이, scale은 경로 크기 배율. TS cometLength와 같다.
+  static func cometLength(totalDistance: Double, scale: Double) -> Double {
+    min(hotTrailMaxPx * scale, max(hotTrailMinPx * scale, hotTrailRatio * totalDistance))
+  }
+
   /// 혜성 꼬리의 index번째 조각(0이 뒤 끝). 거리는 캔버스 픽셀이고 trailLength는 꼬리 전체 길이.
   static func cometSegment(_ index: Int, headDistance: Double, trailLength: Double)
     -> (start: Double, end: Double, width: CGFloat, opacity: CGFloat, glowWidth: CGFloat, glowStrength: CGFloat) {
     let a = Double(index) / Double(cometSegments), b = Double(index + 1) / Double(cometSegments)
     return (max(0, headDistance - trailLength * (1 - a)), max(0, headDistance - trailLength * (1 - b)),
-      cometWidthTail + (cometWidthHead - cometWidthTail) * CGFloat(b),
+      max(trailWidth, cometWidthTail + (cometWidthHead - cometWidthTail) * CGFloat(b)),
       cometOpacityTail + (1 - cometOpacityTail) * CGFloat(b),
       cometGlowWidthTail + (cometGlowWidthHead - cometGlowWidthTail) * CGFloat(b),
       cometGlowStrengthTail + (cometGlowStrengthHead - cometGlowStrengthTail) * CGFloat(b))
@@ -100,13 +109,23 @@ enum SegmentLightSpec {
   static let labelBigSeconds: Double = 1.2
   static let labelBigSize: CGFloat = 44
   static let labelSmallSize: CGFloat = 38
-  static let labelSmallOpacity: CGFloat = 0.62
+  static let labelSmallOpacity: CGFloat = 0.6
   static let labelOffsetX: CGFloat = 36
   static let labelOffsetY: CGFloat = -32
   static let headTipPx: Double = 100
   static let headTipParts = 6
   static let headGlowRadius: CGFloat = 36
   static let headDotRadius: CGFloat = 6.8
+  static let headTipWidth: CGFloat = 6.8
+  // 미리 깔린 흐린 전체 경로, 구간 선(켜지기 전 → 켜진 뒤), 켜진 구간의 빛 세 겹(시안 2026-12-01).
+  static let ghostWidth: CGFloat = 6.4
+  static let ghostOpacity: CGFloat = 0.16
+  static let lineWidth: CGFloat = 6.8
+  static let lineWidthOn: CGFloat = 8.8
+  static let lineOpacity: CGFloat = 0.5
+  static let lineOpacityOn: CGFloat = 0.96
+  static let glowWidth: CGFloat = 8
+  static let glowStrength: CGFloat = 0.9
   /// 따뜻한 흰색 선의 주변 빛. 다른 색은 고른 색 그대로 번진다.
   static let warmGlow = "#FFC4A3"
 

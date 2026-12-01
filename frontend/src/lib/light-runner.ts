@@ -2,14 +2,20 @@
 // Swift 렌더러(modules/route-renderer/ios/PresetSpecs.swift)가 같은 이름, 같은 값을 쓴다(preset-spec-parity.test.ts).
 // 수치는 1080×1920 캔버스 기준. 디자인 근거는 docs/product/features/light-runner-refinement.md.
 export const LIGHT_RUNNER = {
-  /** 최근 잔광(혜성 꼬리) 길이. 경로 길이와 상관없이 같은 크기로 따라가게 픽셀로 고정한다(경로 크기 1배 기준, 경로 크기는 따른다). */
-  hotTrailPx: 260,
+  /**
+   * 최근 잔광(혜성 꼬리) 길이. 시안처럼 경로 길이의 16%이고, 너무 짧거나 긴 경로에서만 범위 안으로 둔다
+   * (경로 크기 1배 기준 px, 경로 크기는 따른다). 2026-12-01 시안과 맞춤. 이전에는 260px 고정이었다.
+   */
+  hotTrailRatio: 0.16,
+  hotTrailMinPx: 200,
+  hotTrailMaxPx: 600,
   /**
    * 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다.
    * 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01, 꼬리가 중간에 끊겨 보인다는 의견).
    */
-  cometSegments: 12,
-  cometWidthTail: 6,
+  cometSegments: 14,
+  /** 시안처럼 4.4에서 10.4로 굵어지되, 지나온 길 굵기(trailWidth)보다 가늘어지지 않는다. */
+  cometWidthTail: 4.4,
   cometWidthHead: 10.4,
   cometOpacityTail: 0.6,
   /**
@@ -100,20 +106,26 @@ export function lightRunnerRing(ring: number) {
   };
 }
 
+/** 혜성 꼬리 길이(캔버스 px). totalDistance는 경로 전체 길이. */
+export function cometLength(totalDistance: number) {
+  'worklet';
+  const L = LIGHT_RUNNER;
+  return Math.min(L.hotTrailMaxPx, Math.max(L.hotTrailMinPx, L.hotTrailRatio * totalDistance));
+}
+
 /**
  * 혜성 꼬리의 index번째 조각(0이 뒤 끝)이 차지하는 거리 구간과 굵기, 불투명도.
- * 거리는 캔버스 픽셀이고 머리 위치(headDistance)에서 hotTrailPx만큼 뒤까지다.
+ * 거리는 캔버스 픽셀이고 머리 위치(headDistance)에서 length만큼 뒤까지다.
  */
-export function cometSegment(index: number, headDistance: number) {
+export function cometSegment(index: number, headDistance: number, length: number) {
   'worklet';
   const n = LIGHT_RUNNER.cometSegments;
   const a = index / n;
   const b = (index + 1) / n;
-  const length = LIGHT_RUNNER.hotTrailPx;
   return {
     start: Math.max(0, headDistance - length * (1 - a)),
     end: Math.max(0, headDistance - length * (1 - b)),
-    width: LIGHT_RUNNER.cometWidthTail + (LIGHT_RUNNER.cometWidthHead - LIGHT_RUNNER.cometWidthTail) * b,
+    width: Math.max(LIGHT_RUNNER.trailWidth, LIGHT_RUNNER.cometWidthTail + (LIGHT_RUNNER.cometWidthHead - LIGHT_RUNNER.cometWidthTail) * b),
     opacity: LIGHT_RUNNER.cometOpacityTail + (1 - LIGHT_RUNNER.cometOpacityTail) * b,
     glowWidth: LIGHT_RUNNER.cometGlowWidthTail + (LIGHT_RUNNER.cometGlowWidthHead - LIGHT_RUNNER.cometGlowWidthTail) * b,
     glowStrength: LIGHT_RUNNER.cometGlowStrengthTail + (LIGHT_RUNNER.cometGlowStrengthHead - LIGHT_RUNNER.cometGlowStrengthTail) * b,

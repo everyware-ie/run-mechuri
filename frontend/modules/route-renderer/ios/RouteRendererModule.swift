@@ -932,9 +932,9 @@ public class RouteRendererModule: Module {
         let isComplete = progressFraction >= 1
         let traveled = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
         let ending = isComplete ? LightRunnerSpec.ending(holdSeconds: holdSeconds) : (front: 1.0, ring: 0.0)
-        // 최근 잔광(혜성 꼬리) 길이는 미리보기와 같이 픽셀로 고정한다(2026-11-30, 이전에는 총 거리의 6%).
-        // 미리보기는 사용자 크기 변형을 그림 전체에 적용하고 영상은 좌표에 미리 적용하므로 크기 배율을 곱한다.
-        let trailLength = LightRunnerSpec.hotTrailPx * Double(routeScale)
+        // 최근 잔광(혜성 꼬리) 길이는 미리보기와 같이 경로 길이의 16%, 범위는 경로 크기 1배 px(2026-12-01 시안과 맞춤).
+        // 영상 좌표에는 크기 변형이 이미 들어 있어 경로 길이는 그대로 쓰고 범위에만 크기 배율을 곱한다.
+        let trailLength = LightRunnerSpec.cometLength(totalDistance: totalDistance, scale: Double(routeScale))
         // 지나온 길은 혜성 꼬리가 시작하는 곳까지만 그린다. 꼬리의 뒤 끝이 같은 굵기와 밝기라 이음매 없이 이어진다.
         // 완주 뒤에는 아직 밝아지지 않은 앞부분만 남는다.
         let dimEnd = isComplete ? totalDistance * ending.front : max(0, targetDistance - trailLength)
@@ -981,7 +981,8 @@ public class RouteRendererModule: Module {
         // §6-3: 경로 전체가 희미하게 깔린 채 시작한다. 그리는 중인 구간은 흐리게 흐르고, 경계를 지나면
         // 그 구간이 밝아지며 빛이 잠깐 번졌다가 가라앉는다. 마지막 구간이 켜지면 켜진 구간 전체가 한 번 더
         // 밝아진다. 경계에는 밝은 점 하나와 은은한 빛, km 글자가 남는다(2026-11-30). 수치는 SegmentLightSpec.
-        self.strokePath(projectedPoints, color: UIColor.white.withAlphaComponent(0.2), width: 10 * widthScale)
+        self.strokePath(projectedPoints, color: UIColor.white.withAlphaComponent(SegmentLightSpec.ghostOpacity),
+          width: SegmentLightSpec.ghostWidth * widthScale)
         guard totalDistance > 0 else { return }
         let isWarm = stamp.routeColor.isEmpty || stamp.routeColor.uppercased() == "#FFF3EC"
         let segmentGlow = isWarm ? (routeHexColor(SegmentLightSpec.warmGlow) ?? routeColor) : routeColor
@@ -998,9 +999,14 @@ public class RouteRendererModule: Module {
           let light = SegmentLightSpec.state(age: progressFraction >= bound.end ? age : -1, hold: hold)
           let endDistance = min(segEndDist, progressFraction * totalDistance)
           let slice = SegmentedRoute.slice(from: segStartDist, to: endDistance, points: projectedPoints, cumulative: cumulativeDistances)
-          self.strokePath(slice, color: routeColor.withAlphaComponent(CGFloat(0.5 + 0.45 * light.on)),
-            width: (10 + CGFloat(light.flash) * 4) * widthScale,
-            glowRadius: light.lit ? 14 * CGFloat(light.glow) * routeScale : 0, glowColor: segmentGlow)
+          // 시안(2026-12-01): 켜지면 굵고 밝은 선에 옅은 빛 세 겹. 세기는 번쩍임·맥박(glow)과 켜짐(on)을 따른다.
+          if light.lit {
+            self.strokeGlow(slice, color: segmentGlow, width: SegmentLightSpec.glowWidth * widthScale,
+              strength: SegmentLightSpec.glowStrength * CGFloat(light.glow * light.on))
+          }
+          let on = CGFloat(light.on)
+          self.strokePath(slice, color: segmentCore.withAlphaComponent(SegmentLightSpec.lineOpacity + (SegmentLightSpec.lineOpacityOn - SegmentLightSpec.lineOpacity) * on),
+            width: (SegmentLightSpec.lineWidth + (SegmentLightSpec.lineWidthOn - SegmentLightSpec.lineWidth) * on) * widthScale)
           if light.lit, let boundary = self.pointsUpTo(distance: segEndDist, projected: projectedPoints, cumulative: cumulativeDistances).last {
             let isFinish = index == lightingBounds.count - 1
             completedMarkers.append((point: boundary.point, age: age, label: isFinish ? nil : SegmentLightSpec.label(endMeters: bound.endMeters),
@@ -1014,7 +1020,8 @@ public class RouteRendererModule: Module {
             let a = Double(part) / Double(SegmentLightSpec.headTipParts), b = Double(part + 1) / Double(SegmentLightSpec.headTipParts)
             let piece = SegmentedRoute.slice(from: targetDistance - tip * (1 - a), to: targetDistance - tip * (1 - b),
               points: projectedPoints, cumulative: cumulativeDistances)
-            self.strokePath(piece, color: segmentCore.withAlphaComponent(CGFloat(0.5 + 0.45 * b)), width: 10 * CGFloat(1 + 0.35 * b) * widthScale,
+            self.strokePath(piece, color: segmentCore.withAlphaComponent(CGFloat(0.5 + 0.45 * b)),
+              width: SegmentLightSpec.headTipWidth * CGFloat(1 + 0.35 * b) * widthScale,
               cap: part == SegmentLightSpec.headTipParts - 1 ? .round : .butt)
           }
           if let head = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances).last {

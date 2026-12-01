@@ -44,14 +44,14 @@ export const SEGMENT_LIGHT = {
   finishCoreRadius: 12,
   markerGlowRadius: 28,
   markerGlowOpacity: 0.55,
-  /** 완주 끝점은 마지막 정지 장면에서 조금 더 크고 밝다(FRD §6-3 구간 점등). */
+  /** 완주 끝점은 마지막 정지 장면에서 조금 더 크고 살짝 더 밝다(FRD §6-3 구간 점등). 시안은 점만 크다. */
   finishGlowRadius: 35,
   finishGlowOpacity: 0.75,
   /** km 글자: 켜진 뒤 이 시간 동안 크고 또렷하다가 작고 흐리게 남는다. */
   labelBigSeconds: 1.2,
   labelBigSize: 44,
   labelSmallSize: 38,
-  labelSmallOpacity: 0.62,
+  labelSmallOpacity: 0.6,
   labelOffsetX: 36,
   labelOffsetY: -32,
   /** 그려지는 선 끝(머리). 끝으로 갈수록 밝아지는 길이와 둘레의 빛 번짐. */
@@ -59,6 +59,19 @@ export const SEGMENT_LIGHT = {
   headTipParts: 6,
   headGlowRadius: 36,
   headDotRadius: 6.8,
+  /** 머리 쪽 선 굵기(뒤 끝 기준, 머리 쪽으로 35% 굵어짐). */
+  headTipWidth: 6.8,
+  /** 미리 깔린 흐린 전체 경로. */
+  ghostWidth: 6.4,
+  ghostOpacity: 0.16,
+  /** 구간 선: 켜지기 전 흐린 선에서 켜지면 굵고 밝은 선으로(시안 2026-12-01). */
+  lineWidth: 6.8,
+  lineWidthOn: 8.8,
+  lineOpacity: 0.5,
+  lineOpacityOn: 0.96,
+  /** 켜진 구간의 빛 세 겹(light-runner의 glowLayers). 세기 = glowStrength × 번쩍임·맥박(state.glow) × 켜짐(on). */
+  glowWidth: 8,
+  glowStrength: 0.9,
   /** 따뜻한 흰색 선의 주변 빛. 다른 색은 고른 파스텔 그대로 번진다(11/20 회의, 파스텔 톤 유지). */
   warmGlow: '#FFC4A3',
 } as const;

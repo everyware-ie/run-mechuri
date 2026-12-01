@@ -117,6 +117,14 @@ export const RouteThumbnail = memo(function RouteThumbnail({
             ))}
             <Path path={path} style="stroke" strokeWidth={LIGHT_RUNNER.finishWidth * lineStyle.widthScale} strokeCap="round"
               strokeJoin="round" color={withAlpha(light.colored ? light.core : lineStyle.color, LIGHT_RUNNER.finishOpacity)} />
+          </> : preset === 'segment-lighting' ? <>
+            {/* §6-3 구간 점등의 마지막 장면: 모든 구간이 켜진 굵고 밝은 선과 옅은 빛 세 겹(미리보기·영상과 같은 수치). */}
+            {glowLayers(SEGMENT_LIGHT.glowWidth * lineStyle.widthScale, SEGMENT_LIGHT.glowStrength).map((layer, i) => (
+              <Path key={`glow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
+                color={withAlpha(segmentColors.glow, layer.opacity)} />
+            ))}
+            <Path path={path} style="stroke" strokeWidth={SEGMENT_LIGHT.lineWidthOn * lineStyle.widthScale} strokeCap="round"
+              strokeJoin="round" color={withAlpha(segmentColors.core, SEGMENT_LIGHT.lineOpacityOn)} />
           </> : <Path
             path={path}
             style="stroke"
@@ -124,8 +132,7 @@ export const RouteThumbnail = memo(function RouteThumbnail({
             strokeCap="round"
             strokeJoin="round"
             color={lineStyle.color}>
-            <Shadow dx={0} dy={0} blur={60} color={preset === 'segment-lighting' ? segmentColors.glow
-              : lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
+            <Shadow dx={0} dy={0} blur={60} color={lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
           </Path>}
           {/* §6-2 마무리 뒤 끝점에 남는 작은 점(미리보기·영상과 같은 크기). */}
           {preset === 'light-runner' && projected.length > 0 && <Circle cx={projected[projected.length - 1].x}
