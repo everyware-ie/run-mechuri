@@ -1,7 +1,7 @@
 import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from './hand-drawing-layer';
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
-import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
+import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { buildPaceTimeline, paceAtProgress } from '@/lib/pace-timeline';
 import { cometLayer, cometLength, cometSegment, glowLayers, LIGHT_RUNNER, lightRunnerEnding, lightRunnerRing, withAlpha } from '@/lib/light-runner';
@@ -964,14 +964,13 @@ const SegmentHeadTip = memo(function SegmentHeadTip({ index, targetDistance, tot
   index: number; targetDistance: SharedValue<number>; totalDistance: number; fullPath: ReturnType<typeof skPath>;
   color: string; widthScale: number; visible: SharedValue<number>;
 }) {
-  const n = SEGMENT_LIGHT.headTipParts, a = index / n, b = (index + 1) / n;
-  const start = useDerivedValue(() => totalDistance > 0 ? Math.max(0, targetDistance.value - SEGMENT_LIGHT.headTipPx * (1 - a)) / totalDistance : 0,
-    [a, totalDistance]);
-  const end = useDerivedValue(() => totalDistance > 0 ? Math.max(0, targetDistance.value - SEGMENT_LIGHT.headTipPx * (1 - b)) / totalDistance : 0,
-    [b, totalDistance]);
-  const opacity = useDerivedValue(() => visible.value * (0.5 + 0.45 * b), [b]);
-  return <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={SEGMENT_LIGHT.headTipWidth * (1 + 0.35 * b) * widthScale}
-    strokeCap={index === n - 1 ? 'round' : 'butt'} strokeJoin="round" color={color} opacity={opacity} />;
+  const layer = segmentHeadTipLayer(index);
+  const start = useDerivedValue(() => totalDistance > 0 ? Math.max(0, targetDistance.value - layer.back) / totalDistance : 0,
+    [layer.back, totalDistance]);
+  const end = useDerivedValue(() => totalDistance > 0 ? targetDistance.value / totalDistance : 0, [totalDistance]);
+  const opacity = useDerivedValue(() => visible.value * layer.opacity, [layer.opacity]);
+  return <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width * widthScale}
+    strokeCap="round" strokeJoin="round" color={color} opacity={opacity} />;
 });
 
 const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDistance, recordDistanceMeters,

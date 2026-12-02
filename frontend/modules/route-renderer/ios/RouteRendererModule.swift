@@ -1026,14 +1026,12 @@ public class RouteRendererModule: Module {
         }
         // 그려지는 선 끝(머리): 끝으로 갈수록 조금씩 밝아지고 둘레는 가장자리 없이 사라지는 작은 빛.
         if progressFraction < 1 {
-          let tip = SegmentLightSpec.headTipPx * Double(routeScale)
+          // 조각마다 시작에서 머리까지 겹쳐 쌓는다(굽은 길에서 이음매가 계단처럼 보이지 않게, 2026-12-02).
           for part in 0..<SegmentLightSpec.headTipParts {
-            let a = Double(part) / Double(SegmentLightSpec.headTipParts), b = Double(part + 1) / Double(SegmentLightSpec.headTipParts)
-            let piece = SegmentedRoute.slice(from: targetDistance - tip * (1 - a), to: targetDistance - tip * (1 - b),
+            let layer = SegmentLightSpec.headTipLayer(part)
+            let piece = SegmentedRoute.slice(from: max(0, targetDistance - layer.back * Double(routeScale)), to: targetDistance,
               points: projectedPoints, cumulative: cumulativeDistances)
-            self.strokePath(piece, color: segmentCore.withAlphaComponent(CGFloat(0.5 + 0.45 * b)),
-              width: SegmentLightSpec.headTipWidth * CGFloat(1 + 0.35 * b) * widthScale,
-              cap: part == SegmentLightSpec.headTipParts - 1 ? .round : .butt)
+            self.strokePath(piece, color: segmentCore.withAlphaComponent(layer.opacity), width: layer.width * widthScale)
           }
           if let head = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances).last {
             self.fillRadialGlow(at: head.point, radius: SegmentLightSpec.headGlowRadius * widthScale,

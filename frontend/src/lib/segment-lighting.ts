@@ -1,3 +1,4 @@
+import { stackedAlpha } from './light-runner';
 import { cumulativeDistances, segmentUnitMeters, type Point } from './route-projection';
 
 /** 구간은 실제 기록 거리로 나누고, 화면 선 위에서는 이 비율로 표시한다. */
@@ -85,6 +86,22 @@ export function segmentLightColors(color: string) {
   const channels = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
   const core = '#' + channels.map(v => Math.round(v * 0.22 + 255 * 0.78).toString(16).padStart(2, '0')).join('').toUpperCase();
   return { glow, core };
+}
+
+/**
+ * 그려지는 선 끝(머리)의 index번째 겹. 조각을 끝과 끝으로 잇지 않고 index번째 조각의 시작에서 머리까지 그려 겹쳐 쌓는다.
+ * 조각을 이으면 굽은 길에서 이음매가 계단처럼 보였다(2026-12-02, 불빛 러너 꼬리와 같은 방식). 쌓인 결과가 조각마다
+ * 시안의 밝기(0.5 → 0.95)가 된다. back은 머리에서 겹의 시작까지 거리(1080 기준, 경로 크기 1배)다.
+ */
+export function segmentHeadTipLayer(index: number) {
+  'worklet';
+  const n = SEGMENT_LIGHT.headTipParts, a = index / n, b = (index + 1) / n;
+  const below = index > 0 ? 0.5 + 0.45 * (index / n) : 0;
+  return {
+    back: SEGMENT_LIGHT.headTipPx * (1 - a),
+    width: SEGMENT_LIGHT.headTipWidth * (1 + 0.35 * b),
+    opacity: stackedAlpha(below, 0.5 + 0.45 * b),
+  };
 }
 
 /** 경계의 거리 글자. 0.5km 단위는 소수 한 자리, 나머지는 정수. */

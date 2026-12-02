@@ -212,4 +212,13 @@ enum SegmentLightSpec {
     let km = (endMeters / 100).rounded() / 10
     return km == km.rounded() ? "\(Int(km)) km" : String(format: "%.1f km", km)
   }
+
+  /// 그려지는 선 끝(머리)의 index번째 겹. index번째 조각의 시작에서 머리까지 그려 겹쳐 쌓고, 쌓인 결과가 조각마다
+  /// 시안의 밝기(0.5 → 0.95)가 된다. back은 머리에서 겹의 시작까지 거리(경로 크기 1배). TS segmentHeadTipLayer와 같다.
+  static func headTipLayer(_ index: Int) -> (back: Double, width: CGFloat, opacity: CGFloat) {
+    let n = Double(headTipParts), a = Double(index) / n, b = Double(index + 1) / n
+    let below: CGFloat = index > 0 ? CGFloat(0.5 + 0.45 * (Double(index) / n)) : 0
+    return (headTipPx * (1 - a), headTipWidth * CGFloat(1 + 0.35 * b),
+      LightRunnerSpec.stackedAlpha(from: below, to: CGFloat(0.5 + 0.45 * b)))
+  }
 }

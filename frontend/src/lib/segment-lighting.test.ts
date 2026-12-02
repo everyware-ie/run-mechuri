@@ -1,6 +1,6 @@
 import { cumulativeCanvasDistances, pointAtDistance, projectPoints } from './route-projection';
 import { runnerLightColors } from './editor-style';
-import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from './segment-lighting';
+import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from './segment-lighting';
 
 const points = [{ latitude: 37, longitude: 127 }, { latitude: 37.001, longitude: 127.001 }];
 
@@ -86,5 +86,17 @@ describe('구간 점등 연출(2026-11-30 개정)', () => {
     const base = segmentMarkerSize(1), thick = segmentMarkerSize(4);
     expect(thick.coreRadius).toBe(base.coreRadius * 2);
     expect(base.finishCoreRadius).toBeGreaterThan(base.coreRadius);
+  });
+
+  it('머리 끝 겹은 머리까지 이어지고 쌓으면 조각마다 시안의 밝기가 된다', () => {
+    const n = SEGMENT_LIGHT.headTipParts;
+    let clear = 1;
+    for (let i = 0; i < n; i++) {
+      const layer = segmentHeadTipLayer(i);
+      expect(layer.back).toBeCloseTo(SEGMENT_LIGHT.headTipPx * (1 - i / n));
+      clear *= 1 - layer.opacity;
+      expect(1 - clear).toBeCloseTo(0.5 + 0.45 * (i + 1) / n);
+    }
+    expect(segmentHeadTipLayer(n - 1).width).toBeCloseTo(SEGMENT_LIGHT.headTipWidth * 1.35);
   });
 });

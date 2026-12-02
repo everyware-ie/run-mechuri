@@ -27,6 +27,13 @@ import CoreGraphics
     let thick = LightRunnerSpec.cometLayer(7, headDistance: 1000, trailLength: 322.58, widthScale: 1.5)
     precondition(abs(ref.opacity - 0.142857) < 1e-5 && abs(ref.glowOpacities[0] - 0.010392) < 1e-5
       && abs(ref.glowOpacities[2] - 0.063009) < 1e-5 && abs(thick.glowOpacities[0] - 0.015135) < 1e-5, "Comet glow matches TS")
+    // 구간 점등 머리 끝 겹: 쌓으면 조각마다 시안의 밝기(0.5 → 0.95)가 된다.
+    var tipClear: CGFloat = 1
+    for index in 0..<SegmentLightSpec.headTipParts {
+      tipClear *= 1 - SegmentLightSpec.headTipLayer(index).opacity
+      let expected = CGFloat(0.5 + 0.45 * Double(index + 1) / Double(SegmentLightSpec.headTipParts))
+      precondition(abs((1 - tipClear) - expected) < 1e-9, "Head tip layers stack to the mockup brightness")
+    }
     // 구간 점등: TS segmentLightingState, segmentLabel과 같은 결과.
     precondition(!SegmentLightSpec.state(age: -0.1, hold: -1).lit, "Not lit before the boundary")
     precondition(abs(SegmentLightSpec.state(age: SegmentLightSpec.onSeconds, hold: -1).on - 1) < 1e-9, "Fully on after onSeconds")
@@ -36,6 +43,6 @@ import CoreGraphics
     precondition(SegmentLightSpec.label(endMeters: 500) == "0.5 km" && SegmentLightSpec.label(endMeters: 1500) == "1.5 km", "Half km labels")
     precondition(SegmentLightSpec.label(endMeters: 6000) == "6 km" && SegmentLightSpec.label(endMeters: 10000) == "10 km", "Whole km labels")
     precondition(SegmentLightSpec.endingFrames(fps: 30) == 36, "Ending frames at 30fps")
-    print("Preset specs: 17 checks passed")
+    print("Preset specs: 18 checks passed")
   }
 }
