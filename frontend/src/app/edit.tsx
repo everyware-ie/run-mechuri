@@ -1,3 +1,4 @@
+import { CANDIDATE_PRESETS } from '@/lib/preset-candidates';
 import { HandStrokeBrushes, HandStrokeControls } from '@/components/hand-stroke-controls';
 import { ROUTE_SYMBOL } from '@/constants/icons';
 import { HandDrawingEditor, type HandDrawingPreview } from '@/components/hand-drawing-editor';
@@ -1014,17 +1015,19 @@ export default function EditScreen() {
                   accessibilityRole="button" accessibilityLabel="경로 편집 되돌리기" accessibilityState={{ disabled: !history.length }}>
                   <SymbolView name="arrow.counterclockwise" size={15} tintColor={Colors.text} />
                 </Pressable>
-                <View style={styles.routePresetRow}>
-                  {PRESETS.map(p => {
+                {/* 새 프리셋 후보(탐색용, 2026-12-02)는 기본 세 가지 뒤에 점선 테두리로 붙인다. 줄이 넘치면 옆으로 넘긴다. */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routePresetScroll}
+                  contentContainerStyle={styles.routePresetRow}>
+                  {[...PRESETS.map(p => ({ ...p, candidate: false })), ...CANDIDATE_PRESETS.map(p => ({ ...p, candidate: true }))].map(p => {
                     const selected = draft.preset === p.id;
                     return <Pressable key={p.id} onPress={() => handlePresetSelect(p.id)}
-                      accessibilityRole="button" accessibilityLabel={`경로 프리셋 ${p.label}`} accessibilityState={{ selected }}
-                      style={[styles.routePreset, selected && styles.presetChipOn]}>
+                      accessibilityRole="button" accessibilityLabel={`경로 프리셋 ${p.label}${p.candidate ? ' (후보)' : ''}`} accessibilityState={{ selected }}
+                      style={[styles.routePreset, p.candidate && styles.routePresetCandidate, selected && styles.presetChipOn]}>
                       <SymbolView name={p.symbol} size={17} tintColor={selected ? Colors.accentText : Colors.text} />
                       <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{p.shortLabel}</Text>
                     </Pressable>;
                   })}
-                </View>
+                </ScrollView>
                 <Pressable onPress={closeTool} style={styles.inkDone} accessibilityRole="button" accessibilityLabel="경로 편집 완료">
                   <Text style={styles.inkDoneText}>완료</Text>
                 </Pressable>
@@ -1286,7 +1289,9 @@ const styles = StyleSheet.create({
   note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17, color: Colors.textMuted },
   moreButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   moreButtonPressed: { backgroundColor: Colors.border },
+  routePresetScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: 8 },
   routePresetRow: { flexDirection: 'row', gap: 8 },
+  routePresetCandidate: { borderWidth: 1, borderStyle: 'dashed', borderColor: Colors.textMuted },
   routePreset: { width: 44, minHeight: 44, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
   routePresetLabel: { fontFamily: Fonts.sans, fontSize: 9, color: Colors.text },
   presetChipOn: { backgroundColor: Colors.accent },

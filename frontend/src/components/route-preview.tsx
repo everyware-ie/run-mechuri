@@ -1,6 +1,9 @@
 import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from './hand-drawing-layer';
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
+import { CandidatePresetLayer } from './preset-candidates';
+import { examplePaceCurve, isCandidatePreset, paceCurveFromTimeline, type CandidatePreset } from '@/lib/preset-candidates';
+import { isSampleRun } from '@/lib/sample-run';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { buildPaceTimeline, paceAtProgress } from '@/lib/pace-timeline';
@@ -169,7 +172,8 @@ export function computeFitTransform(
 // 최종 mp4를 굽는 AVFoundation 렌더러와는 별개의, 편집 중 실시간 미리보기.
 // §2-2 "모든 조작은 즉시 미리보기에 반영된다"를 매번 재인코딩 없이 만족하기 위한 경로.
 
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting';
+// 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 미리보기에서만 그리고 영상은 기본 경로 그림으로 나간다.
+export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 const DRAW_SECONDS = 9;
 const HOLD_SECONDS = 3;
@@ -329,6 +333,10 @@ export function RoutePreview({
   const recordDistanceMeters = useMemo(() => lightingDistanceMeters(run.distanceMeters, points), [run.distanceMeters, points]);
   const paceTimeline = useMemo(() => buildPaceTimeline(points, run.averagePaceSecPerKm),
     [points, run.averagePaceSecPerKm]);
+  // 속도 굵기 후보: 샘플 기록은 속도가 일정해서 시안의 예시 속도를 쓴다(탐색용).
+  const sampleRun = isSampleRun(run);
+  const paceCurve = useMemo(() => !isCandidatePreset(preset) ? [] : sampleRun ? examplePaceCurve() : paceCurveFromTimeline(paceTimeline),
+    [preset, sampleRun, paceTimeline]);
 
   const fullPath = useMemo(() => skPath(projected), [projected]);
 
@@ -483,7 +491,7 @@ export function RoutePreview({
     <View style={{ width: viewWidth, height: viewHeight }}>
       <RouteDrawingCanvas
         lineStyle={lineStyle} preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance} recordDistanceMeters={recordDistanceMeters}
-        fullPath={fullPath} groupTransform={groupTransform}
+        paceCurve={paceCurve} fullPath={fullPath} groupTransform={groupTransform}
         pauseAnimation={pauseAnimation} playing={playing}
         playToken={playToken} onProgressSample={setUiStampProgress} selectionBounds={routeLocalBounds}
         routeScale={tScale} routeRotationDeg={tRotation}
@@ -534,10 +542,11 @@ export function RoutePreview({
 // 각인 숫자만 바뀔 때 Canvas children이 새로 생기면 Skia root.render가 다시 실행된다.
 // 프리셋 내부 memo 외에 Canvas 자체도 경계 안에 둬 경로 트리 갱신을 건너뛴다.
 const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
-  preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, groupTransform,
+  preset, projected, cumulative, totalDistance, recordDistanceMeters, paceCurve, fullPath, groupTransform,
   pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg,
 }: {
   preset: RoutePreset;
+  paceCurve: number[];
   routeScale: SharedValue<number>;
   routeRotationDeg: SharedValue<number>;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
@@ -569,6 +578,21 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             lineStyle={lineStyle}
             routeScale={routeScale}
             routeRotationDeg={routeRotationDeg}
+          />
+        )}
+        {isCandidatePreset(preset) && (
+          <CandidateRunner
+            key={`${preset}-${playToken}`}
+            preset={preset}
+            projected={projected}
+            cumulative={cumulative}
+            totalDistance={totalDistance}
+            recordDistanceMeters={recordDistanceMeters}
+            paceCurve={paceCurve}
+            isInteracting={pauseAnimation}
+            playing={playing}
+            onProgressSample={onProgressSample}
+            lineStyle={lineStyle}
           />
         )}
         {preset === 'light-runner' && (
@@ -891,6 +915,19 @@ const CometCore = memo(function CometCore({ index, targetDistance, totalDistance
     <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width * widthScale}
       strokeCap="round" strokeJoin="round" color={color} opacity={opacity} />
   );
+});
+
+// 새 프리셋 후보(탐색용, 2026-12-02). 다른 프리셋과 같은 UI 스레드 시계를 쓰고, 그리기는 preset-candidates.tsx에 있다.
+const CandidateRunner = memo(function CandidateRunner({ preset, projected, cumulative, totalDistance, recordDistanceMeters, paceCurve,
+  isInteracting, playing, onProgressSample, lineStyle }: {
+  preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
+  paceCurve: number[]; isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
+  lineStyle: ReturnType<typeof resolveRouteStyle>;
+}) {
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  return <CandidatePresetLayer preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance}
+    progress={progress} elapsed={elapsed} playing={playing} drawSeconds={DRAW_SECONDS} holdSeconds={HOLD_SECONDS}
+    lineColor={lineStyle.color} widthScale={lineStyle.widthScale} paceCurve={paceCurve} recordDistanceMeters={recordDistanceMeters} />;
 });
 
 // 각 구간을 자식 컴포넌트로 둬 훅 호출 수를 고정하고 긴 기록도 끝까지 그린다.

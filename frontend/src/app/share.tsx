@@ -1,3 +1,4 @@
+import { isCandidatePreset } from '@/lib/preset-candidates';
 import { normalizeHandDrawing } from '@/lib/hand-drawing';
 import { resolveRouteStyle } from '@/lib/editor-style';
 import { buildPaceTimeline } from '@/lib/pace-timeline';
@@ -137,7 +138,8 @@ export default function ShareScreen() {
         backgroundVideoCrop: videoCrop(backgroundVideo),
       } : {}),
       outputFileName,
-      preset: draft.preset,
+      // 새 프리셋 후보는 탐색용이라 영상 렌더러가 없다. 기본 경로 그림으로 굽는다(2026-12-02).
+      preset: isCandidatePreset(draft.preset) ? 'default-drawing' : draft.preset,
       handDrawing: normalizeHandDrawing(draft.handDrawing),
       routeColor: resolveRouteStyle(draft.routeStyle).color,
       routeWidthScale: resolveRouteStyle(draft.routeStyle).widthScale,
