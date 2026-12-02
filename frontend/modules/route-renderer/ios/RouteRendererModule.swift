@@ -935,23 +935,34 @@ public class RouteRendererModule: Module {
         // 최근 잔광(혜성 꼬리) 길이는 미리보기와 같이 경로 길이의 16%, 범위는 경로 크기 1배 px(2026-12-01 시안과 맞춤).
         // 영상 좌표에는 크기 변형이 이미 들어 있어 경로 길이는 그대로 쓰고 범위에만 크기 배율을 곱한다.
         let trailLength = LightRunnerSpec.cometLength(totalDistance: totalDistance, scale: Double(routeScale))
-        // 지나온 길은 혜성 꼬리가 시작하는 곳까지만 그린다. 꼬리의 뒤 끝이 같은 굵기와 밝기라 이음매 없이 이어진다.
-        // 완주 뒤에는 아직 밝아지지 않은 앞부분만 남는다.
-        let dimEnd = isComplete ? totalDistance * ending.front : max(0, targetDistance - trailLength)
+        // 지나온 길은 머리까지 깔고 그 위에 혜성 꼬리를 겹쳐 쌓는다(cometLayer, 2026-12-02). 조각을 끝과 끝으로 이으면
+        // 굽은 길에서 이음매가 벌어지거나 겹쳐 꼬리에 금이 가 보였다. 완주 뒤에는 아직 밝아지지 않은 앞부분만 남는다.
+        let dimEnd = isComplete ? totalDistance * ending.front : targetDistance
         let dim = SegmentedRoute.slice(from: 0, to: dimEnd, points: projectedPoints, cumulative: cumulativeDistances)
-        self.strokeGlow(dim, color: runnerGlow, width: LightRunnerSpec.trailWidth * widthScale, strength: LightRunnerSpec.trailGlowStrength,
-          cap: .butt)
-        self.strokePath(dim, color: coreColor.withAlphaComponent(LightRunnerSpec.trailOpacity), width: LightRunnerSpec.trailWidth * widthScale,
-          cap: .butt)
+        // 빛을 모두 먼저 깔고 중심 선을 그 위에 그린다. 빛이 선 위에 오면 보통 합성이라 선이 분홍빛으로 탁해진다(2026-12-02).
+        self.strokeGlow(dim, color: runnerGlow, width: LightRunnerSpec.trailWidth * widthScale, strength: LightRunnerSpec.trailGlowStrength)
+        let comet: [(layer: (start: Double, end: Double, width: CGFloat, opacity: CGFloat, glowWidth: CGFloat, glowOpacities: [CGFloat]),
+          piece: [RouteVertex])] = isComplete ? [] : (0..<LightRunnerSpec.cometSegments).map { index in
+          let layer = LightRunnerSpec.cometLayer(index, headDistance: targetDistance, trailLength: trailLength, widthScale: widthScale)
+          return (layer, SegmentedRoute.slice(from: layer.start, to: layer.end, points: projectedPoints, cumulative: cumulativeDistances))
+        }
+        for part in comet {
+          let glows = LightRunnerSpec.glowLayers(width: part.layer.glowWidth * widthScale, strength: 1)
+          for (glow, opacity) in zip(glows, part.layer.glowOpacities) {
+            self.strokePath(part.piece, color: runnerGlow.withAlphaComponent(opacity), width: glow.width)
+          }
+        }
+        self.strokePath(dim, color: coreColor.withAlphaComponent(LightRunnerSpec.trailOpacity), width: LightRunnerSpec.trailWidth * widthScale)
 
         if !isComplete {
-          for index in 0..<LightRunnerSpec.cometSegments {
-            let part = LightRunnerSpec.cometSegment(index, headDistance: targetDistance, trailLength: trailLength)
-            let piece = SegmentedRoute.slice(from: part.start, to: part.end, points: projectedPoints, cumulative: cumulativeDistances)
-            let cap: CGLineCap = index == LightRunnerSpec.cometSegments - 1 ? .round : .butt
-            self.strokeGlow(piece, color: runnerGlow, width: part.glowWidth * widthScale, strength: part.glowStrength, cap: cap)
-            self.strokePath(piece, color: coreColor.withAlphaComponent(part.opacity), width: part.width * widthScale, cap: cap)
+          for part in comet {
+            self.strokePath(part.piece, color: coreColor.withAlphaComponent(part.layer.opacity), width: part.layer.width * widthScale)
           }
+          // 시안은 빛이 선 위에 더해져 꼬리 선이 붉은 흰빛이 된다. 선 굵기로만 가산 합성해 밝은 배경에는 번지지 않게 한다.
+          let tail = SegmentedRoute.slice(from: max(0, targetDistance - trailLength), to: targetDistance,
+            points: projectedPoints, cumulative: cumulativeDistances)
+          self.strokePath(tail, color: runnerGlow.withAlphaComponent(LightRunnerSpec.cometCoreTint),
+            width: LightRunnerSpec.trailWidth * widthScale, blend: .plusLighter)
           if let head = traveled.last {
             self.fillBloom(at: head.point, radius: LightRunnerSpec.headRadius * widthScale, core: coreColor, glow: runnerGlow,
               coreAlpha: 0.75, glowAlpha: 0.45)

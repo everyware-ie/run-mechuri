@@ -10,22 +10,23 @@ export const LIGHT_RUNNER = {
   hotTrailMinPx: 200,
   hotTrailMaxPx: 600,
   /**
-   * 혜성 꼬리를 나눠 그리는 조각 수. 뒤 끝에서 머리 쪽으로 굵고 밝아진다.
-   * 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01, 꼬리가 중간에 끊겨 보인다는 의견).
+   * 혜성 꼬리를 나눠 계산하는 조각 수. 시안의 조각 14개와 같다. 그릴 때는 조각마다 머리까지 겹쳐 쌓는다(cometLayer).
    */
   cometSegments: 14,
-  /** 시안처럼 4.4에서 10.4로 굵어지되, 지나온 길 굵기(trailWidth)보다 가늘어지지 않는다. */
+  /** 조각의 중심 선. 시안처럼 굵기 4.4 → 10.4, 불투명도 0.25 → 1이고 지나온 길(굵기 6, 0.6) 위에 겹친다. */
   cometWidthTail: 4.4,
   cometWidthHead: 10.4,
-  cometOpacityTail: 0.6,
-  /**
-   * 혜성 꼬리 조각마다 까는 빛의 기준 굵기와 세기. 머리 쪽으로 굵고 진해진다.
-   * 시안은 지나온 길의 빛(0.5) 위에 꼬리 빛(0.25 → 0.9)을 겹친다. 앱은 겹치지 않고 이어 그려서 그 합을 쓴다(머리 쪽 1.4).
-   */
-  cometGlowWidthTail: 6,
+  cometOpacityTail: 0.25,
+  /** 조각의 빛. 시안처럼 기준 굵기 4.4 → 10, 세기 0.25 → 0.9이고 지나온 길의 빛(0.5) 위에 겹친다. */
+  cometGlowWidthTail: 4.4,
   cometGlowWidthHead: 10,
-  cometGlowStrengthTail: 0.5,
-  cometGlowStrengthHead: 1.4,
+  cometGlowStrengthTail: 0.25,
+  cometGlowStrengthHead: 0.9,
+  /**
+   * 혜성 꼬리 중심 선에 가산 합성으로 한 번 더 얹는 주변 빛의 세기. 시안은 빛이 선 위에 더해져 선이 붉은 흰빛이 된다.
+   * 선 굵기(trailWidth)로만 그려서 밝은 배경에는 번지지 않는다(2026-12-02).
+   */
+  cometCoreTint: 0.12,
   /** 지나온 길: 가는 중심 선과 옅은 빛. 혜성 꼬리만 밝고 지나온 길은 은은하게 남는다(시안 2026-12-01). */
   trailWidth: 6,
   trailOpacity: 0.6,
@@ -114,8 +115,8 @@ export function cometLength(totalDistance: number) {
 }
 
 /**
- * 혜성 꼬리의 index번째 조각(0이 뒤 끝)이 차지하는 거리 구간과 굵기, 불투명도.
- * 거리는 캔버스 픽셀이고 머리 위치(headDistance)에서 length만큼 뒤까지다.
+ * 혜성 꼬리의 index번째 조각(0이 뒤 끝). 시안의 조각 하나와 같다: 거리 구간, 중심 선의 굵기와 불투명도, 빛의 굵기와 세기.
+ * 거리는 캔버스 픽셀이고 머리 위치(headDistance)에서 length만큼 뒤까지다. 굵기는 지나온 길보다 가늘어지지 않는다.
  */
 export function cometSegment(index: number, headDistance: number, length: number) {
   'worklet';
@@ -129,6 +130,89 @@ export function cometSegment(index: number, headDistance: number, length: number
     opacity: LIGHT_RUNNER.cometOpacityTail + (1 - LIGHT_RUNNER.cometOpacityTail) * b,
     glowWidth: LIGHT_RUNNER.cometGlowWidthTail + (LIGHT_RUNNER.cometGlowWidthHead - LIGHT_RUNNER.cometGlowWidthTail) * b,
     glowStrength: LIGHT_RUNNER.cometGlowStrengthTail + (LIGHT_RUNNER.cometGlowStrengthHead - LIGHT_RUNNER.cometGlowStrengthTail) * b,
+  };
+}
+
+/** 불투명도 from인 곳에 한 겹을 얹어 to가 되게 하는 그 겹의 불투명도. */
+export function stackedAlpha(from: number, to: number) {
+  'worklet';
+  return from >= 1 ? 0 : Math.max(0, 1 - (1 - to) / (1 - from));
+}
+
+/** 지나온 길 위에 index번째 조각의 중심 선을 얹은 불투명도(시안과 같은 결과). */
+function cometCoreOpacity(index: number) {
+  'worklet';
+  return 1 - (1 - LIGHT_RUNNER.trailOpacity) * (1 - cometSegment(index, 0, 1).opacity);
+}
+
+/**
+ * 혜성 꼬리 빛 세 겹(넓은, 중간, 가까운)의 조각마다 쌓을 불투명도.
+ * 시안은 조각 끝이 둥글어서 빛이 이웃 조각 자리까지 번지고, 가산 합성이라 겹친 만큼 더해진다. 그래서 실제 빛이 적힌 세기의 2~3배다.
+ * 조각마다 그 자리에 닿는 모든 조각의 빛(둥근 끝 포함)을 더해 목표로 삼고, 보통 합성으로 쌓아도 그 합이 되도록 불투명도를 나눈다.
+ * 겹끼리도 넓은 겹 위에 중간, 가까운 겹이 더해지는 만큼을 맞춘다(2026-12-02, 시안과 맞대어 꼬리 빛이 절반쯤이던 것을 고침).
+ */
+function cometGlowStack(length: number, widthScale: number) {
+  'worklet';
+  const L = LIGHT_RUNNER;
+  const n = L.cometSegments;
+  const seg = length / n;
+  const scales = [L.glowWideScale, L.glowMidScale, L.glowNearScale];
+  const opacities = [L.glowWideOpacity, L.glowMidOpacity, L.glowNearOpacity];
+  const pieces: { d0: number; d1: number; width: number; strength: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const part = cometSegment(i, length, length);
+    pieces.push({ d0: i * seg, d1: (i + 1) * seg, width: part.glowWidth * widthScale, strength: part.glowStrength });
+  }
+  // 겹마다 지나온 길의 빛에서 시작해 조각들이 더해진 불투명도(가산 합).
+  const target = (m: number, j: number) => {
+    let sum = L.trailGlowStrength;
+    for (const p of pieces) {
+      const reach = scales[m] * p.width / 2;
+      const overlap = Math.min(pieces[j].d1, p.d1 + reach) - Math.max(pieces[j].d0, p.d0 - reach);
+      if (overlap > 0) sum += p.strength * overlap / seg;
+    }
+    return Math.min(0.95, opacities[m] * sum);
+  };
+  // 넓은 겹만 닿는 곳, 중간 겹까지 닿는 곳, 셋 다 닿는 곳의 투과율 비. 0번 앞은 지나온 길의 빛 그대로다.
+  const ratio = (j: number) => {
+    const wide = 1 - target(0, j);
+    const mid = 1 - target(0, j) - target(1, j);
+    const near = Math.max(0.02, mid - target(2, j));
+    return [wide, mid / wide, near / mid];
+  };
+  // 머리 바로 뒤에서는 앞 조각이 없어 시안의 빛이 살짝 줄어든다. 쌓기는 줄일 수 없으니 그 자리는 앞 값에 머물고,
+  // 다음 겹은 실제로 쌓인 값에서 이어 계산한다.
+  const result: number[][] = [];
+  let built = opacities.map(o => 1 - o * L.trailGlowStrength);
+  for (let j = 0; j < n; j++) {
+    const now = ratio(j);
+    const layer = now.map((r, m) => Math.max(0, 1 - r / built[m]));
+    result.push(layer);
+    built = built.map((b, m) => b * (1 - layer[m]));
+  }
+  return result;
+}
+
+/**
+ * 혜성 꼬리의 index번째 겹. 조각을 끝과 끝으로 잇지 않고 index번째 조각의 시작에서 머리까지를 한 선으로 그려 겹쳐 쌓는다.
+ * 조각을 이으면 굽은 길에서 이음매 바깥은 벌어지고 안쪽은 겹쳐 꼬리에 금이 가 보였다(2026-12-02 현수 의견).
+ * 지나온 길이 머리까지 깔린 위에 0번부터 쌓으면 index번째 조각 자리의 밝기와 빛이 시안과 같아진다.
+ * 빛 굵기는 바로 앞 조각을 따른다. 시안은 앞 조각의 둥근 끝이 뒤 조각 자리까지 넓게 번지기 때문이다.
+ * glowOpacities는 빛 세 겹(glowLayers 순서) 각각의 불투명도다. 빛은 모두 먼저 깔고 중심 선은 그 위에 그린다.
+ * widthScale은 선 두께 비율. 빛이 이웃 조각까지 번지는 정도가 굵기에 따라 달라진다.
+ */
+export function cometLayer(index: number, headDistance: number, length: number, widthScale = 1) {
+  'worklet';
+  const L = LIGHT_RUNNER;
+  const part = cometSegment(index, headDistance, length);
+  const ahead = cometSegment(Math.min(L.cometSegments - 1, index + 1), headDistance, length);
+  return {
+    start: part.start,
+    end: Math.max(0, headDistance),
+    width: part.width,
+    opacity: stackedAlpha(index > 0 ? cometCoreOpacity(index - 1) : L.trailOpacity, cometCoreOpacity(index)),
+    glowWidth: ahead.glowWidth,
+    glowOpacities: cometGlowStack(length, widthScale)[index],
   };
 }
 

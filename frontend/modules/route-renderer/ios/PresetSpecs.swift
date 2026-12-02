@@ -12,16 +12,19 @@ enum LightRunnerSpec {
   static let hotTrailRatio: Double = 0.16
   static let hotTrailMinPx: Double = 200
   static let hotTrailMaxPx: Double = 600
-  // 혜성 꼬리의 뒤 끝은 지나온 길과 같은 굵기, 밝기, 빛에서 시작해 이음매 없이 이어진다(2026-12-01).
+  // 혜성 꼬리를 나눠 계산하는 조각 수(시안과 같음). 그릴 때는 조각마다 머리까지 겹쳐 쌓는다(cometLayer).
   static let cometSegments = 14
-  // 4.4에서 10.4로 굵어지되 지나온 길 굵기(trailWidth)보다 가늘어지지 않는다(시안과 같음).
+  // 조각의 중심 선: 시안처럼 굵기 4.4 → 10.4, 불투명도 0.25 → 1. 지나온 길(굵기 6, 0.6) 위에 겹친다.
   static let cometWidthTail: CGFloat = 4.4
   static let cometWidthHead: CGFloat = 10.4
-  static let cometOpacityTail: CGFloat = 0.6
-  static let cometGlowWidthTail: CGFloat = 6
+  static let cometOpacityTail: CGFloat = 0.25
+  // 조각의 빛: 시안처럼 기준 굵기 4.4 → 10, 세기 0.25 → 0.9. 지나온 길의 빛(0.5) 위에 겹친다.
+  static let cometGlowWidthTail: CGFloat = 4.4
   static let cometGlowWidthHead: CGFloat = 10
-  static let cometGlowStrengthTail: CGFloat = 0.5
-  static let cometGlowStrengthHead: CGFloat = 1.4
+  static let cometGlowStrengthTail: CGFloat = 0.25
+  static let cometGlowStrengthHead: CGFloat = 0.9
+  // 혜성 꼬리 중심 선에 가산 합성으로 한 번 더 얹는 주변 빛의 세기(선 굵기로만 그림, 2026-12-02).
+  static let cometCoreTint: CGFloat = 0.12
   // 지나온 길: 가는 중심 선과 옅은 빛. 혜성 꼬리만 밝고 지나온 길은 은은하게 남는다(시안 2026-12-01).
   static let trailWidth: CGFloat = 6
   static let trailOpacity: CGFloat = 0.6
@@ -82,6 +85,64 @@ enum LightRunnerSpec {
       cometOpacityTail + (1 - cometOpacityTail) * CGFloat(b),
       cometGlowWidthTail + (cometGlowWidthHead - cometGlowWidthTail) * CGFloat(b),
       cometGlowStrengthTail + (cometGlowStrengthHead - cometGlowStrengthTail) * CGFloat(b))
+  }
+
+  /// 불투명도 from인 곳에 한 겹을 얹어 to가 되게 하는 그 겹의 불투명도. TS stackedAlpha와 같다.
+  static func stackedAlpha(from: CGFloat, to: CGFloat) -> CGFloat {
+    from >= 1 ? 0 : max(0, 1 - (1 - to) / (1 - from))
+  }
+
+  /// 지나온 길 위에 index번째 조각의 중심 선을 얹은 불투명도(시안과 같은 결과). TS cometCoreOpacity와 같다.
+  static func cometCoreOpacity(_ index: Int) -> CGFloat {
+    1 - (1 - trailOpacity) * (1 - cometSegment(index, headDistance: 0, trailLength: 1).opacity)
+  }
+
+  /// 혜성 꼬리 빛 세 겹의 조각마다 쌓을 불투명도. 시안은 조각의 둥근 끝이 이웃 자리까지 번지고 가산 합성이라 겹친 만큼 더해진다.
+  /// 그 합을 목표로 삼아 보통 합성으로 쌓아도 같아지게 나눈다(2026-12-02). TS cometGlowStack과 같다.
+  static func cometGlowStack(trailLength: Double, widthScale: CGFloat) -> [[CGFloat]] {
+    let seg = trailLength / Double(cometSegments)
+    let scales = [glowWideScale, glowMidScale, glowNearScale]
+    let opacities = [glowWideOpacity, glowMidOpacity, glowNearOpacity]
+    let pieces: [(d0: Double, d1: Double, width: CGFloat, strength: CGFloat)] = (0..<cometSegments).map { i in
+      let part = cometSegment(i, headDistance: trailLength, trailLength: trailLength)
+      return (Double(i) * seg, Double(i + 1) * seg, part.glowWidth * widthScale, part.glowStrength)
+    }
+    func target(_ m: Int, _ j: Int) -> CGFloat {
+      var sum = trailGlowStrength
+      for p in pieces {
+        let reach = Double(scales[m] * p.width / 2)
+        let overlap = min(pieces[j].d1, p.d1 + reach) - max(pieces[j].d0, p.d0 - reach)
+        if overlap > 0 { sum += p.strength * CGFloat(overlap / seg) }
+      }
+      return min(0.95, opacities[m] * sum)
+    }
+    func ratio(_ j: Int) -> [CGFloat] {
+      let wide = 1 - target(0, j)
+      let mid = wide - target(1, j)
+      let near = max(0.02, mid - target(2, j))
+      return [wide, mid / wide, near / mid]
+    }
+    // 머리 바로 뒤에서 시안의 빛이 줄어드는 자리는 앞 값에 머물고, 다음 겹은 실제로 쌓인 값에서 이어 계산한다.
+    var result: [[CGFloat]] = []
+    var built = opacities.map { 1 - $0 * trailGlowStrength }
+    for j in 0..<cometSegments {
+      let now = ratio(j)
+      let layer = (0..<3).map { max(0, 1 - now[$0] / built[$0]) }
+      result.append(layer)
+      built = (0..<3).map { built[$0] * (1 - layer[$0]) }
+    }
+    return result
+  }
+
+  /// 혜성 꼬리의 index번째 겹. index번째 조각의 시작에서 머리까지를 한 선으로 그려 겹쳐 쌓는다(2026-12-02).
+  /// 빛 굵기는 바로 앞 조각을 따른다. 빛은 모두 먼저 깔고 중심 선은 그 위에 그린다. TS cometLayer와 같다.
+  static func cometLayer(_ index: Int, headDistance: Double, trailLength: Double, widthScale: CGFloat = 1)
+    -> (start: Double, end: Double, width: CGFloat, opacity: CGFloat, glowWidth: CGFloat, glowOpacities: [CGFloat]) {
+    let part = cometSegment(index, headDistance: headDistance, trailLength: trailLength)
+    let ahead = cometSegment(min(cometSegments - 1, index + 1), headDistance: headDistance, trailLength: trailLength)
+    let below = index > 0 ? cometCoreOpacity(index - 1) : trailOpacity
+    return (part.start, max(0, headDistance), part.width, stackedAlpha(from: below, to: cometCoreOpacity(index)),
+      ahead.glowWidth, cometGlowStack(trailLength: trailLength, widthScale: widthScale)[index])
   }
 
   /// 빛 세 겹의 굵기와 불투명도. width는 기준 굵기, strength는 세기. TS glowLayers와 같다.
