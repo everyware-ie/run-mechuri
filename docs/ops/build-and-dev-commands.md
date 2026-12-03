@@ -11,6 +11,26 @@
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 1.0.2 앱이 꺼질 수 있다
 > - 자세한 내용: 아래 2026-11-24, 2026-11-21 기록
 
+## 2026-12-03: App Store 제공 언어가 English로 뜨던 문제
+
+App Store 앱 페이지의 "언어"가 English로 떴다. 앱 화면은 모두 한국어다.
+
+**원인.** 이 항목은 App Store Connect에 적은 값이 아니라 올린 빌드로 정해진다. 앱 본체에 들어 있는 `ko.lproj` 같은 언어 폴더를 보고, 하나도 없으면 기본 언어(`CFBundleDevelopmentRegion`)를 쓴다. Expo 57이 만드는 iOS 프로젝트는 언어 폴더가 없고 기본 언어가 `en`이다. React Native의 `ko.lproj`는 별도 묶음(`RCTI18nStrings.bundle`) 안에 들어가서 세지 않는다.
+
+**고친 것.** `app.json`에 두 가지를 넣었다.
+
+| 설정 | 하는 일 |
+|---|---|
+| `locales.ko` → `locales/ko.json` | prebuild가 `ko.lproj/InfoPlist.strings`를 만들고 앱 리소스에 넣는다 |
+| `ios.infoPlist.CFBundleDevelopmentRegion` = `ko` | 기본 언어를 한국어로 바꾼다. English가 목록에서 빠진다 |
+
+- `locales/ko.json`에는 표시 이름만 둔다. 이 파일 값은 `Info.plist`보다 앞서므로, 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내(`app.config.js`)를 덮어쓴다. `scripts/check-tracking-config.cjs`가 이것을 검사한다
+- 영어 기기에서도 앱 안의 시스템 문구(복사·붙여넣기 메뉴, 사진 선택 화면 같은 것)가 한국어로 나온다. 앱 화면이 한국어뿐이라 그대로 둔다
+
+**반영 시점.** 새 빌드가 출시돼야 App Store 표시가 바뀐다. 클라우드 빌드(EAS)는 빌드할 때 prebuild를 하므로 따로 할 일이 없다. 로컬 `ios/`로 빌드할 때는 `npx expo prebuild`를 다시 해서 `ios/Runary/Supporting/ko.lproj`가 생겼는지 확인한다. App Store Connect의 등록 정보 언어(지금 `en-US`만 있음)는 이 설정과 별개라서 App Store Connect에서 따로 바꾼다.
+
+**확인한 것.** 클라우드 세션의 복사본에서 `npx expo prebuild --platform ios --no-install`을 돌렸다. 바꾸기 전에는 언어 폴더가 없고 기본 언어가 `$(DEVELOPMENT_LANGUAGE)`(`en`)였다. 바꾼 뒤에는 `ko.lproj/InfoPlist.strings`가 생겨 Xcode 리소스에 등록되고 기본 언어가 `ko`였다. 실제 빌드 IPA와 App Store 페이지는 아직 확인하지 않았다.
+
 ## 2026-11-24: 로그인에 쓰는 외부 서비스 설정 현황
 
 로그인·회원가입([PR #143](https://github.com/everyware-ie/run-mechuri/pull/143)), 로그아웃·탈퇴([PR #146](https://github.com/everyware-ie/run-mechuri/pull/146))를 위해 지민이 11/20~11/24에 바꾼 외부 설정이다. 키와 시크릿 값은 이 문서와 저장소에 두지 않는다.
@@ -278,6 +298,7 @@ npx expo prebuild            # ios/ 프로젝트 재생성 (+ pod install 겸함
 
 - `prebuild`는 `ios/`, `android/` 폴더를 설정 기준으로 다시 만든다. 기존 `ios/`가 있으면 덮어쓸지 물어본다.
 - **`ios/`에서 `pod install`만 다시 돌릴 때 `Unicode Normalization not appropriate for ASCII-8BIT` 오류가 나면** 터미널 문자 인코딩 문제다. `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install`로 돌린다 (2026-10-03, 영상 배경 작업 중 확인).
+- 한국어 언어 폴더(`ios/Runary/Supporting/ko.lproj`)도 prebuild가 `app.json`의 `locales`로 만든다. 이 폴더가 빠진 채 배포하면 App Store 제공 언어가 English로 뜬다(위 2026-12-03 기록).
 - 현재 표시 이름은 `Runary`다. 새로 prebuild한 iOS 프로젝트는 `Runary.xcworkspace`를 사용한다. 이름 변경 전에 생성한 로컬 프로젝트에는 `app.xcworkspace`가 남아 있을 수 있으므로 실제 파일명과 scheme을 확인한다.
 
 ## 3. 실기기/시뮬레이터에서 직접 확인 (Xcode)
