@@ -24,10 +24,17 @@ App Store 앱 페이지의 "언어"가 English로 떴다. 앱 화면은 모두 �
 | `locales.ko` → `locales/ko.json` | prebuild가 `ko.lproj/InfoPlist.strings`를 만들고 앱 리소스에 넣는다 |
 | `ios.infoPlist.CFBundleDevelopmentRegion` = `ko` | 기본 언어를 한국어로 바꾼다. English가 목록에서 빠진다 |
 
-- `locales/ko.json`에는 표시 이름만 둔다. 이 파일 값은 `Info.plist`보다 앞서므로, 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내(`app.config.js`)를 덮어쓴다. `scripts/check-tracking-config.cjs`가 이것을 검사한다
+- `locales/ko.json`에는 `ios` 아래에 표시 이름만 둔다. 이 파일 값은 `Info.plist`보다 앞서므로, 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내(`app.config.js`)를 덮어쓴다. 맨 위에 둔 키는 Android 문자열 파일에도 들어간다
+- 앱 이름을 바꾸면 `locales/ko.json`의 표시 이름도 함께 바꾼다. 위 두 가지와 이것을 `frontend/app.config.test.js`가 검사한다
 - 영어 기기에서도 앱 안의 시스템 문구(복사·붙여넣기 메뉴, 사진 선택 화면 같은 것)가 한국어로 나온다. 앱 화면이 한국어뿐이라 그대로 둔다
 
 **반영 시점.** 새 빌드가 출시돼야 App Store 표시가 바뀐다. 클라우드 빌드(EAS)는 빌드할 때 prebuild를 하므로 따로 할 일이 없다. 로컬 `ios/`로 빌드할 때는 `npx expo prebuild`를 다시 해서 `ios/Runary/Supporting/ko.lproj`가 생겼는지 확인한다. App Store Connect의 등록 정보 언어(지금 `en-US`만 있음)는 이 설정과 별개라서 App Store Connect에서 따로 바꾼다.
+
+제출 전에 IPA 안의 언어 폴더를 본다. `ko.lproj` 하나만 나와야 한다. 다른 언어 폴더가 있으면 그 언어도 App Store에 뜬다.
+
+```bash
+unzip -l /private/tmp/mechuri-production.ipa | grep -o 'Payload/[^/]*\.app/[^/]*\.lproj/' | sort -u
+```
 
 **확인한 것.** 클라우드 세션의 복사본에서 `npx expo prebuild --platform ios --no-install`을 돌렸다. 바꾸기 전에는 언어 폴더가 없고 기본 언어가 `$(DEVELOPMENT_LANGUAGE)`(`en`)였다. 바꾼 뒤에는 `ko.lproj/InfoPlist.strings`가 생겨 Xcode 리소스에 등록되고 기본 언어가 `ko`였다. 실제 빌드 IPA와 App Store 페이지는 아직 확인하지 않았다.
 

@@ -25,13 +25,6 @@ try {
   assert.ok(!publicConfig.plugins.includes('./plugins/with-run-live-activity.cjs'));
   assert.equal(publicConfig.ios.infoPlist.NSSupportsLiveActivities, undefined);
   assert.ok(!publicConfig.extra.eas.build?.experimental?.ios?.appExtensions?.length);
-  // App Store 제공 언어는 앱 본체의 .lproj 폴더로 정해진다. ko.lproj와 기본 언어 ko가 없으면 English로 뜬다.
-  for (const config of [internal, publicConfig]) {
-    assert.equal(config.ios.infoPlist.CFBundleDevelopmentRegion, 'ko');
-    assert.equal(config.locales?.ko, './locales/ko.json');
-  }
-  // ko.lproj의 값은 Info.plist보다 앞선다. 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내를 덮어쓴다.
-  assert.ok(Object.keys(require('../locales/ko.json')).every(key => !key.startsWith('NS')));
   // Exercise target generation from a copy, never mutate the actual project.
   const project = xcode.project(path.resolve(__dirname, '../ios/Runary.xcodeproj/project.pbxproj'));
   project.parseSync();
