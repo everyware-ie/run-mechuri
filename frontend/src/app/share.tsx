@@ -1,4 +1,5 @@
-import { isCandidatePreset } from '@/lib/preset-candidates';
+import { candidatePaceCurve } from '@/lib/preset-candidates';
+import { isSampleRun } from '@/lib/sample-run';
 import { normalizeHandDrawing } from '@/lib/hand-drawing';
 import { resolveRouteStyle } from '@/lib/editor-style';
 import { buildPaceTimeline } from '@/lib/pace-timeline';
@@ -130,6 +131,7 @@ export default function ShareScreen() {
 
     // 배경 선택 FRD §5: 영상 배경이면 프레임마다 영상 장면을 깐다. backgroundImagePath는 첫 장면(대체용)이다.
     const backgroundVideo = isVideoBackground(draft.backgroundPhoto) ? draft.backgroundPhoto : undefined;
+    const paceSamples = buildPaceTimeline(track.coordinates, selectedRun.averagePaceSecPerKm);
     RouteRenderer.renderClip({
       points: track.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude, ...(c.segment != null ? { segment: c.segment } : {}) })),
       backgroundImagePath,
@@ -138,8 +140,7 @@ export default function ShareScreen() {
         backgroundVideoCrop: videoCrop(backgroundVideo),
       } : {}),
       outputFileName,
-      // 새 프리셋 후보는 탐색용이라 영상 렌더러가 없다. 기본 경로 그림으로 굽는다(2026-12-02).
-      preset: isCandidatePreset(draft.preset) ? 'default-drawing' : draft.preset,
+      preset: draft.preset,
       handDrawing: normalizeHandDrawing(draft.handDrawing),
       routeColor: resolveRouteStyle(draft.routeStyle).color,
       routeWidthScale: resolveRouteStyle(draft.routeStyle).widthScale,
@@ -173,7 +174,9 @@ export default function ShareScreen() {
       distanceMeters: selectedRun.distanceMeters,
       durationSeconds: selectedRun.durationSeconds,
       averagePaceSecPerKm: selectedRun.averagePaceSecPerKm,
-      paceSamples: buildPaceTimeline(track.coordinates, selectedRun.averagePaceSecPerKm),
+      paceSamples,
+      // 새 프리셋 후보 속도 굵기: 미리보기와 같은 곡선(탐색용).
+      candidatePace: candidatePaceCurve(draft.preset, isSampleRun(selectedRun), paceSamples),
       averageHeartRate: selectedRun.averageHeartRate ?? null,
     })
       .then(async (result) => {

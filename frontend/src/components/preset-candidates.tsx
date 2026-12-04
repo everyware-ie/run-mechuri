@@ -159,13 +159,14 @@ function useLabelTypeface() {
   return face;
 }
 
-export const CandidatePresetLayer = memo(function CandidatePresetLayer({ preset, projected, cumulative, totalDistance, progress, elapsed,
-  playing, drawSeconds, holdSeconds, lineColor, widthScale, paceCurve, recordDistanceMeters }: {
-  preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number;
-  progress: SharedValue<number>; elapsed: SharedValue<number>; playing: boolean; drawSeconds: number; holdSeconds: number;
+type CandidateInput = {
+  preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; drawSeconds: number;
   lineColor: string; widthScale: number; paceCurve: number[]; recordDistanceMeters: number;
-}) {
-  const typeface = useLabelTypeface();
+};
+
+/** 경로와 그리기 값. 미리보기와 썸네일이 같은 값을 쓴다(영상은 RouteRendererModule.swift candidateEnv가 같은 값을 만든다). */
+function useCandidateInput({ preset, projected, cumulative, totalDistance, drawSeconds, lineColor, widthScale, paceCurve,
+  recordDistanceMeters }: CandidateInput) {
   const geo = useMemo<Geo>(() => ({ P: projected.map(q => [q.x, q.y]), C: cumulative, L: totalDistance }), [projected, cumulative, totalDistance]);
   const env = useMemo<CandidateEnv>(() => {
     const bounds = lightingSegments(recordDistanceMeters);
@@ -182,7 +183,16 @@ export const CandidatePresetLayer = memo(function CandidatePresetLayer({ preset,
       LREF: LREF_PX,
     };
   }, [recordDistanceMeters, lineColor, drawSeconds, widthScale, paceCurve, preset, geo]);
-  const draw = DRAWERS[preset];
+  return { geo, env };
+}
+
+export const CandidatePresetLayer = memo(function CandidatePresetLayer({ progress, elapsed, playing, holdSeconds, ...input }: CandidateInput & {
+  progress: SharedValue<number>; elapsed: SharedValue<number>; playing: boolean; holdSeconds: number;
+}) {
+  const typeface = useLabelTypeface();
+  const { geo, env } = useCandidateInput(input);
+  const { drawSeconds } = input;
+  const draw = DRAWERS[input.preset];
   const picture = useDerivedValue(() => {
     const recorder = Skia.PictureRecorder();
     const canvas = recorder.beginRecording(Skia.XYWHRect(-4000, -4000, 9080, 9920));
@@ -194,5 +204,22 @@ export const CandidatePresetLayer = memo(function CandidatePresetLayer({ preset,
     }
     return recorder.finishRecordingAsPicture();
   }, [draw, geo, env, playing, drawSeconds, holdSeconds, typeface]);
+  return <Picture picture={picture} />;
+});
+
+/**
+ * 보관함 썸네일: 저장한 영상의 마지막 프레임과 같은 장면(완주 뒤 holdSeconds초). 움직임이 끝난 후보는 그 뒤 장면이 같다.
+ * 한 번만 그려 둔다.
+ */
+export const CandidatePresetStill = memo(function CandidatePresetStill({ holdSeconds, ...input }: CandidateInput & { holdSeconds: number }) {
+  const typeface = useLabelTypeface();
+  const { geo, env } = useCandidateInput(input);
+  const draw = DRAWERS[input.preset];
+  const picture = useMemo(() => {
+    const recorder = Skia.PictureRecorder();
+    const canvas = recorder.beginRecording(Skia.XYWHRect(-4000, -4000, 9080, 9920));
+    if (geo.L > 0 && geo.P.length > 1) draw(makeCanvasContext(canvas, typeface), geo, 1, holdSeconds, S, env);
+    return recorder.finishRecordingAsPicture();
+  }, [draw, geo, env, holdSeconds, typeface]);
   return <Picture picture={picture} />;
 });

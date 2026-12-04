@@ -1,7 +1,7 @@
 // 새 프리셋 후보(탐색용, 2026-12-02). 시안 docs/design/preset-references.html(phs00/docs/preset-references 브랜치)의 "더 해 본 시안" 모두:
 // beaconB(불꽃 입자), beaconC(발자국 잔광), basicPace(속도 굵기), retroA(반짝이 커서), retroB(픽셀 선),
 // 구간 점등 segmentsB(활주로 불빛), segmentsQ(메추리), segmentsC1(이음 마디), segmentsC2(번갈아 밝기).
-// 팀이 넣기로 정하기 전이라 PRD, FRD에는 없다. 미리보기에서만 그리고, 영상은 기본 경로 그림으로 나간다.
+// 팀이 넣기로 정하기 전이라 PRD, FRD에는 없다. 미리보기, 영상(CandidateDrawing.swift), 보관함 썸네일이 같은 그림을 그린다.
 // 기록: docs/product/features/preset-candidates.md
 
 export const CANDIDATE_PRESETS = [
@@ -46,3 +46,13 @@ export function paceCurveFromTimeline(timeline: number[]): number[] {
   if (!(hi - lo > 1)) return timeline.map(() => 0.5);
   return timeline.map(v => Number.isFinite(v) && v > 0 ? Math.min(1, Math.max(0, (v - lo) / (hi - lo))) : 0.5);
 }
+
+/** 속도 굵기 곡선. 미리보기, 영상, 썸네일이 같은 값을 쓰도록 한 곳에서 만든다. 후보가 아니면 비어 있다. */
+export function candidatePaceCurve(preset: string, sampleRun: boolean, paceTimeline: number[]): number[] {
+  if (!isCandidatePreset(preset)) return [];
+  return sampleRun ? examplePaceCurve() : paceCurveFromTimeline(paceTimeline);
+}
+
+/** 영상 규격(RouteRendererModule.swift ClipSpec): 9초 그리기, 3초 머무름, 30fps. 썸네일은 영상의 마지막 프레임과 같은 시점을 그린다. */
+export const CANDIDATE_DRAW_SECONDS = 9;
+export const CANDIDATE_LAST_FRAME_HOLD_SECONDS = (3 * 30 - 1) / 30;

@@ -248,17 +248,18 @@ final class CandidateCanvas {
     cg.restoreGState()
   }
 
+  /// 선을 외곽선으로 바꿔 한 번에 채운다. CoreGraphics의 strokePath는 선분이 127개쯤을 넘으면 선을 나눠 그리고,
+  /// 나뉜 자리의 둥근 끝이 반투명일 때 두 번 칠해져 밝은 반달이 생긴다(2026-12-04 맥 비교 그림에서 확인).
+  /// 브라우저 캔버스와 Skia는 한 선을 한 번만 칠한다.
   func stroke(_ shape: CGPath? = nil) {
     let target = shape ?? path
+    let outline = target.copy(strokingWithWidth: CGFloat(state.lineWidth), lineCap: state.lineCap, lineJoin: state.lineJoin, miterLimit: 10)
     cg.saveGState()
-    cg.setLineWidth(CGFloat(state.lineWidth))
-    cg.setLineCap(state.lineCap)
-    cg.setLineJoin(state.lineJoin)
-    cg.setStrokeColor(color(state.stroke))
+    cg.setFillColor(color(state.stroke))
     // 선은 보통 합성. additive를 켠 곳만 시안처럼 가산.
     if state.additive && state.lighter { cg.setBlendMode(.plusLighter) }
-    cg.addPath(target)
-    cg.strokePath()
+    cg.addPath(outline)
+    cg.fillPath(using: .winding)
     cg.restoreGState()
   }
 
@@ -386,6 +387,9 @@ private func softHead(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ d: Double, _ 
 // MARK: - 후보
 
 enum CandidateDrawing {
+  /// 시안 캔버스(270 폭) → 1080 폭. 미리보기(preset-candidates.tsx S)와 같다.
+  static let canvasScale: Double = 4
+
   static func draw(_ preset: CandidatePreset, _ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
     guard g.P.count > 1, g.L > 0 else { return }
     switch preset {

@@ -138,6 +138,8 @@ struct RenderClipOptionsInput: Record {
   @Field var durationSeconds: Double = 0
   @Field var averagePaceSecPerKm: Double? = nil
   @Field var paceSamples: [Double] = []
+  /// 새 프리셋 후보(탐색용) 속도 굵기의 곡선. 경로 비율 0~1을 등분한 자리의 0(빠름)~1(느림). 미리보기와 같은 값(preset-candidates.ts).
+  @Field var candidatePace: [Double] = []
   /// 데이터가 없으면 nil(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다).
   @Field var averageHeartRate: Double? = nil
 }
@@ -191,6 +193,15 @@ private enum RoutePreset: String {
   case defaultDrawing = "default-drawing"
   case lightRunner = "light-runner"
   case segmentLighting = "segment-lighting"
+}
+
+/// 새 프리셋 후보(탐색용) 영상 하나에 한 번 만드는 값. 그리기는 CandidateDrawing.swift.
+/// 미리보기는 변형 전 좌표에 그린 뒤 그룹 변형(크기, 회전, 이동)을 그림 전체에 건다. 영상도 같게 변형 전 좌표로 그리고 변형은 CTM으로 건다.
+private struct CandidateClip {
+  let preset: CandidatePreset
+  let geo: CandidateGeo
+  let env: CandidateEnv
+  let transform: RouteTransformInput
 }
 
 // 취소 상태는 JS 호출, 시스템 만료, 렌더 큐가 함께 읽으므로 작업별로 잠근다.
@@ -446,21 +457,26 @@ public class RouteRendererModule: Module {
     let imageLoadSeconds = CFAbsoluteTimeGetCurrent() - renderStart
     let routeStart = CFAbsoluteTimeGetCurrent()
     let preset = RoutePreset(rawValue: options.preset) ?? .defaultDrawing
+    let candidatePreset = CandidatePreset(rawValue: options.preset)
     let baseProjected = projectPoints(options.points)
     var projected: [RouteVertex] = []
+    var untransformed: [CGPoint] = []
     var start = 0
     for end in 1...options.points.count {
       if end == options.points.count || options.points[end].segment != options.points[start].segment {
         let smoothed = applySmoothing(Array(baseProjected[start..<end]), smooth: options.smooth, corner: options.corner)
+        untransformed += smoothed
         projected += applyTransform(smoothed, transform: options.transform).map { RouteVertex(point: $0, segment: options.points[start].segment) }
         start = end
       }
     }
+    // 후보는 미리보기처럼 끊긴 구간 없이 한 줄로 그린다.
+    let candidateGeo = candidatePreset.map { _ in CandidateGeo(points: untransformed) }
     let distances = cumulativeCanvasDistances(projected)
     let routePreparationSeconds = CFAbsoluteTimeGetCurrent() - routeStart
     let output = try outputURL(named: options.outputFileName)
-    try writeClip(preset: preset, projectedPoints: projected, cumulativeDistances: distances,
-                  totalDistance: distances.last ?? 0, background: background, videoSource: videoSource,
+    try writeClip(preset: preset, candidatePreset: candidatePreset, candidateGeo: candidateGeo, projectedPoints: projected,
+                  cumulativeDistances: distances, totalDistance: distances.last ?? 0, background: background, videoSource: videoSource,
                   stamp: options, to: output, job: job)
     NSLog("[encoding-preparation] load=%.4f route=%.4f nativeTotal=%.4f points=%d",
           imageLoadSeconds, routePreparationSeconds, CFAbsoluteTimeGetCurrent() - renderStart, options.points.count)
@@ -719,6 +735,24 @@ public class RouteRendererModule: Module {
     return UIImage(contentsOfFile: cleanedPath)
   }
 
+  /// 새 프리셋 후보(탐색용)의 그리기 값. 미리보기(preset-candidates.tsx CandidatePresetLayer)와 같은 값을 만든다.
+  /// 색은 segmentLightColors와 같다(따뜻한 흰색은 주변 빛을 살구색으로, 다른 색은 주변 빛이 그 색이고 중심은 흰색 쪽으로).
+  private func candidateEnv(_ kind: CandidatePreset, geo: CandidateGeo, bounds: [(start: Double, end: Double, endMeters: Double)],
+    stamp: RenderClipOptionsInput) -> CandidateEnv {
+    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+    selectedRouteColor(stamp.routeColor).getRed(&r, green: &g, blue: &b, alpha: &a)
+    let line: [Double] = [r, g, b].map { (Double($0) * 255).rounded() }
+    let isWarm = line == [255, 243, 236]
+    let glow: [Double] = isWarm ? candidateHex(SegmentLightSpec.warmGlow) : line
+    let core: [Double] = isWarm ? line : line.map { ($0 * 0.22 + 255 * 0.78 + 0.5).rounded(.down) }
+    let lineScale = stamp.routeWidthScale.isFinite ? min(2, max(0.5, stamp.routeWidthScale)) : 1
+    let ends: [Double] = bounds.map { $0.end }
+    let labels: [String] = bounds.dropLast().map { SegmentLightSpec.label(endMeters: $0.endMeters) }
+    let pixels = kind == .pixelLine ? CandidateDrawing.pixelMap(geo, CandidateDrawing.pixelCell(CandidateDrawing.canvasScale)) : nil
+    return CandidateEnv(DRAW: ClipSpec.drawSeconds, BOUNDS: ends.isEmpty ? [1] : ends, LABELS: labels, line: line, glow: glow, core: core,
+      PAL: CandidateEnv.pastels, ws: lineScale, pace: stamp.candidatePace, px: pixels, LREF: CandidateEnv.lrefPx)
+  }
+
   /// §6-3 구간 점등: 점등 횟수 5~8회 목표로 구간 단위를 자동 선택 (route-projection.ts와 동일).
   private func segmentUnitMeters(_ totalDistanceMeters: Double) -> Double {
     let km = totalDistanceMeters / 1000
@@ -895,6 +929,7 @@ public class RouteRendererModule: Module {
     holdSeconds: Double,
     lightingBounds: [(start: Double, end: Double, endMeters: Double)],
     labelStyle: SegmentLabelStyle?,
+    candidate: CandidateClip?,
     drawingOverlay: UIImage?,
     stamp: RenderClipOptionsInput,
     renderer: UIGraphicsImageRenderer
@@ -909,10 +944,23 @@ public class RouteRendererModule: Module {
     let routeGlow = stamp.routeColor.isEmpty || stamp.routeColor == "#FFF3EC" ? glowColor : routeColor
     let targetDistance = totalDistance * progressFraction
 
-    return renderer.image { _ in
+    return renderer.image { context in
       // 배경은 이미 출력 크기 — 그대로 채운다.
       background.draw(in: CGRect(origin: .zero, size: size))
 
+      if let candidate {
+        // 새 프리셋 후보(탐색용). 미리보기 그룹 변형과 같은 순서(가운데 기준 크기 → 회전 → 이동)를 CTM으로 건다.
+        let cg = context.cgContext
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        cg.saveGState()
+        cg.translateBy(x: center.x + CGFloat(candidate.transform.x), y: center.y + CGFloat(candidate.transform.y))
+        cg.rotate(by: CGFloat(candidate.transform.rotationDeg) * .pi / 180)
+        cg.scaleBy(x: routeScale, y: routeScale)
+        cg.translateBy(x: -center.x, y: -center.y)
+        CandidateDrawing.draw(candidate.preset, CandidateCanvas(cg, fontName: "Pretendard-Bold"), candidate.geo,
+          progressFraction, progressFraction >= 1 ? holdSeconds : -1, CandidateDrawing.canvasScale, candidate.env)
+        cg.restoreGState()
+      } else {
       switch preset {
       case .defaultDrawing:
         // §6-1: 빈 화면에서 시작해 선으로 그려져 나간다. 따뜻한 흰색 + 옅은 글로우.
@@ -1046,6 +1094,7 @@ public class RouteRendererModule: Module {
             routeScale: routeScale, pop: light.pop, isFinish: marker.isFinish)
           if let label = marker.label, let labelStyle { self.drawSegmentLabel(label, at: marker.point, big: light.big, style: labelStyle) }
         }
+      }
       }
 
       drawingOverlay?.draw(in: CGRect(origin: .zero, size: size))
@@ -1762,6 +1811,8 @@ public class RouteRendererModule: Module {
 
   private func writeClip(
     preset: RoutePreset,
+    candidatePreset: CandidatePreset?,
+    candidateGeo: CandidateGeo?,
     projectedPoints: [RouteVertex],
     cumulativeDistances: [Double],
     totalDistance: Double,
@@ -1777,12 +1828,17 @@ public class RouteRendererModule: Module {
     let meters = recordedMeters.isFinite && recordedMeters > 0 ? recordedMeters
       : (self.cumulativeDistances(stamp.points).last ?? 0)
     let unit = segmentUnitMeters(meters)
-    let count = preset == .segmentLighting && meters.isFinite && meters > 0 ? Int(ceil(meters / unit)) : 0
+    let usesBounds = preset == .segmentLighting || candidatePreset != nil
+    let count = usesBounds && meters.isFinite && meters > 0 ? Int(ceil(meters / unit)) : 0
     // 튜플 리터럴 하나로 쓰면 Swift 타입 추론이 시간 초과로 빌드가 실패한다(2026-12-01 맥 빌드). 타입을 적고 나눠 계산한다.
     let lightingBounds: [(start: Double, end: Double, endMeters: Double)] = (0..<count).map { index in
       let startMeters: Double = Double(index) * unit
       let endMeters: Double = min(meters, Double(index + 1) * unit)
       return (start: startMeters / meters, end: endMeters / meters, endMeters: endMeters)
+    }
+    let candidate = candidatePreset.flatMap { kind in
+      candidateGeo.map { geo in CandidateClip(preset: kind, geo: geo, env: candidateEnv(kind, geo: geo, bounds: lightingBounds, stamp: stamp),
+        transform: stamp.transform) }
     }
     if FileManager.default.fileExists(atPath: outputURL.path) {
       try? FileManager.default.removeItem(at: outputURL)
@@ -1838,8 +1894,13 @@ public class RouteRendererModule: Module {
       // 그 시간만큼 더 그린 뒤의 장면을 반복한다.
       // km 글자 글꼴과 그림자는 프레임마다 만들지 않고 영상 하나에 한 번만 만든다.
       let labelStyle = preset == .segmentLighting ? SegmentLabelStyle.make() : nil
-      let stillFrameIndex = ClipSpec.drawFrames + (preset == .lightRunner ? LightRunnerSpec.endingFrames(fps: Int(ClipSpec.fps))
-        : preset == .segmentLighting ? SegmentLightSpec.endingFrames(fps: Int(ClipSpec.fps)) : 0)
+      // 후보는 완주 뒤 움직임이 끝나는 시각까지, 끝까지 움직이는 후보(반짝이, 메추리)는 마지막 프레임까지 그린다.
+      let candidateEnding: Int? = candidate.map { clip in
+        clip.preset.endingSeconds.map { Int(ceil($0 * Double(ClipSpec.fps))) } ?? ClipSpec.holdFrames - 1
+      }
+      let stillFrameIndex = ClipSpec.drawFrames + (candidateEnding.map { min($0, ClipSpec.holdFrames - 1) }
+        ?? (preset == .lightRunner ? LightRunnerSpec.endingFrames(fps: Int(ClipSpec.fps))
+        : preset == .segmentLighting ? SegmentLightSpec.endingFrames(fps: Int(ClipSpec.fps)) : 0))
       var frameIndex = 0
       var parallelBatches = 0
       var serialBatches = 0
@@ -1888,7 +1949,8 @@ public class RouteRendererModule: Module {
                     cumulativeDistances: cumulativeDistances, totalDistance: totalDistance,
                     progressFraction: min(1, Double(batchStart + lane) / Double(ClipSpec.drawFrames)),
                     holdSeconds: max(0, Double(batchStart + lane - ClipSpec.drawFrames) / Double(ClipSpec.fps)),
-                    lightingBounds: lightingBounds, labelStyle: labelStyle, drawingOverlay: drawingOverlay, stamp: stamp, renderer: lanes[lane]
+                    lightingBounds: lightingBounds, labelStyle: labelStyle, candidate: candidate, drawingOverlay: drawingOverlay,
+                    stamp: stamp, renderer: lanes[lane]
                   )
                   slots[lane].rasterSeconds = CFAbsoluteTimeGetCurrent() - rasterStart
                   try job.checkCancellation()

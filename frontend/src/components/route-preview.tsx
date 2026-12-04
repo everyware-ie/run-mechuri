@@ -2,7 +2,7 @@ import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from 
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
 import { CandidatePresetLayer } from './preset-candidates';
-import { examplePaceCurve, isCandidatePreset, paceCurveFromTimeline, type CandidatePreset } from '@/lib/preset-candidates';
+import { candidatePaceCurve, isCandidatePreset, type CandidatePreset } from '@/lib/preset-candidates';
 import { isSampleRun } from '@/lib/sample-run';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
@@ -172,7 +172,7 @@ export function computeFitTransform(
 // 최종 mp4를 굽는 AVFoundation 렌더러와는 별개의, 편집 중 실시간 미리보기.
 // §2-2 "모든 조작은 즉시 미리보기에 반영된다"를 매번 재인코딩 없이 만족하기 위한 경로.
 
-// 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 미리보기에서만 그리고 영상은 기본 경로 그림으로 나간다.
+// 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상과 썸네일도 같은 그림을 그린다.
 export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 const DRAW_SECONDS = 9;
@@ -335,8 +335,7 @@ export function RoutePreview({
     [points, run.averagePaceSecPerKm]);
   // 속도 굵기 후보: 샘플 기록은 속도가 일정해서 시안의 예시 속도를 쓴다(탐색용).
   const sampleRun = isSampleRun(run);
-  const paceCurve = useMemo(() => !isCandidatePreset(preset) ? [] : sampleRun ? examplePaceCurve() : paceCurveFromTimeline(paceTimeline),
-    [preset, sampleRun, paceTimeline]);
+  const paceCurve = useMemo(() => candidatePaceCurve(preset, sampleRun, paceTimeline), [preset, sampleRun, paceTimeline]);
 
   const fullPath = useMemo(() => skPath(projected), [projected]);
 

@@ -1,4 +1,5 @@
 import type { HandStroke } from '../../../src/lib/hand-drawing';
+import type { CandidatePreset } from '../../../src/lib/preset-candidates';
 // FRD: docs/specs/frd/route-rendering.md, docs/specs/frd/result-editing.md
 
 export type RoutePoint = {
@@ -7,7 +8,8 @@ export type RoutePoint = {
   segment?: number;
 };
 
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting';
+/** 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상도 후보 그대로 그린다(CandidateDrawing.swift). */
+export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 /** result-editing FRD §4: 렌더러 초기값(회전0·화면맞춤·가운데)을 사용자가 바꾼 값. */
 export type RouteTransform = {
@@ -94,6 +96,8 @@ export type RenderClipOptions = {
   averagePaceSecPerKm: number | null;
   /** GPS 구간 페이스(초/km). 9초 그리기의 등간격 샘플. 없으면 평균값 사용. */
   paceSamples?: number[];
+  /** 새 프리셋 후보 속도 굵기의 곡선(preset-candidates.ts candidatePaceCurve). 미리보기와 같은 값. */
+  candidatePace?: number[];
   /** 데이터가 없으면 null(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다). */
   averageHeartRate: number | null;
 };
