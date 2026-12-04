@@ -735,25 +735,27 @@ public class RouteRendererModule: Module {
   private func strokePath(_ points: [RouteVertex], color: UIColor, width: CGFloat, glowRadius: CGFloat = 0, glowColor: UIColor? = nil,
     cap: CGLineCap = .round, blend: CGBlendMode = .normal) {
     guard points.count >= 2 else { return }
-    let path = UIBezierPath()
-    path.move(to: points[0].point)
+    let line = CGMutablePath()
+    line.move(to: points[0].point)
     for index in 1..<points.count {
-      if points[index].segment != points[index - 1].segment { path.move(to: points[index].point) }
-      else { path.addLine(to: points[index].point) }
+      if points[index].segment != points[index - 1].segment { line.move(to: points[index].point) }
+      else { line.addLine(to: points[index].point) }
     }
-    path.lineWidth = width
-    path.lineCapStyle = cap
-    path.lineJoinStyle = .round
+    // 선 그리기(stroke) 대신 외곽선을 만들어 한 번에 채운다. CoreGraphics는 선분이 256개 이상인 경로를 선으로 그릴 때
+    // 127개씩 나눠 그리고, 나뉜 조각이 겹치는 곳(이음매의 둥근 끝, 여러 바퀴 겹친 길)을 여러 번 칠한다. 반투명 선과 빛 겹에서
+    // 이음매마다 밝은 점이 보였다. 미리보기(Skia)처럼 한 번만 칠한다. 나뉘지 않는 경로는 선 그리기와 거의 같다
+    // (차이 최대 2단계, 2026-12-04 확인). 구현 노트: docs/product/features/route-stroke-seams.md
+    let path = UIBezierPath(cgPath: line.copy(strokingWithWidth: width, lineCap: cap, lineJoin: .round, miterLimit: 10))
 
     guard let ctx = UIGraphicsGetCurrentContext(), glowRadius > 0 else {
-      color.setStroke()
-      path.stroke(with: blend, alpha: 1)
+      color.setFill()
+      path.fill(with: blend, alpha: 1)
       return
     }
     ctx.saveGState()
     ctx.setShadow(offset: .zero, blur: glowRadius, color: (glowColor ?? color).cgColor)
-    color.setStroke()
-    path.stroke(with: blend, alpha: 1)
+    color.setFill()
+    path.fill(with: blend, alpha: 1)
     ctx.restoreGState()
   }
 
