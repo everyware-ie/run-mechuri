@@ -157,15 +157,19 @@ final class CandidateCanvas {
 
   let cg: CGContext
   private let fontName: String
+  private let baseScale: Double
   private let space = CGColorSpace(name: CGColorSpace.sRGB)!
   private var state = State()
   private var stack: [State] = []
   private var path = CGMutablePath()
   private var fonts: [Double: CTFont] = [:]
 
-  init(_ cg: CGContext, fontName: String) {
+  /// baseScale: 컨텍스트가 처음부터 가진 배율(UIGraphicsImageRenderer의 format.scale). 그림자 흐림은 이 배율이 이미 곱해진
+  /// 공간에서 정해지므로 빼고 계산한다(2026-12-04 시뮬레이터 영상에서 메추리 빛이 세 배 넓게 번진 것을 보고 고침).
+  init(_ cg: CGContext, fontName: String, baseScale: Double = 1) {
     self.cg = cg
     self.fontName = fontName
+    self.baseScale = baseScale
   }
 
   var fillStyle: Fill { get { state.fill } set { state.fill = newValue } }
@@ -220,7 +224,7 @@ final class CandidateCanvas {
     guard state.shadowBlur > 0, state.shadowColor.a > 0 else { return }
     let m = cg.userSpaceToDeviceSpaceTransform
     let total = sqrt(abs(Double(m.a * m.d - m.b * m.c)))
-    let blur = state.shadowBlur * total / max(1e-6, state.scale) * CandidateCanvas.shadowBlurFactor
+    let blur = state.shadowBlur * total / max(1e-6, state.scale * baseScale) * CandidateCanvas.shadowBlurFactor
     cg.setShadow(offset: .zero, blur: CGFloat(blur), color: color(state.shadowColor))
   }
 

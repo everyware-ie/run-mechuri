@@ -957,7 +957,8 @@ public class RouteRendererModule: Module {
         cg.rotate(by: CGFloat(candidate.transform.rotationDeg) * .pi / 180)
         cg.scaleBy(x: routeScale, y: routeScale)
         cg.translateBy(x: -center.x, y: -center.y)
-        CandidateDrawing.draw(candidate.preset, CandidateCanvas(cg, fontName: "Pretendard-Bold"), candidate.geo,
+        CandidateDrawing.draw(candidate.preset, CandidateCanvas(cg, fontName: "Pretendard-Bold",
+          baseScale: Double((context.format as? UIGraphicsImageRendererFormat)?.scale ?? 1)), candidate.geo,
           progressFraction, progressFraction >= 1 ? holdSeconds : -1, CandidateDrawing.canvasScale, candidate.env)
         cg.restoreGState()
       } else {

@@ -127,10 +127,13 @@ function makeCanvasContext(canvas: SkCanvas, typeface: SkTypeface | null) {
     g.addColorStop = (o: number, c: string) => { g.stops.push([o, c]); };
     return g;
   };
+  // 글꼴을 읽기 전에는 글자를 건너뛴다. Skia.Font(undefined, size)는 오류를 던져 썸네일 전체가 그려지지 않았다(2026-12-04).
+  // 글꼴이 오면 미리보기와 썸네일 모두 다시 그린다.
   ctx.fillText = (text: string, x: number, y: number) => {
+    if (!typeface) return;
     const m = /([\d.]+)px/.exec(ctx.font), size = m ? Number(m[1]) : 10;
     const key = String(size);
-    if (!fonts[key]) fonts[key] = typeface ? Skia.Font(typeface, size) : Skia.Font(undefined, size);
+    if (!fonts[key]) fonts[key] = Skia.Font(typeface, size);
     canvas.drawText(text, x, y, fillPaint(ctx.fillStyle), fonts[key]);
   };
   return ctx;
