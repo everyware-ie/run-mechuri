@@ -39,6 +39,29 @@ describe('candidate-drawing', () => {
     }
   });
 
+  it('닫힌 경로의 마지막 발자국은 처음 발자국과 한 걸음 떨어진다', () => {
+    const { ctx } = recorder();
+    const prints: number[][] = [];
+    ctx.ellipse = (x: number, y: number) => prints.push([x, y]);
+    beaconC(ctx, g, 1, 1, 1, env);
+
+    const distance = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const seam = distance(prints[0], prints[prints.length - 1]);
+    const stride = distance(prints[0], prints[1]);
+    expect(prints.length % 2).toBe(0);
+    expect(seam / stride).toBeCloseTo(1, 1);
+  });
+
+  it('열린 경로는 도착점에 맞춰 발자국 수를 줄이지 않는다', () => {
+    const { ctx } = recorder();
+    const prints: number[] = [];
+    ctx.ellipse = (x: number) => prints.push(x);
+    beaconC(ctx, { P: [[0, 0], [100, 0]], C: [0, 100], L: 100 }, 1, 1, 1, env);
+    expect(prints).toHaveLength(3);
+    expect(prints[0]).toBe(0);
+    expect(prints[2]).toBeCloseTo(2 * 0.021 * env.LREF);
+  });
+
   it('구간 점등 후보는 지난 경계에 앱의 거리 글자를 붙인다', () => {
     for (const draw of [segmentsB, segmentsQ, segmentsC1, segmentsC2]) {
       const { ctx, calls } = recorder();

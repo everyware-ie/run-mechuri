@@ -457,7 +457,13 @@ enum CandidateDrawing {
 
   /* 불빛 러너 C: 발자국 잔광. 밟은 자리가 번쩍였다가 은은하게 남음 */
   static func beaconC(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
-    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), STEP = 0.021 * E.LREF, n = Int(floor(L / STEP)), DRAW = E.DRAW
+    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), DRAW = E.DRAW
+    guard L > 0, let first = g.P.first, let last = g.P.last else { return }
+    let targetStep = max(0.021 * E.LREF, min(0.021 * L, 0.034 * E.LREF))
+    let closed = L > 2 * targetStep && hypot(last.x - first.x, last.y - first.y) < 0.5 * targetStep
+    let pairs = max(1, Int((L / (2 * targetStep)).rounded()))
+    let STEP = closed ? L / Double(2 * pairs) : targetStep
+    let n = closed ? 2 * pairs - 1 : Int(floor(L / STEP))
     let wave = tf < 0 ? -1 : ease(min(1, tf / 1.1)) * L
     stroke(ctx, g, 0, d, 1 * s * E.ws, candidateRGBA(E.core, 0.12 + (tf >= 0 ? 0.1 * min(1, tf) : 0)))
     for i in 0...max(0, n) {

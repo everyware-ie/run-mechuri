@@ -175,7 +175,15 @@ export function beaconB(ctx: any, g: Geo, p: number, tf: number, s: number, E: C
 /* 불빛 러너 C: 발자국 잔광. 밟은 자리가 번쩍였다가 은은하게 남음 */
 export function beaconC(ctx: any, g: Geo, p: number, tf: number, s: number, E: CandidateEnv) {
   'worklet';
-  const L = g.L, d = p * L, t = p * E.DRAW + Math.max(0, tf), STEP = 0.021 * E.LREF, n = Math.floor(L / STEP), CUR = E.CUR, DRAW = E.DRAW;
+  const L = g.L, d = p * L, t = p * E.DRAW + Math.max(0, tf), CUR = E.CUR, DRAW = E.DRAW;
+  if (L <= 0) return;
+  const targetStep = Math.max(0.021 * E.LREF, Math.min(0.021 * L, 0.034 * E.LREF));
+  const first = g.P[0], last = g.P[g.P.length - 1];
+  const closed = L > 2 * targetStep && Math.hypot(last[0] - first[0], last[1] - first[1]) < 0.5 * targetStep;
+  // 닫힌 길은 좌우 한 쌍씩 배치해 도착할 때 첫 발자국 위에 다시 찍히지 않게 한다.
+  const pairs = Math.max(1, Math.round(L / (2 * targetStep)));
+  const STEP = closed ? L / (2 * pairs) : targetStep;
+  const n = closed ? 2 * pairs - 1 : Math.floor(L / STEP);
   const wave = tf < 0 ? -1 : ease(Math.min(1, tf / 1.1)) * L;
   stroke(ctx, g, 0, d, 1 * s * E.ws, rgba(CUR.core, 0.12 + (tf >= 0 ? 0.1 * Math.min(1, tf) : 0)));
   for (let i = 0; i <= n; i++) {
