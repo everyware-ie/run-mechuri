@@ -1,4 +1,5 @@
 import { BottomToast } from '@/components/toast';
+import { RoutePresetStrip } from '@/components/route-preset-strip';
 import { useQuailToast } from '@/hooks/use-quail-toast';
 import { quailUnlocked } from '@/lib/quail-discovery';
 import { CANDIDATE_PRESETS } from '@/lib/preset-candidates';
@@ -1028,8 +1029,7 @@ export default function EditScreen() {
                   accessibilityRole="button" accessibilityLabel="경로 편집 되돌리기" accessibilityState={{ disabled: !history.length }}>
                   <SymbolView name="arrow.counterclockwise" size={15} tintColor={Colors.text} />
                 </Pressable>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routePresetScroll}
-                  contentContainerStyle={styles.routePresetRow}>
+                <RoutePresetStrip>
                   {[...PRESETS, ...CANDIDATE_PRESETS].map(p => {
                     const selected = draft.preset === p.id;
                     const isQuail = p.id === 'quail-runner';
@@ -1046,7 +1046,7 @@ export default function EditScreen() {
                       <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{locked ? '잠김' : p.shortLabel}</Text>
                     </Pressable>;
                   })}
-                </ScrollView>
+                </RoutePresetStrip>
                 <Pressable onPress={closeTool} style={styles.inkDone} accessibilityRole="button" accessibilityLabel="경로 편집 완료">
                   <Text style={styles.inkDoneText}>완료</Text>
                 </Pressable>
@@ -1314,10 +1314,9 @@ const styles = StyleSheet.create({
   note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17, color: Colors.textMuted },
   moreButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   moreButtonPressed: { backgroundColor: Colors.border },
-  routePresetScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: 8 },
-  routePresetRow: { flexDirection: 'row', gap: 8 },
   presetGlyph: { width: 17, height: 17, alignItems: 'center', justifyContent: 'center' },
-  hiddenQuail: { position: 'absolute', left: 4, top: -1, opacity: 0.23 },
+  // 에셋에서 투명 여백을 제외한 윤곽의 중심을 자물쇠 중심에 맞춘다.
+  hiddenQuail: { position: 'absolute', left: -0.65, top: 0, opacity: 0.23 },
   routePreset: { width: 44, minHeight: 44, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
   routePresetLabel: { fontFamily: Fonts.sans, fontSize: 9, color: Colors.text },
   presetChipOn: { backgroundColor: Colors.accent },
