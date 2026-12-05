@@ -7,7 +7,7 @@ jest.mock('@/components/route-preview', () => ({
   IDENTITY_SMOOTH: { smooth: 0, corner: 0 },
   IDENTITY_STAMP: { mode: 'always', position: { x: 0, y: 0 }, caption: '' },
 }));
-jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///new/Documents/', deleteAsync: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///new/Documents/', cacheDirectory: 'file:///new/Library/Caches/', deleteAsync: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('expo-asset', () => ({ Asset: {} }));
 
 function result(id: string, runDate = '2026-10-04', createdAt = '2026-10-04T10:00:00Z'): SavedResult {
@@ -148,6 +148,7 @@ it('결과물을 삭제하면 앱 소유 보관 영상만 정리한다', async (
   stored = JSON.stringify([{ ...result('new'), outputPath: 'file:///old/Documents/clips/mechuri-run-123.mp4' }, result('keep')]);
   await deleteResult('new');
   expect(FileSystem.deleteAsync).toHaveBeenCalledWith('file:///new/Documents/clips/mechuri-run-123.mp4', { idempotent: true });
+  expect(FileSystem.deleteAsync).toHaveBeenCalledWith('file:///new/Library/Caches/still-images/mechuri-run-123-last.jpg', { idempotent: true });
   expect((await listResults()).map(r => r.id)).toEqual(['keep']);
 });
 
@@ -170,7 +171,10 @@ it('다른 결과물이 같은 영상을 참조하면 파일은 보존한다', a
 it.each(['file:///old/tmp/mechuri-old.mp4', 'file:///old/Documents/clips/../secret.mp4', 'file:///outside.mp4'])('소유하지 않은 경로는 삭제하지 않는다: %s', async (outputPath) => {
   stored = JSON.stringify([{ ...result('a'), outputPath }]);
   await deleteResult('a');
-  expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+  // 영상은 건드리지 않는다. 지우는 것은 앱 캐시 안에 꺼내 둔 완성 장면 사진뿐이다.
+  const deleted = jest.mocked(FileSystem.deleteAsync).mock.calls.map(([path]) => path);
+  expect(deleted).not.toContain(outputPath);
+  expect(deleted.every(path => path.startsWith('file:///new/Library/Caches/still-images/'))).toBe(true);
 });
 
 it('영상 정리 실패는 삭제 결과와 다음 저장을 막지 않는다', async () => {

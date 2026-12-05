@@ -3,16 +3,20 @@ import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import InstagramStoryShare from '../../modules/instagram-story-share/src/InstagramStoryShareModule';
+import type { ExportFormat } from './use-still-image';
 
 type Options = {
   outputPath?: string | null;
   backgroundImagePath?: string;
+  /** export-and-share §1-1. 'photo'면 stillImage가 꺼낸 완성 장면 사진을 보낸다(§3-3). */
+  format?: ExportFormat;
+  stillImage?: () => Promise<string>;
   onUnavailable: () => void;
   onShared?: () => void;
 };
 
 // FRD: export-and-share §3 공유, common-rules §3 실패
-export function useInstagramShare({ outputPath, backgroundImagePath, onUnavailable, onShared }: Options) {
+export function useInstagramShare({ outputPath, backgroundImagePath, format = 'video', stillImage, onUnavailable, onShared }: Options) {
   const isFocused = useIsFocused();
   const pendingRef = useRef(false);
   const generationRef = useRef(0);
@@ -38,7 +42,7 @@ export function useInstagramShare({ outputPath, backgroundImagePath, onUnavailab
       if (!isCurrent()) return;
       if (!info.exists) {
         Alert.alert('영상을 더 이상 찾을 수 없어요',
-          '이 결과물의 영상 파일이 사라졌어요. "다시 편집"이나 "같은 기록으로 새로 만들기"로 다시 만들어주세요.');
+          '이 결과물의 영상 파일이 사라졌어요. "다시 편집"으로 다시 만들어주세요.');
         return;
       }
       const canOpen = await Linking.canOpenURL('instagram-stories://share');
@@ -47,7 +51,14 @@ export function useInstagramShare({ outputPath, backgroundImagePath, onUnavailab
         onUnavailable();
         return;
       }
-      await InstagramStoryShare.shareToStory(outputPath, backgroundImagePath);
+      if (format === 'photo') {
+        if (!stillImage) throw new Error('완성 장면 사진을 만들 수 없습니다');
+        const image = await stillImage();
+        if (!isCurrent()) return;
+        await InstagramStoryShare.shareImageToStory(image);
+      } else {
+        await InstagramStoryShare.shareToStory(outputPath, backgroundImagePath);
+      }
       if (isCurrent()) onShared?.();
     } catch (error) {
       console.warn('Instagram story share failed', error);
@@ -57,7 +68,7 @@ export function useInstagramShare({ outputPath, backgroundImagePath, onUnavailab
       pendingRef.current = false;
       if (mountedRef.current) setSharing(false);
     }
-  }, [outputPath, backgroundImagePath, isFocused, onUnavailable, onShared]);
+  }, [outputPath, backgroundImagePath, format, stillImage, isFocused, onUnavailable, onShared]);
 
   return { sharing, share };
 }

@@ -365,6 +365,11 @@ public class RouteRendererModule: Module {
       try await VideoBackground.prepare(inputUri: inputUri, maxSeconds: maxSeconds)
     }
 
+    /// 내보내기·공유·저장 FRD §1-1: 저장된 영상의 마지막 장면(완성 장면)을 사진으로 꺼낸다.
+    AsyncFunction("extractLastFrame") { (videoPath: String) async throws -> String in
+      try await StillFrame.extractLast(videoPath: videoPath)
+    }
+
     AsyncFunction("renderClip") { (options: RenderClipOptionsInput) async throws -> RenderClipResultPayload in
       let job = self.replaceActiveJob(outputFileName: options.outputFileName)
       return try await withCheckedThrowingContinuation { continuation in

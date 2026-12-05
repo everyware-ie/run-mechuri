@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Colors, Fonts } from '@/constants/theme';
 import { SymbolView } from 'expo-symbols';
 import { Tracking, trackingEnabled, trackingDiagnosticsEnabled } from '../../modules/run-tracking/src/RunTracking';
@@ -44,6 +44,12 @@ export function InternalRunEntry({ fromWelcome = false }: { fromWelcome?: boolea
     <SymbolView name="chevron.right" size={15} tintColor={Colors.textMuted} />
   </Pressable><AppPermissionsLink /></View>;
 }
+/** 저장 권한 거부 알림의 "설정"(export-and-share §4-4). 측정이 켜진 빌드는 앱 권한 화면, 아니면 iOS 설정. */
+export function openAppPermissions() {
+  if (trackingEnabled) router.push('/app-permissions');
+  else void Linking.openSettings();
+}
+
 export function AppPermissionsLink() {
   if (!trackingEnabled) return null;
   return <Pressable accessibilityRole="button" onPress={() => router.push('/app-permissions')} style={styles.link}><Text style={styles.text}>앱 권한 확인</Text></Pressable>;
