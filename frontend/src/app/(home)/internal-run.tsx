@@ -138,7 +138,6 @@ export default function InternalRunScreen() {
         </View>
         {state?.watchStartPending ? <Text style={styles.subtitle}>워치에서 요청한 러닝의 시작을 확인하고 있어요.</Text> : null}
       </>}
-      <Text style={runUI.footnote}>지도 배경: Apple 지도</Text>
       {!current ? <RunDisclosure label={`최근 러닝 · ${records.length}`} open={historyOpen} onPress={() => setHistoryOpen(value => !value)}>
         {records.map(run => <View key={run.id}>
           <Pressable accessibilityRole="button" onPress={() => router.push(`/internal-run/${run.id}`)} style={runUI.historyRow}>

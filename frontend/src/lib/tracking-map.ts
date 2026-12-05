@@ -53,15 +53,78 @@ export function mapSegments(points: RunPoint[]): RunPoint[][] {
   return segments.map(simplify);
 }
 
-// Fit-to-coordinates otherwise zooms a stationary GPS trace down to individual
-// buildings. Keep a street-level minimum for single points and very short runs.
-export function shortRouteRegion(points: RunPoint[]) {
+// FRD: internal-run-tracking §1-2 러닝 지도
+// 지도 배경 없이 경로만 그린다(2026-12-05). 화면 하나 안에서는 위경도를 평면으로 펴도
+// 오차가 작아서, 처음 본 위치를 원점으로 동·남 방향 m 좌표로 바꿔 쓴다.
+export type LocalPoint = { x: number; y: number };
+export type MapOrigin = { latitude: number; longitude: number };
+/** 화면 가운데가 원점에서 몇 m 떨어졌는지와 화면 1pt가 몇 m인지. */
+export type MapCamera = { x: number; y: number; metersPerPixel: number };
+
+const METERS_PER_DEGREE = 111_320;
+/** 따라가는 지도의 위아래 범위. 이전 Apple 지도의 0.004도와 같다. */
+export const FOLLOW_SPAN_METERS = 450;
+/** 아주 짧은 기록이나 한 점만 있어도 건물 하나 크기로 확대하지 않는다. */
+const FIT_MIN_SPAN_METERS = 330;
+const MIN_SPAN_METERS = 80;
+const MAX_SPAN_METERS = 40_000;
+
+export function toLocal(origin: MapOrigin, point: MapOrigin): LocalPoint {
+  return {
+    x: (point.longitude - origin.longitude) * METERS_PER_DEGREE * Math.cos(origin.latitude * Math.PI / 180),
+    y: (origin.latitude - point.latitude) * METERS_PER_DEGREE,
+  };
+}
+const clampScale = (metersPerPixel: number, height: number) =>
+  Math.min(MAX_SPAN_METERS / height, Math.max(MIN_SPAN_METERS / height, metersPerPixel));
+
+export function followCamera(center: LocalPoint, height: number): MapCamera {
+  return { x: center.x, y: center.y, metersPerPixel: FOLLOW_SPAN_METERS / height };
+}
+/** 경로 전체가 여백 안에 들어오게 맞춘다. */
+export function fitCamera(points: LocalPoint[], width: number, height: number, padding = 40): MapCamera | null {
   if (!points.length) return null;
-  let south = Infinity, north = -Infinity, west = Infinity, east = -Infinity;
-  for (const p of points) { south = Math.min(south, p.latitude); north = Math.max(north, p.latitude); west = Math.min(west, p.longitude); east = Math.max(east, p.longitude); }
-  const latitude = (south + north) / 2;
-  const minimumLatitude = 0.003;
-  const minimumLongitude = minimumLatitude / Math.max(0.1, Math.cos(latitude * Math.PI / 180));
-  if (north - south > minimumLatitude || east - west > minimumLongitude) return null;
-  return { latitude, longitude: (west + east) / 2, latitudeDelta: Math.max(minimumLatitude, (north - south) * 1.5), longitudeDelta: Math.max(minimumLongitude, (east - west) * 1.5) };
+  let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity;
+  for (const p of points) { west = Math.min(west, p.x); east = Math.max(east, p.x); north = Math.min(north, p.y); south = Math.max(south, p.y); }
+  const metersPerPixel = Math.max(
+    (east - west) / Math.max(1, width - padding * 2),
+    (south - north) / Math.max(1, height - padding * 2),
+    FIT_MIN_SPAN_METERS / height,
+  );
+  return { x: (west + east) / 2, y: (north + south) / 2, metersPerPixel: clampScale(metersPerPixel, height) };
+}
+/** 손가락이 움직인 만큼 그림이 따라 움직인다. */
+export function panCamera(camera: MapCamera, dx: number, dy: number): MapCamera {
+  return { ...camera, x: camera.x - dx * camera.metersPerPixel, y: camera.y - dy * camera.metersPerPixel };
+}
+/** 두 손가락 사이의 지점을 고정한 채 확대·축소한다. */
+export function zoomCamera(camera: MapCamera, ratio: number, focalX: number, focalY: number, width: number, height: number): MapCamera {
+  if (!(ratio > 0)) return camera;
+  const metersPerPixel = clampScale(camera.metersPerPixel / ratio, height);
+  const shift = camera.metersPerPixel - metersPerPixel;
+  return { x: camera.x + (focalX - width / 2) * shift, y: camera.y + (focalY - height / 2) * shift, metersPerPixel };
+}
+export function toScreen(camera: MapCamera, point: LocalPoint, width: number, height: number) {
+  return { x: width / 2 + (point.x - camera.x) / camera.metersPerPixel, y: height / 2 + (point.y - camera.y) / camera.metersPerPixel };
+}
+
+const NICE_METERS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000];
+export function niceMeters(minimum: number) {
+  return NICE_METERS.find(meters => meters >= minimum) ?? NICE_METERS[NICE_METERS.length - 1];
+}
+/** 축척 막대. 화면에서 56pt 이상인 가장 짧은 딱 떨어지는 거리. */
+export function scaleBar(metersPerPixel: number) {
+  const meters = niceMeters(56 * metersPerPixel);
+  return { meters, width: meters / metersPerPixel, label: meters >= 1000 ? `${meters / 1000}km` : `${meters}m` };
+}
+/** 배경 점 격자. 원점에 붙어 있어 지도를 움직이면 같이 움직인다. 점 사이는 32pt 이상. */
+export function gridDots(camera: MapCamera, width: number, height: number) {
+  const step = niceMeters(32 * camera.metersPerPixel);
+  const left = camera.x - width / 2 * camera.metersPerPixel, top = camera.y - height / 2 * camera.metersPerPixel;
+  const right = camera.x + width / 2 * camera.metersPerPixel, bottom = camera.y + height / 2 * camera.metersPerPixel;
+  const dots: LocalPoint[] = [];
+  for (let x = Math.ceil(left / step) * step; x <= right; x += step) {
+    for (let y = Math.ceil(top / step) * step; y <= bottom; y += step) dots.push(toScreen(camera, { x, y }, width, height));
+  }
+  return dots;
 }

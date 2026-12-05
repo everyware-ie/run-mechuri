@@ -1,4 +1,4 @@
-import { emptyRunMap, mapSegments, mergeMapPage, shortRouteRegion } from './tracking-map';
+import { emptyRunMap, fitCamera, followCamera, gridDots, mapSegments, mergeMapPage, panCamera, scaleBar, toLocal, toScreen, zoomCamera } from './tracking-map';
 import type { RunMapPage, RunPoint } from '../../modules/run-tracking/src/RunTracking';
 const p = (latitude: number, longitude: number, segment = 1): RunPoint => ({ latitude, longitude, time: 1, segment });
 const page = (patch: Partial<RunMapPage> = {}): RunMapPage => ({ revision: 'a', runId: 'run', reset: true, fromIndex: 0, nextIndex: 1, total: 1, points: [p(37, 127)], position: p(37, 127), ...patch });
@@ -42,12 +42,46 @@ test('start retains a fresh prepared position while waiting for the first sample
   expect(mergeMapPage(existing, start, 10).position).toBeNull();
 });
 
-test('tiny and single-point routes stay at street scale; larger routes use full extent fitting', () => {
-  const one = shortRouteRegion([p(37.55, 127)])!;
-  expect(one.latitude).toBe(37.55);
-  expect(one.latitudeDelta).toBeGreaterThanOrEqual(0.003);
-  const short = shortRouteRegion([p(37.55, 127), p(37.55002, 127.00003)])!;
-  expect(short.latitudeDelta).toBeGreaterThanOrEqual(0.003);
-  expect(shortRouteRegion([p(37.55, 127), p(37.57, 127)])).toBeNull();
-  expect(shortRouteRegion([])).toBeNull();
+test('route-only map: one point or a tiny route stays near street scale, longer routes fit with padding', () => {
+  const origin = { latitude: 37.55, longitude: 127 };
+  const one = fitCamera([toLocal(origin, p(37.55, 127))], 350, 230)!;
+  expect(one.metersPerPixel * 230).toBeGreaterThanOrEqual(330);
+  const route = [p(37.55, 127), p(37.56, 127.01)].map(point => toLocal(origin, point));
+  const fit = fitCamera(route, 350, 230)!;
+  for (const point of route) {
+    const at = toScreen(fit, point, 350, 230);
+    expect(at.x).toBeGreaterThanOrEqual(39.9); expect(at.x).toBeLessThanOrEqual(310.1);
+    expect(at.y).toBeGreaterThanOrEqual(39.9); expect(at.y).toBeLessThanOrEqual(190.1);
+  }
+  expect(fitCamera([], 350, 230)).toBeNull();
+});
+test('route-only map: north is up, east is right, and following shows about 450 m top to bottom', () => {
+  const origin = { latitude: 37.55, longitude: 127 };
+  const camera = followCamera(toLocal(origin, origin), 260);
+  expect(camera.metersPerPixel * 260).toBeCloseTo(450);
+  const north = toScreen(camera, toLocal(origin, p(37.551, 127)), 300, 260);
+  const east = toScreen(camera, toLocal(origin, p(37.55, 127.001)), 300, 260);
+  expect(north.y).toBeLessThan(130); expect(north.x).toBeCloseTo(150);
+  expect(east.x).toBeGreaterThan(150); expect(east.y).toBeCloseTo(130);
+});
+test('route-only map: dragging moves the drawing with the finger and pinching keeps the focal point still', () => {
+  const camera = { x: 0, y: 0, metersPerPixel: 2 };
+  const point = { x: 100, y: -40 };
+  const before = toScreen(camera, point, 300, 200);
+  const moved = toScreen(panCamera(camera, 15, -10), point, 300, 200);
+  expect(moved.x - before.x).toBeCloseTo(15); expect(moved.y - before.y).toBeCloseTo(-10);
+  const zoomed = zoomCamera(camera, 2, before.x, before.y, 300, 200);
+  expect(zoomed.metersPerPixel).toBeCloseTo(1);
+  const after = toScreen(zoomed, point, 300, 200);
+  expect(after.x).toBeCloseTo(before.x); expect(after.y).toBeCloseTo(before.y);
+  expect(zoomCamera(camera, 1000, 150, 100, 300, 200).metersPerPixel * 200).toBeCloseTo(80);
+  expect(zoomCamera(camera, 0, 150, 100, 300, 200)).toBe(camera);
+});
+test('route-only map: the scale bar is a round distance and grid dots stay at least 32 pt apart', () => {
+  expect(scaleBar(450 / 260)).toMatchObject({ meters: 100, label: '100m' });
+  expect(scaleBar(30).label).toBe('2km');
+  const dots = gridDots({ x: 0, y: 0, metersPerPixel: 450 / 260 }, 300, 260);
+  expect(dots.length).toBeGreaterThan(0);
+  const xs = [...new Set(dots.map(dot => Math.round(dot.x)))].sort((a, b) => a - b);
+  expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(32);
 });

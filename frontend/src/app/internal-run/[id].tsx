@@ -101,7 +101,6 @@ export default function RunDetail() {
           <RunStatus label={run.status === 'completed' ? '기록 저장 완료' : runStatus[run.status]} />
         </View>
         <RunMap key={run.id} points={data?.points ?? []} overview visible={mapVisible} height={230} />
-        <Text style={runUI.footnote}>지도 배경은 Apple 지도 서비스를 사용해요.</Text>
         <RunDistanceSummary run={run} completed />
         {data?.heartChart?.length ? <View style={{ gap: 12 }}>
           <View style={styles.row}><Text style={styles.text}>심박</Text><Text style={styles.subtitle}>구간 평균 · 최대 {runNumber(run.maxHeartRate)} bpm</Text></View>
