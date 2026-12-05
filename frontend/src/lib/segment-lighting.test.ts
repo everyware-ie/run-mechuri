@@ -1,5 +1,6 @@
 import { cumulativeCanvasDistances, pointAtDistance, projectPoints } from './route-projection';
-import { lightingDistanceMeters, lightingSegments } from './segment-lighting';
+import { runnerLightColors } from './editor-style';
+import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from './segment-lighting';
 
 const points = [{ latitude: 37, longitude: 127 }, { latitude: 37.001, longitude: 127.001 }];
 
@@ -47,5 +48,55 @@ describe('구간 점등은 화면 픽셀이 아닌 기록 거리 기준', () => 
     }
     for (const invalid of [0, -1, NaN, Infinity]) expect(lightingSegments(invalid)).toEqual([]);
     expect(lightingDistanceMeters(undefined, [])).toBe(0);
+  });
+});
+
+describe('구간 점등 연출(2026-11-30 개정)', () => {
+  test('따뜻한 흰색은 연한 살구색 빛, 다른 색은 고른 파스텔 그대로 번진다', () => {
+    expect(segmentLightColors('#FFF3EC')).toEqual({ glow: SEGMENT_LIGHT.warmGlow, core: '#FFF3EC' });
+    expect(segmentLightColors('#8EF0CE')).toEqual({ glow: '#8EF0CE', core: runnerLightColors('#8EF0CE').core });
+  });
+
+  test.each([[500, '0.5 km'], [1000, '1 km'], [1500, '1.5 km'], [6000, '6 km'], [10000, '10 km']])('%im 경계는 %s', (meters, label) => {
+    expect(segmentLabel(meters)).toBe(label);
+  });
+
+  test('켜지기 전에는 흐리고, 켜진 순간 번졌다가 가라앉는다', () => {
+    expect(segmentLightingState(-0.1, -1)).toMatchObject({ lit: false, on: 0, pop: 1, big: false });
+    const now = segmentLightingState(0, -1);
+    expect(now.on).toBe(0);
+    expect(now.glow).toBeCloseTo(1 + SEGMENT_LIGHT.flashBoost);
+    const later = segmentLightingState(2, -1);
+    expect(later).toMatchObject({ on: 1, glow: 1, pop: 1, big: false });
+  });
+
+  test('경계 점은 잠깐 커졌다 돌아오고 km 글자는 잠깐 크게 떴다가 작아진다', () => {
+    expect(segmentLightingState(SEGMENT_LIGHT.popSeconds / 2, -1).pop).toBeCloseTo(1 + SEGMENT_LIGHT.popBoost);
+    expect(segmentLightingState(SEGMENT_LIGHT.popSeconds, -1).pop).toBe(1);
+    expect(segmentLightingState(1, -1).big).toBe(true);
+    expect(segmentLightingState(SEGMENT_LIGHT.labelBigSeconds, -1).big).toBe(false);
+  });
+
+  test('완주하면 켜진 구간 전체가 한 번 더 밝아졌다가 돌아온다', () => {
+    expect(segmentLightingState(5, 0).glow).toBeCloseTo(1 + SEGMENT_LIGHT.pulseBoost);
+    expect(segmentLightingState(5, SEGMENT_LIGHT.pulseSeconds).glow).toBe(1);
+  });
+
+  test('경계 점 크기는 선 두께를 따라 완만하게 커진다', () => {
+    const base = segmentMarkerSize(1), thick = segmentMarkerSize(4);
+    expect(thick.coreRadius).toBe(base.coreRadius * 2);
+    expect(base.finishCoreRadius).toBeGreaterThan(base.coreRadius);
+  });
+
+  it('머리 끝 겹은 머리까지 이어지고 쌓으면 조각마다 시안의 밝기가 된다', () => {
+    const n = SEGMENT_LIGHT.headTipParts;
+    let clear = 1;
+    for (let i = 0; i < n; i++) {
+      const layer = segmentHeadTipLayer(i);
+      expect(layer.back).toBeCloseTo(SEGMENT_LIGHT.headTipPx * (1 - i / n));
+      clear *= 1 - layer.opacity;
+      expect(1 - clear).toBeCloseTo(0.5 + 0.45 * (i + 1) / n);
+    }
+    expect(segmentHeadTipLayer(n - 1).width).toBeCloseTo(SEGMENT_LIGHT.headTipWidth * 1.35);
   });
 });

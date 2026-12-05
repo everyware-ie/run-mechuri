@@ -3,6 +3,7 @@ import { defaultBackgroundForPath, findDefaultBackground } from '@/constants/def
 import type { RoutePreset, StampConfig } from '@/components/route-preview';
 import type { EditSnapshot } from './edit-history';
 import { normalizeRouteStyle, type RouteStyle } from './editor-style';
+import { isCandidatePreset } from './preset-candidates';
 import type { SmoothOptions } from './route-smoothing';
 
 export const MAX_MY_STYLES = 20;
@@ -41,7 +42,7 @@ async function read(): Promise<MyStyle[]> {
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error('style-data');
   return value.filter((style: MyStyle) => style && typeof style.id === 'string' && typeof style.name === 'string'
-    && ['default-drawing', 'light-runner', 'segment-lighting'].includes(style.preset) && style.stampStyle?.enabled && style.smoothOptions)
+    && (['default-drawing', 'light-runner', 'segment-lighting'].includes(style.preset) || isCandidatePreset(style.preset)) && style.stampStyle?.enabled && style.smoothOptions)
     .slice(0, MAX_MY_STYLES).map((s: MyStyle) => ({ id: s.id, name: s.name.slice(0, 20), createdAt: s.createdAt,
       backgroundId: findDefaultBackground(s.backgroundId)?.id ?? null,
       preset: s.preset, routeStyle: normalizeRouteStyle(s.routeStyle), smoothOptions: {

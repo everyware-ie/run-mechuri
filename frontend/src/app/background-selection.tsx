@@ -1,17 +1,19 @@
 import { trackingEnabled } from '../../modules/run-tracking/src/RunTracking';
 import { SymbolView } from 'expo-symbols';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PhotoBackgroundPreview } from '@/components/photo-background-preview';
 import { RoutePreview } from '@/components/route-preview';
 import { ScreenHeader } from '@/components/screen-header';
-import { DEFAULT_BACKGROUNDS } from '@/constants/default-backgrounds';
+import { BottomToast } from '@/components/toast';
+import { useQuailToast } from '@/hooks/use-quail-toast';
+import { DEFAULT_BACKGROUNDS, defaultBackgroundForPath } from '@/constants/default-backgrounds';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useBackgroundTask } from '@/hooks/use-background-task';
 import { BACKGROUNDS_DIR, isVideoBackground, persistBackground, persistDefaultBackground, type PhotoBackground } from '@/lib/background-storage';
@@ -24,6 +26,7 @@ import RouteRenderer from '../../modules/route-renderer/src/RouteRendererModule'
 
 type PhotoSelection = { kind: 'photo'; photo: PhotoBackground; rawUri?: string; saved?: boolean };
 type Selection = { kind: 'default'; id: string } | { kind: 'existing'; uri: string } | PhotoSelection;
+const CONFIRM_HEIGHT = 44;
 const removeFiles = (paths: (string | undefined)[]) => Promise.all(paths.filter((uri): uri is string => !!uri)
   .map(uri => FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {})));
 
@@ -45,6 +48,10 @@ export default function BackgroundSelectionScreen() {
   const saveLock = useRef(false);
   const task = useBackgroundTask();
   const active = candidate ?? selection;
+  const { toast, hide, find, clear } = useQuailToast();
+  useFocusEffect(useCallback(() => clear, [clear]));
+  const hasQuail = active.kind === 'default' ? active.id === 'quail-hill'
+    : active.kind === 'existing' && defaultBackgroundForPath(active.uri)?.id === 'quail-hill';
   const photo = active.kind === 'photo' ? active.photo : null;
   const editingPhoto = !!photo && !showSources;
   const disabled = task.busy || savingPhoto;
@@ -232,7 +239,7 @@ export default function BackgroundSelectionScreen() {
         }}>
         {previewSize.width > 0 && previewSize.height > 0 && <View
           style={[styles.card, { width: cardWidth, height: cardHeight }]}
-          pointerEvents={disabled || !editingPhoto ? 'none' : 'auto'}>
+          pointerEvents={disabled ? 'none' : editingPhoto ? 'auto' : hasQuail ? 'box-none' : 'none'}>
           {photo ? (
             <PhotoBackgroundPreview key={`${photo.sourceUri}-${resetKey}`} uri={photo.sourceUri}
               imageWidth={photo.width} imageHeight={photo.height} width={cardWidth} height={cardHeight}
@@ -241,6 +248,8 @@ export default function BackgroundSelectionScreen() {
           ) : <>
             <Image source={backgroundSource} style={styles.backgroundImage} resizeMode="cover" />
             {route}
+            {hasQuail && <Pressable style={styles.quailTarget} accessibilityRole="button"
+              accessibilityLabel="미리보기의 메추리" onPress={() => { void find('hill'); }} />}
           </>}
         </View>}
         </View>
@@ -310,6 +319,7 @@ export default function BackgroundSelectionScreen() {
         </View>
       </View>
       </View>
+      {!disabled && <BottomToast toast={toast} onHide={hide} bottomOffset={CONFIRM_HEIGHT + 8} />}
       {task.indicator !== 'hidden' && (
         <View style={styles.loadingOverlay} accessibilityViewIsModal importantForAccessibility="yes">
           <View style={styles.loadingCard} accessibilityLiveRegion="polite">
@@ -336,6 +346,8 @@ const styles = StyleSheet.create({
   previewStage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
   controls: { flexShrink: 0, gap: 8 },
   card: { alignSelf: 'center', borderRadius: Radius.card, overflow: 'hidden', backgroundColor: Colors.bgCard },
+  // 메추리 언덕 9:16 원본에서 메추리가 그려진 영역.
+  quailTarget: { position: 'absolute', left: '8%', top: '69%', width: '24%', height: '21%' },
   backgroundImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   sourceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sourceActions: { flexDirection: 'row' },
@@ -357,6 +369,6 @@ const styles = StyleSheet.create({
   loadingDescription: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted, marginTop: 8 },
   loadingCancel: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 12, borderWidth: 1, borderColor: Colors.borderStrong },
   loadingCancelText: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },
-  confirm: { minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.accent, borderRadius: 22, paddingHorizontal: 16 },
+  confirm: { minHeight: CONFIRM_HEIGHT, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.accent, borderRadius: 22, paddingHorizontal: 16 },
   confirmText: { fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.accentText },
 });

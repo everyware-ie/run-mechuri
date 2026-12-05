@@ -1,9 +1,13 @@
 import { HandDrawingLayer } from './hand-drawing-layer';
+import { CandidatePresetStill } from './preset-candidates';
+import { CANDIDATE_DRAW_SECONDS, CANDIDATE_LAST_FRAME_HOLD_SECONDS, isCandidatePreset } from '@/lib/preset-candidates';
 import { EMPTY_HAND_DRAWING, handDrawingBounds, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
-import { lightingDistanceMeters, lightingSegments, segmentMarkerSize } from '@/lib/segment-lighting';
+import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, type RouteStyle } from '@/lib/editor-style';
-import { Blur, Canvas, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, useImage } from '@shopify/react-native-skia';
+import { glowLayers, LIGHT_RUNNER, withAlpha } from '@/lib/light-runner';
+import { Blur, Canvas, Circle, Fill, Group, Image as SkiaImage, ImageShader, Path, Shadow, Skia, Text as SkiaText, useImage } from '@shopify/react-native-skia';
+import { useSegmentLabelFont } from '@/hooks/use-segment-label-font';
 import { memo, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Defs, FeGaussianBlur, FeMerge, FeMergeNode, Filter, Svg } from 'react-native-svg';
@@ -55,22 +59,34 @@ export const RouteThumbnail = memo(function RouteThumbnail({
   const lineStyle = resolveRouteStyle(routeStyle);
   const light = runnerLightColors(lineStyle.color);
   const markerSize = segmentMarkerSize(lineStyle.widthScale);
-  // 영상의 마지막 3초와 같다. 완주 끝점은 마무리의 빛을 살짝 더 남긴다.
-  const finishMarkerSize = { radius: markerSize.radius * 1.12, coreRadius: markerSize.coreRadius * 1.12,
-    haloRadius: markerSize.haloRadius * 1.25, haloOpacity: 0.42 };
+  const segmentColors = segmentLightColors(lineStyle.color);
+  // 구간 점등만 km 글자 글꼴을 쓴다. 글꼴 파일은 앱 전체에서 한 번만 읽어 썸네일끼리 나눠 쓴다.
+  const labelFont = useSegmentLabelFont(preset === 'segment-lighting');
   const rawProjected = useMemo(() => projectPoints(points), [points]);
   const projected = useMemo(() => applySmoothing(rawProjected, smoothOptions), [rawProjected, smoothOptions]);
   const markers = useMemo(() => {
     if (preset !== 'segment-lighting' || projected.length < 2) return [];
     const cumulative = cumulativeCanvasDistances(projected);
     const canvasLength = cumulative.at(-1) ?? 0;
-    return lightingSegments(lightingDistanceMeters(run?.distanceMeters, points))
-      .map(bound => pointAtDistance(bound.endFraction * canvasLength, projected, cumulative));
+    const bounds = lightingSegments(lightingDistanceMeters(run?.distanceMeters, points));
+    return bounds.map((bound, index) => ({
+      point: pointAtDistance(bound.endFraction * canvasLength, projected, cumulative),
+      label: index === bounds.length - 1 ? null : segmentLabel(bound.endMeters),
+    }));
   }, [preset, projected, run?.distanceMeters, points]);
   const path = useMemo(
     () => Skia.Path.MakeFromSVGString(toSvgPath(projected)) ?? Skia.Path.Make(),
     [projected]
   );
+  // 불꽃, 발자국, 메추리 효과: 저장한 영상의 마지막 프레임과 같은 장면을 그린다.
+  const candidate = useMemo(() => {
+    if (!isCandidatePreset(preset) || projected.length < 2) return null;
+    const cumulative = cumulativeCanvasDistances(projected);
+    return {
+      preset, cumulative, totalDistance: cumulative.at(-1) ?? 0,
+      recordDistanceMeters: lightingDistanceMeters(run?.distanceMeters, points),
+    };
+  }, [preset, projected, run, points]);
   const frame = useMemo(() => {
     const square = framing === 'content'
     ? computeThumbnailFrame(projected, transform, run ? computeStampBounds(run, stampConfig, true) : null, handDrawingBounds(handDrawing))
@@ -104,19 +120,57 @@ export const RouteThumbnail = memo(function RouteThumbnail({
       )}
       <Canvas style={{ flex: 1 }}>
         <Group transform={groupTransform}>
-          <Path
+          {/* §6-2 불빛 러너의 마지막 장면: 옅은 빛 세 겹 + 밝은 중심 선(미리보기·영상과 같은 수치). */}
+          {candidate ? <CandidatePresetStill preset={candidate.preset} projected={projected} cumulative={candidate.cumulative}
+            totalDistance={candidate.totalDistance} drawSeconds={CANDIDATE_DRAW_SECONDS} holdSeconds={CANDIDATE_LAST_FRAME_HOLD_SECONDS}
+            lineColor={lineStyle.color} widthScale={lineStyle.widthScale}
+            recordDistanceMeters={candidate.recordDistanceMeters} />
+          : preset === 'light-runner' ? <>
+            {glowLayers(LIGHT_RUNNER.finishGlowWidth * lineStyle.widthScale, LIGHT_RUNNER.finishGlowStrength).map((layer, i) => (
+              <Path key={`glow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
+                color={withAlpha(light.glow, layer.opacity)} />
+            ))}
+            <Path path={path} style="stroke" strokeWidth={LIGHT_RUNNER.finishWidth * lineStyle.widthScale} strokeCap="round"
+              strokeJoin="round" color={withAlpha(light.colored ? light.core : lineStyle.color, LIGHT_RUNNER.finishOpacity)} />
+          </> : preset === 'segment-lighting' ? <>
+            {/* §6-3 구간 점등의 마지막 장면: 모든 구간이 켜진 굵고 밝은 선과 옅은 빛 세 겹(미리보기·영상과 같은 수치). */}
+            {glowLayers(SEGMENT_LIGHT.glowWidth * lineStyle.widthScale, SEGMENT_LIGHT.glowStrength).map((layer, i) => (
+              <Path key={`glow-${i}`} path={path} style="stroke" strokeWidth={layer.width} strokeCap="round" strokeJoin="round"
+                color={withAlpha(segmentColors.glow, layer.opacity)} />
+            ))}
+            <Path path={path} style="stroke" strokeWidth={SEGMENT_LIGHT.lineWidthOn * lineStyle.widthScale} strokeCap="round"
+              strokeJoin="round" color={withAlpha(segmentColors.core, SEGMENT_LIGHT.lineOpacityOn)} />
+          </> : <Path
             path={path}
             style="stroke"
             strokeWidth={10 * lineStyle.widthScale}
             strokeCap="round"
             strokeJoin="round"
             color={lineStyle.color}>
-            <Shadow dx={0} dy={0} blur={60} color={preset === 'light-runner' ? light.glow : lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
-          </Path>
-          {preset === 'light-runner' && light.colored && <Path path={path} style="stroke"
-            strokeWidth={3.1 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
-          {markers.map((point, index) => point && <SegmentGlowMarker key={index} point={point}
-            color={lineStyle.color} {...(index === markers.length - 1 ? finishMarkerSize : markerSize)} />)}
+            <Shadow dx={0} dy={0} blur={60} color={lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
+          </Path>}
+          {/* §6-2 마무리 뒤 끝점에 남는 작은 점(미리보기·영상과 같은 크기). */}
+          {preset === 'light-runner' && projected.length > 0 && <Circle cx={projected[projected.length - 1].x}
+            cy={projected[projected.length - 1].y} r={LIGHT_RUNNER.endDotRadius * lineStyle.widthScale}
+            color={light.colored ? light.core : lineStyle.color} />}
+          {/* 영상의 마지막 정지 장면과 같다. 완주 끝점은 조금 더 크다. */}
+          {markers.map(({ point }, index) => point && <SegmentGlowMarker key={index} point={point}
+            glowColor={segmentColors.glow} coreColor={segmentColors.core}
+            glowRadius={index === markers.length - 1 ? markerSize.finishGlowRadius : markerSize.glowRadius}
+            glowOpacity={index === markers.length - 1 ? SEGMENT_LIGHT.finishGlowOpacity : SEGMENT_LIGHT.markerGlowOpacity}
+            coreRadius={index === markers.length - 1 ? markerSize.finishCoreRadius : markerSize.coreRadius} />)}
+          {/* km 글자는 경로의 회전·크기 변형을 그 자리에서 되돌려 똑바로 둔다(작고 흐린 마지막 상태). */}
+          {labelFont && markers.map(({ point, label }, index) => point && label && <Group key={`label-${index}`}
+            opacity={SEGMENT_LIGHT.labelSmallOpacity} transform={[
+              { translateX: point.x }, { translateY: point.y },
+              { scale: 1 / Math.max(0.01, transform.scale) }, { rotate: (-transform.rotationDeg * Math.PI) / 180 },
+              { translateX: SEGMENT_LIGHT.labelOffsetX }, { translateY: SEGMENT_LIGHT.labelOffsetY },
+              { scale: SEGMENT_LIGHT.labelSmallSize / SEGMENT_LIGHT.labelBigSize },
+            ]}>
+            <SkiaText x={0} y={0} text={label} font={labelFont} color="#FFFFFF">
+              <Shadow dx={0} dy={0} blur={8} color="rgba(0,0,0,0.6)" />
+            </SkiaText>
+          </Group>)}
         </Group>
       </Canvas>
 
