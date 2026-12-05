@@ -72,6 +72,12 @@ function load(file, extra = '') {
   const result = cache[absolute] = {};
   new Function('exports', 'require', output)(result, name => {
     if (name in deps) return deps[name];
+    if (name.startsWith('@/assets/')) {
+      // Metro supplies an asset reference. The preview checks only need the file to exist.
+      const asset = path.join(root, 'assets', name.slice('@/assets/'.length));
+      assert(fs.existsSync(asset), `Missing bundled asset: ${name}`);
+      return asset;
+    }
     const next = name.startsWith('@/') ? path.join(root, 'src', name.slice(2)) : path.resolve(path.dirname(absolute), name);
     return load(next + (fs.existsSync(next + '.ts') ? '.ts' : '.tsx'));
   });

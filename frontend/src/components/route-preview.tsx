@@ -1,14 +1,18 @@
 import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from './hand-drawing-layer';
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
-import { lightingDistanceMeters, lightingSegments, segmentMarkerSize } from '@/lib/segment-lighting';
+import { CandidatePresetLayer } from './preset-candidates';
+import { isCandidatePreset, type CandidatePreset } from '@/lib/preset-candidates';
+import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { buildPaceTimeline, paceAtProgress } from '@/lib/pace-timeline';
+import { cometLayer, cometLength, cometSegment, glowLayers, LIGHT_RUNNER, lightRunnerEnding, lightRunnerRing, withAlpha } from '@/lib/light-runner';
 import { captionLines, captionMetrics, freeCaptionLines, freeCaptionMetrics, normalizeCaption } from '@/lib/caption-layout';
 import { captionItems, isFreeCaption } from '@/lib/stamp-caption';
 import { estimateOneLineTextWidth, estimateStampTextWidth, fitStampColumns } from '@/lib/stamp-columns';
 import { useIsFocused } from 'expo-router';
-import { Canvas, Circle, DashPathEffect, Group, Path, RoundedRect, Shadow, Skia } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, Group, Path, RadialGradient, RoundedRect, Shadow, Skia, Text as SkiaText, vec, type SkFont } from '@shopify/react-native-skia';
+import { useSegmentLabelFont } from '@/hooks/use-segment-label-font';
 import { memo, useEffect, useMemo, useState, type ComponentProps } from 'react';
 import { AppState, View } from 'react-native';
 import Reanimated, {
@@ -167,7 +171,8 @@ export function computeFitTransform(
 // 최종 mp4를 굽는 AVFoundation 렌더러와는 별개의, 편집 중 실시간 미리보기.
 // §2-2 "모든 조작은 즉시 미리보기에 반영된다"를 매번 재인코딩 없이 만족하기 위한 경로.
 
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting';
+// 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상과 썸네일도 같은 그림을 그린다.
+export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 const DRAW_SECONDS = 9;
 const HOLD_SECONDS = 3;
@@ -179,10 +184,7 @@ const STAMP_SAMPLE_FPS = 30;
 const STAMP_SYNC_STEPS = DRAW_SECONDS * STAMP_SAMPLE_FPS;
 
 // 시안 neon 테마 팔레트.
-const LINE_WARM = '#FFF3EC';
 const GLOW = '#FF5A2B';
-const GHOST = 'rgba(237,241,245,0.13)';
-const BASE = 'rgba(237,241,245,0.20)';
 
 export type RouteTransform = { x: number; y: number; scale: number; rotationDeg: number };
 export const IDENTITY_TRANSFORM: RouteTransform = { x: 0, y: 0, scale: 1, rotationDeg: 0 };
@@ -331,7 +333,6 @@ export function RoutePreview({
   const paceTimeline = useMemo(() => buildPaceTimeline(points, run.averagePaceSecPerKm),
     [points, run.averagePaceSecPerKm]);
 
-  const rawFullPath = useMemo(() => skPath(rawProjected), [rawProjected]);
   const fullPath = useMemo(() => skPath(projected), [projected]);
 
   // 실기기 피드백(2026-09-02): 세 프리셋 다 이제 진행률을 Reanimated
@@ -461,7 +462,7 @@ export function RoutePreview({
   // 터치를 처리하는 스레드까지 잡아먹고 있었다는 뜻 — 조작 중이 아니어도 블러를
   // 100%로 두지 않고 약 70%로 낮춘다("정지 상태"는 여기서 "재생도 안 하는 상태"를
   // 말한 게 아니라 "손을 뗐다"는 뜻이었을 뿐, 재생 자체의 비용은 그대로였다).
-  const blurScale = isInteracting ? 0.4 : 0.7;
+  // 2026-12-01: 불빛 러너와 구간 점등이 블러 그림자 대신 빛 세 겹을 쓰게 되어 이 배율을 쓰는 곳이 없어 지웠다.
 
   // 2026-09-16 결정 — 하나의 큰 envelope 대신, 서로 떨어진 항목 덩어리마다 각자의
   // 점선 박스를 그린다(computeStampHitRects, 코너·레일 등에서 특히 차이가 크다).
@@ -485,9 +486,10 @@ export function RoutePreview({
     <View style={{ width: viewWidth, height: viewHeight }}>
       <RouteDrawingCanvas
         lineStyle={lineStyle} preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance} recordDistanceMeters={recordDistanceMeters}
-        fullPath={fullPath} rawFullPath={rawFullPath} groupTransform={groupTransform}
-        pauseAnimation={pauseAnimation} playing={playing} blurScale={blurScale}
+        fullPath={fullPath} groupTransform={groupTransform}
+        pauseAnimation={pauseAnimation} playing={playing}
         playToken={playToken} onProgressSample={setUiStampProgress} selectionBounds={routeLocalBounds}
+        routeScale={tScale} routeRotationDeg={tRotation}
       />
 
       <HandDrawingLayer strokes={handDrawing} active={activeHandDrawing} selectedId={selectedHandStrokeId} editing={handStrokeEditing} width={viewWidth} height={viewHeight}
@@ -535,22 +537,23 @@ export function RoutePreview({
 // 각인 숫자만 바뀔 때 Canvas children이 새로 생기면 Skia root.render가 다시 실행된다.
 // 프리셋 내부 memo 외에 Canvas 자체도 경계 안에 둬 경로 트리 갱신을 건너뛴다.
 const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
-  preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, rawFullPath, groupTransform,
-  pauseAnimation, playing, blurScale, playToken, onProgressSample, selectionBounds, lineStyle,
+  preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, groupTransform,
+  pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg,
 }: {
   preset: RoutePreset;
+
+  routeScale: SharedValue<number>;
+  routeRotationDeg: SharedValue<number>;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
   projected: CanvasPoint[];
   cumulative: number[];
   totalDistance: number;
   recordDistanceMeters: number;
   fullPath: ReturnType<typeof skPath>;
-  rawFullPath: ReturnType<typeof skPath>;
   groupTransform: ComponentProps<typeof Group>['transform'];
   selectionBounds: CanvasCenterRect | null;
   pauseAnimation: boolean;
   playing: boolean;
-  blurScale: number;
   playToken: number;
   onProgressSample: (progress: number) => void;
 }) {
@@ -566,7 +569,22 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             fullPath={fullPath}
             isInteracting={pauseAnimation}
             playing={playing}
-            blurScale={blurScale}
+            onProgressSample={onProgressSample}
+            lineStyle={lineStyle}
+            routeScale={routeScale}
+            routeRotationDeg={routeRotationDeg}
+          />
+        )}
+        {isCandidatePreset(preset) && (
+          <CandidateRunner
+            key={`${preset}-${playToken}`}
+            preset={preset}
+            projected={projected}
+            cumulative={cumulative}
+            totalDistance={totalDistance}
+            recordDistanceMeters={recordDistanceMeters}
+            isInteracting={pauseAnimation}
+            playing={playing}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
           />
@@ -580,10 +598,8 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             cumulative={cumulative}
             totalDistance={totalDistance}
             fullPath={fullPath}
-            rawFullPath={rawFullPath}
             isInteracting={pauseAnimation}
             playing={playing}
-            blurScale={blurScale}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
           />
@@ -671,6 +687,15 @@ function useUIThreadProgress(
   playing: boolean,
   onProgressSample: (progress: number) => void
 ) {
+  return useUIThreadClock(isInteracting, playing, onProgressSample).progress;
+}
+
+// 진행률과 함께 경과 시간(초)도 낸다. 불빛 러너의 마무리(§6-2)는 완주 뒤 시간을 쓴다.
+function useUIThreadClock(
+  isInteracting: boolean,
+  playing: boolean,
+  onProgressSample: (progress: number) => void
+) {
   const elapsed = useSharedValue(0);
   const progress = useDerivedValue(() => Math.min(elapsed.value / DRAW_SECONDS, 1));
 
@@ -720,7 +745,7 @@ function useUIThreadProgress(
     }
   );
 
-  return progress;
+  return { progress, elapsed };
 }
 
 // 실기기 피드백(2026-09-01) "html처럼 부드럽지 않다, 앱의 한계냐" — 한계가 아니라
@@ -742,10 +767,8 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   cumulative,
   totalDistance,
   fullPath,
-  rawFullPath,
   isInteracting,
   playing,
-  blurScale,
   onProgressSample,
   lineStyle,
 }: {
@@ -753,136 +776,276 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   cumulative: number[];
   totalDistance: number;
   fullPath: ReturnType<typeof skPath>;
-  rawFullPath: ReturnType<typeof skPath>;
   isInteracting: boolean;
   playing: boolean;
-  blurScale: number;
   onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
   const light = runnerLightColors(lineStyle.color);
-  const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
   const targetDistance = useDerivedValue(() => totalDistance * progress.value);
+  const widthScale = lineStyle.widthScale;
+  const coreColor = light.colored ? light.core : lineStyle.color;
 
-  // 잔광 길이는 "총 거리의 비율"이 아니라 캔버스 픽셀 고정값을 쓴다(2026-09,
-  // 실기기 피드백 — 머리 점은 매끄러운데 뒤따르는 잔광이 끊겨 보인다는 것). 경로마다
-  // 총 캔버스 길이(굴곡·왕복 여부)가 달라서 "총 거리의 10%"는 경로마다 실제 화면
-  // 픽셀 길이가 들쭉날쭉했다 — 고정 길이면 항상 같은 크기로 따라간다.
-  const HOT_TRAIL_LENGTH_PX = 260;
-  const hotStartFraction = useDerivedValue(() => {
-    return totalDistance > 0 ? Math.max(0, targetDistance.value - HOT_TRAIL_LENGTH_PX) / totalDistance : 0;
-  });
+  // 잔광(혜성 꼬리) 길이는 시안처럼 경로 길이의 16%이고 너무 짧거나 긴 경로만 범위 안으로 둔다(cometLength).
+  // 2026-09에는 비율 때문에 경로마다 길이가 들쭉날쭉하다는 피드백으로 고정 길이를 썼다. 범위를 둬서 그 문제를 막는다.
+  const trailLength = cometLength(totalDistance);
   const headX = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.x ?? 0);
   const headY = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.y ?? 0);
-  // 완주(progress===1) 시점에 잔광·머리 점 → 굵은 정지 글로우로 층이 바뀐다. 매 프레임
-  // 바뀌는 값이 아니라 두 상태 사이 전환이라, 엘리먼트를 마운트/언마운트하는 대신(그러면
-  // React 리렌더가 다시 필요해진다) opacity로 켜고 끈다 — 항상 같은 엘리먼트 트리를 유지.
-  const runningOpacity = useDerivedValue(() => (progress.value >= 1 ? 0 : 1));
-  const coreStartFraction = useDerivedValue(() => progress.value >= 1 ? 0 : hotStartFraction.value);
-  const completeOpacity = useDerivedValue(() => (progress.value >= 1 ? 1 : 0));
+  const headCenter = useDerivedValue(() => vec(headX.value, headY.value));
+  // 완주(progress===1) 시점에 잔광·머리 → 마무리 층으로 바뀐다. 매 프레임 바뀌는 값이
+  // 아니라 두 상태 사이 전환이라, 엘리먼트를 마운트/언마운트하는 대신(그러면 React
+  // 리렌더가 다시 필요해진다) opacity로 켜고 끈다 — 항상 같은 엘리먼트 트리를 유지.
+  const runningOpacity = useDerivedValue<number>(() => (progress.value >= 1 ? 0 : 1));
+  const completeOpacity = useDerivedValue<number>(() => (progress.value >= 1 ? 1 : 0));
+
+  // §6-2 마무리(2026-11-30): 끝점에 닿으면 빛이 경로를 거꾸로 훑으며 밝아지고 끝점에서
+  // 빛 고리가 한 번 퍼진다. 정지 상태(재생 전·재생 끝)는 마무리가 끝난 모습이다.
+  const holdSeconds = useDerivedValue(() => playing ? Math.max(0, elapsed.value - DRAW_SECONDS) : HOLD_SECONDS, [playing]);
+  const ending = useDerivedValue(() => lightRunnerEnding(holdSeconds.value));
+  const brightStart = useDerivedValue(() => (progress.value >= 1 ? ending.value.front : 1));
+  const sweepOpacity = useDerivedValue(() => (progress.value >= 1 && ending.value.front > 0.001 ? 1 : 0));
+  const sweepX = useDerivedValue(() => pointAtDistance(totalDistance * brightStart.value, projected, cumulative)?.x ?? 0);
+  const sweepY = useDerivedValue(() => pointAtDistance(totalDistance * brightStart.value, projected, cumulative)?.y ?? 0);
+  const sweepCenter = useDerivedValue(() => vec(sweepX.value, sweepY.value));
+  const ringRadius = useDerivedValue(() => lightRunnerRing(ending.value.ring).radius);
+  const ringOpacity = useDerivedValue(() => (progress.value >= 1 ? lightRunnerRing(ending.value.ring).opacity : 0));
+  const endPoint = projected[projected.length - 1] ?? { x: 0, y: 0 };
+  const headColors = [withAlpha(coreColor, 0.75), withAlpha(light.glow, 0.45), withAlpha(light.glow, 0)];
+  const sweepColors = [withAlpha(coreColor, 0.6), withAlpha(light.glow, 0.36), withAlpha(light.glow, 0)];
+
+  // 시안(2026-12-01 현수 확인): 지나온 길은 가는 중심 선과 옅은 빛 세 겹으로 은은하게 남기고,
+  // 혜성 꼬리와 머리만 밝게 한다. 빛은 보통 합성이라 밝은 배경에서도 선 둘레에 빛 색이 옅게 남는다.
+  // §6-2 시작 상태는 빈 화면이라 아직 지나지 않은 경로는 그리지 않는다. 수치는 LIGHT_RUNNER(영상과 같음).
+  // 지나온 길은 머리까지 깔고, 그 위에 혜성 꼬리를 겹쳐 쌓는다(cometLayer). 완주 뒤에는 아직 밝아지지 않은 앞부분이다.
+  // 빛을 모두 먼저 깔고 중심 선을 그 위에 그린다. 빛이 선 위에 오면 보통 합성이라 선이 분홍빛으로 탁해진다(2026-12-02).
+  const trailEnd = useDerivedValue(() => progress.value >= 1 ? brightStart.value : progress.value);
+  const cometStart = useDerivedValue(() => totalDistance > 0 ? Math.max(0, targetDistance.value - trailLength) / totalDistance : 0);
+  const tintOpacity = useDerivedValue(() => runningOpacity.value * LIGHT_RUNNER.cometCoreTint);
+  const trailGlow = glowLayers(LIGHT_RUNNER.trailWidth * widthScale, LIGHT_RUNNER.trailGlowStrength);
+  const finishGlow = glowLayers(LIGHT_RUNNER.finishGlowWidth * widthScale, LIGHT_RUNNER.finishGlowStrength);
+  const stroke = { style: 'stroke', strokeCap: 'round', strokeJoin: 'round' } as const;
 
   return (
     <Group>
-      <Path path={rawFullPath} style="stroke" strokeWidth={4.5 * lineStyle.widthScale} color={GHOST} />
-      <Path path={fullPath} style="stroke" strokeWidth={7 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={BASE} />
-      <Path
-        path={fullPath}
-        start={0}
-        end={progress}
-        style="stroke"
-        strokeWidth={9 * lineStyle.widthScale}
-        strokeCap="round"
-        strokeJoin="round"
-        color={lineStyle.color + '99'}>
-        <Shadow dx={0} dy={0} blur={30 * blurScale} color={light.glow} />
-      </Path>
-      <Path
-        path={fullPath}
-        start={hotStartFraction}
-        end={progress}
-        style="stroke"
-        strokeWidth={12 * lineStyle.widthScale}
-        strokeCap="round"
-        strokeJoin="round"
-        color={lineStyle.color}
-        opacity={runningOpacity}>
-        <Shadow dx={0} dy={0} blur={60 * blurScale} color={light.glow} />
-      </Path>
-      <Path
-        path={fullPath}
-        style="stroke"
-        strokeWidth={13 * lineStyle.widthScale}
-        strokeCap="round"
-        strokeJoin="round"
-        color={lineStyle.color}
-        opacity={completeOpacity}>
-        <Shadow dx={0} dy={0} blur={60 * blurScale} color={light.glow} />
-      </Path>
-      {light.colored && <Path path={fullPath} start={coreStartFraction} end={progress}
-        style="stroke" strokeWidth={4 * lineStyle.widthScale} strokeCap="round" strokeJoin="round" color={light.core} />}
-      <Circle cx={headX} cy={headY} r={16 * lineStyle.widthScale} color={light.colored ? light.core : '#FFFFFF'} opacity={runningOpacity}>
-        <Shadow dx={0} dy={0} blur={80 * blurScale} color={light.glow} />
+      {/* 지나온 길과 최근 잔광(머리 쪽으로 굵고 밝아지는 혜성 꼬리): 빛 → 중심 선 → 선 위 가산 순서 */}
+      {trailGlow.map((layer, i) => (
+        <Path key={`trail-glow-${i}`} path={fullPath} start={0} end={trailEnd} {...stroke} strokeWidth={layer.width}
+          color={withAlpha(light.glow, layer.opacity)} />
+      ))}
+      {Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, index) => (
+        <CometGlow key={`comet-glow-${index}`} index={index} targetDistance={targetDistance} totalDistance={totalDistance}
+          length={trailLength} fullPath={fullPath} glowColor={light.glow} widthScale={widthScale} visible={runningOpacity} />
+      ))}
+      <Path path={fullPath} start={0} end={trailEnd} {...stroke} strokeWidth={LIGHT_RUNNER.trailWidth * widthScale}
+        color={withAlpha(coreColor, LIGHT_RUNNER.trailOpacity)} />
+      {Array.from({ length: LIGHT_RUNNER.cometSegments }, (_, index) => (
+        <CometCore key={`comet-core-${index}`} index={index} targetDistance={targetDistance} totalDistance={totalDistance}
+          length={trailLength} fullPath={fullPath} color={coreColor} widthScale={widthScale} visible={runningOpacity} />
+      ))}
+      <Path path={fullPath} start={cometStart} end={progress} {...stroke} strokeWidth={LIGHT_RUNNER.trailWidth * widthScale}
+        color={light.glow} opacity={tintOpacity} blendMode="plus" />
+      {/* 마무리: 거꾸로 훑으며 밝아지는 선. 훑기가 끝나면 경로 전체가 밝다. */}
+      {finishGlow.map((layer, i) => (
+        <Path key={`finish-glow-${i}`} path={fullPath} start={brightStart} end={1} {...stroke} strokeWidth={layer.width}
+          color={withAlpha(light.glow, layer.opacity)} opacity={completeOpacity} />
+      ))}
+      <Path path={fullPath} start={brightStart} end={1} {...stroke} strokeWidth={LIGHT_RUNNER.finishWidth * widthScale}
+        color={withAlpha(coreColor, LIGHT_RUNNER.finishOpacity)} opacity={completeOpacity} />
+      {/* 머리: 테두리 없이 가장자리로 갈수록 사라지는 작은 빛 번짐 */}
+      <Circle cx={headX} cy={headY} r={LIGHT_RUNNER.headRadius * widthScale} opacity={runningOpacity} blendMode="plus">
+        <RadialGradient c={headCenter} r={LIGHT_RUNNER.headRadius * widthScale} colors={headColors} positions={[0, 0.35, 1]} />
       </Circle>
+      <Circle cx={sweepX} cy={sweepY} r={LIGHT_RUNNER.sweepHeadRadius * widthScale} opacity={sweepOpacity} blendMode="plus">
+        <RadialGradient c={sweepCenter} r={LIGHT_RUNNER.sweepHeadRadius * widthScale} colors={sweepColors} positions={[0, 0.35, 1]} />
+      </Circle>
+      <Circle cx={endPoint.x} cy={endPoint.y} r={ringRadius} style="stroke" strokeWidth={LIGHT_RUNNER.ringWidth}
+        color={light.glow} opacity={ringOpacity} />
+      <Circle cx={endPoint.x} cy={endPoint.y} r={LIGHT_RUNNER.endDotRadius * widthScale} color={coreColor} opacity={completeOpacity} />
     </Group>
   );
 });
 
-// 각 구간을 자식 컴포넌트로 둬 훅 호출 수를 고정하고 긴 기록도 끝까지 그린다.
-const SegmentStroke = memo(function SegmentStroke({ progress, start, finish, fullPath, blurScale, lineStyle }: {
-  progress: SharedValue<number>; start: number; finish: number; fullPath: ReturnType<typeof skPath>;
-  blurScale: number; lineStyle: ReturnType<typeof resolveRouteStyle>;
-}) {
-  const end = useDerivedValue(() => Math.max(start, Math.min(progress.value, finish)), [start, finish]);
-  const opacity = useDerivedValue(() => progress.value >= finish ? 0.95 : 0.5, [finish]);
-  const flash = useDerivedValue(() => progress.value >= finish ? Math.max(0, 1 - (progress.value - finish) * 14) : 0, [finish]);
-  const width = useDerivedValue(() => (10 + flash.value * 4) * lineStyle.widthScale, [lineStyle.widthScale]);
-  const blur = useDerivedValue(() => progress.value >= finish ? (45 + flash.value * 65) * blurScale : 0, [finish, blurScale]);
-  return <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={width}
-    strokeCap="round" strokeJoin="round" opacity={opacity} color={lineStyle.color}>
-    <Shadow dx={0} dy={0} blur={blur} color={lineStyle.color === LINE_WARM ? GLOW : lineStyle.color} />
-  </Path>;
+// 혜성 꼬리의 한 겹. 겹마다 자식 컴포넌트로 둬 훅 호출 수를 고정한다. 빛(CometGlow)과 중심 선(CometCore)을 따로 둬서
+// 모든 겹의 빛을 먼저 깔고 선을 그 위에 그린다. 겹은 index번째 조각의 시작에서 머리까지이고, 쌓여서 머리 쪽이 굵고 밝아진다.
+// 세기는 색이 아니라 opacity로 줘서 아주 옅은 겹도 반올림되지 않게 한다.
+type CometLayerProps = {
+  index: number; targetDistance: SharedValue<number>; totalDistance: number; length: number; fullPath: ReturnType<typeof skPath>;
+  widthScale: number; visible: SharedValue<number>;
+};
+
+function useCometRange(index: number, targetDistance: SharedValue<number>, totalDistance: number, length: number) {
+  const start = useDerivedValue(() => totalDistance > 0 ? cometSegment(index, targetDistance.value, length).start / totalDistance : 0, [index, totalDistance, length]);
+  const end = useDerivedValue(() => totalDistance > 0 ? targetDistance.value / totalDistance : 0, [totalDistance]);
+  return { start, end };
+}
+
+const CometGlow = memo(function CometGlow({ index, targetDistance, totalDistance, length, fullPath, glowColor, widthScale, visible }:
+  CometLayerProps & { glowColor: string }) {
+  const layer = cometLayer(index, 0, length, widthScale);
+  const { start, end } = useCometRange(index, targetDistance, totalDistance, length);
+  const glowWidths = glowLayers(layer.glowWidth * widthScale, 1).map((g) => g.width);
+  const [wide, mid, near] = layer.glowOpacities;
+  const wideOpacity = useDerivedValue(() => visible.value * wide, [wide]);
+  const midOpacity = useDerivedValue(() => visible.value * mid, [mid]);
+  const nearOpacity = useDerivedValue(() => visible.value * near, [near]);
+  const glowOpacities = [wideOpacity, midOpacity, nearOpacity];
+  return (
+    <Group>
+      {glowWidths.map((width, i) => (
+        <Path key={i} path={fullPath} start={start} end={end} style="stroke" strokeWidth={width} strokeCap="round" strokeJoin="round"
+          color={glowColor} opacity={glowOpacities[i]} />
+      ))}
+    </Group>
+  );
 });
 
-const SegmentBoundary = memo(function SegmentBoundary({ progress, finish, point, lineStyle }: {
-  progress: SharedValue<number>; finish: number; point: CanvasPoint;
+const CometCore = memo(function CometCore({ index, targetDistance, totalDistance, length, fullPath, color, widthScale, visible }:
+  CometLayerProps & { color: string }) {
+  const layer = cometLayer(index, 0, length, widthScale);
+  const { start, end } = useCometRange(index, targetDistance, totalDistance, length);
+  const opacity = useDerivedValue(() => visible.value * layer.opacity, [layer.opacity]);
+  return (
+    <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width * widthScale}
+      strokeCap="round" strokeJoin="round" color={color} opacity={opacity} />
+  );
+});
+
+// 불꽃, 발자국, 메추리 효과. 다른 프리셋과 같은 UI 스레드 시계를 쓰고, 그리기는 preset-candidates.tsx에 있다.
+const CandidateRunner = memo(function CandidateRunner({ preset, projected, cumulative, totalDistance, recordDistanceMeters,
+  isInteracting, playing, onProgressSample, lineStyle }: {
+  preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
+  isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
-  const size = segmentMarkerSize(lineStyle.widthScale);
-  const opacity = useDerivedValue(() => progress.value >= finish ? 1 : 0, [finish]);
-  // 도달 순간만 은은하게 빛나고 부드럽게 가라앉는다. 완료 표식은 사라지지 않는다.
-  const flash = useDerivedValue(() => {
-    if (progress.value < finish) return 0;
-    const remaining = Math.max(0, 1 - (progress.value - finish) * 14);
-    return remaining * remaining;
-  }, [finish]);
-  const radius = useDerivedValue(() => size.radius * (1 + flash.value * 0.12), [size.radius]);
-  const coreRadius = useDerivedValue(() => size.coreRadius * (1 + flash.value * 0.12), [size.coreRadius]);
-  const haloRadius = useDerivedValue(() => size.haloRadius * (1 + flash.value * 0.25), [size.haloRadius]);
-  const haloOpacity = useDerivedValue(() => 0.24 + flash.value * 0.18);
-  return <Group opacity={opacity}>
-    <SegmentGlowMarker point={point} color={lineStyle.color} radius={radius} coreRadius={coreRadius}
-      haloRadius={haloRadius} haloOpacity={haloOpacity} />
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  return <CandidatePresetLayer preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance}
+    progress={progress} elapsed={elapsed} playing={playing} drawSeconds={DRAW_SECONDS} holdSeconds={HOLD_SECONDS}
+    lineColor={lineStyle.color} widthScale={lineStyle.widthScale} recordDistanceMeters={recordDistanceMeters} />;
+});
+
+// 각 구간을 자식 컴포넌트로 둬 훅 호출 수를 고정하고 긴 기록도 끝까지 그린다.
+// §6-3(2026-11-30): 그리는 중인 구간은 흐리게 흐르고, 경계를 지나면 그 구간이 밝아지며 빛이
+// 잠깐 번졌다가 가라앉는다. 마지막 구간이 켜지면 켜진 구간 전체가 한 번 더 밝아진다.
+// clock은 재생 시계(초), hold는 완주 뒤 경과(초, 완주 전 음수). 연출 값은 segmentLightingState.
+// 시안(2026-12-01): 켜지기 전에는 흐린 가는 선, 켜지면 굵고 밝은 선에 옅은 빛 세 겹이 번진다.
+// 빛 세기는 켜지는 순간 번쩍이고(flash) 완주 때 한 번 더 밝아진다(pulse). 빛은 보통 합성이라 밝은 배경에서도 보인다.
+const SEGMENT_GLOW_MAX = SEGMENT_LIGHT.glowStrength * (1 + SEGMENT_LIGHT.flashBoost) * (1 + SEGMENT_LIGHT.pulseBoost);
+const SegmentStroke = memo(function SegmentStroke({ progress, clock, hold, start, finish, fullPath, lineStyle, glowColor, coreColor }: {
+  progress: SharedValue<number>; clock: SharedValue<number>; hold: SharedValue<number>; start: number; finish: number;
+  fullPath: ReturnType<typeof skPath>; lineStyle: ReturnType<typeof resolveRouteStyle>; glowColor: string; coreColor: string;
+}) {
+  const end = useDerivedValue(() => Math.max(start, Math.min(progress.value, finish)), [start, finish]);
+  const state = useDerivedValue(() => segmentLightingState(clock.value - finish * DRAW_SECONDS, hold.value), [finish]);
+  const opacity = useDerivedValue(() => SEGMENT_LIGHT.lineOpacity + (SEGMENT_LIGHT.lineOpacityOn - SEGMENT_LIGHT.lineOpacity) * state.value.on);
+  const width = useDerivedValue(() => (SEGMENT_LIGHT.lineWidth + (SEGMENT_LIGHT.lineWidthOn - SEGMENT_LIGHT.lineWidth) * state.value.on)
+    * lineStyle.widthScale, [lineStyle.widthScale]);
+  // 빛 겹의 색에는 최대 세기의 불투명도를 넣고, 지금 세기는 opacity(0~1)로 나눠 곱한다.
+  const glowOpacity = useDerivedValue(() => state.value.lit
+    ? SEGMENT_LIGHT.glowStrength * state.value.glow * state.value.on / SEGMENT_GLOW_MAX : 0);
+  const glow = glowLayers(SEGMENT_LIGHT.glowWidth * lineStyle.widthScale, SEGMENT_GLOW_MAX);
+  return <Group>
+    {glow.map((layer, i) => <Path key={i} path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width}
+      strokeCap="round" strokeJoin="round" color={withAlpha(glowColor, layer.opacity)} opacity={glowOpacity} />)}
+    <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={width}
+      strokeCap="round" strokeJoin="round" opacity={opacity} color={coreColor} />
   </Group>;
 });
 
-const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDistance, recordDistanceMeters,
-  fullPath, isInteracting, playing, blurScale, onProgressSample, lineStyle }: {
-  projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
-  fullPath: ReturnType<typeof skPath>; isInteracting: boolean; playing: boolean; blurScale: number;
-  onProgressSample: (progress: number) => void; lineStyle: ReturnType<typeof resolveRouteStyle>;
+// 경계 점(밝은 점 하나와 은은한 빛)과 km 글자. 글자는 경로의 회전·크기 변형을 그 자리에서
+// 되돌려 늘 똑바로, 같은 크기로 보인다(영상은 좌표에만 변형을 적용하고 글자는 똑바로 그린다).
+const SegmentBoundary = memo(function SegmentBoundary({ clock, hold, finish, point, label, isFinish, colors, widthScale,
+  font, routeScale, routeRotationDeg }: {
+  clock: SharedValue<number>; hold: SharedValue<number>; finish: number; point: CanvasPoint; label: string | null;
+  isFinish: boolean; colors: { glow: string; core: string }; widthScale: number; font: SkFont | null;
+  routeScale: SharedValue<number>; routeRotationDeg: SharedValue<number>;
 }) {
-  const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
+  const size = segmentMarkerSize(widthScale);
+  const state = useDerivedValue(() => segmentLightingState(clock.value - finish * DRAW_SECONDS, hold.value), [finish]);
+  const opacity = useDerivedValue(() => state.value.lit ? 1 : 0);
+  const coreRadius = useDerivedValue(() => (isFinish ? size.finishCoreRadius : size.coreRadius) * state.value.pop,
+    [isFinish, size.coreRadius, size.finishCoreRadius]);
+  const glowRadius = useDerivedValue(() => (isFinish ? size.finishGlowRadius : size.glowRadius) * state.value.pop,
+    [isFinish, size.glowRadius, size.finishGlowRadius]);
+  const labelTransform = useDerivedValue(() => [
+    { translateX: point.x },
+    { translateY: point.y },
+    { scale: 1 / Math.max(0.01, routeScale.value) },
+    { rotate: (-routeRotationDeg.value * Math.PI) / 180 },
+    { translateX: SEGMENT_LIGHT.labelOffsetX },
+    { translateY: SEGMENT_LIGHT.labelOffsetY },
+    { scale: state.value.big ? 1 : SEGMENT_LIGHT.labelSmallSize / SEGMENT_LIGHT.labelBigSize },
+  ], [point.x, point.y]);
+  const labelOpacity = useDerivedValue(() => state.value.lit ? (state.value.big ? 1 : SEGMENT_LIGHT.labelSmallOpacity) : 0);
+  return <>
+    <Group opacity={opacity}>
+      <SegmentGlowMarker point={point} glowColor={colors.glow} coreColor={colors.core} coreRadius={coreRadius} glowRadius={glowRadius}
+        glowOpacity={isFinish ? SEGMENT_LIGHT.finishGlowOpacity : SEGMENT_LIGHT.markerGlowOpacity} />
+    </Group>
+    {label && font && <Group transform={labelTransform} opacity={labelOpacity}>
+      <SkiaText x={0} y={0} text={label} font={font} color="#FFFFFF">
+        <Shadow dx={0} dy={0} blur={8} color="rgba(0,0,0,0.6)" />
+      </SkiaText>
+    </Group>}
+  </>;
+});
+
+// 그려지는 선 끝(머리). 끝으로 갈수록 조금씩 밝아지고 둘레는 가장자리 없이 사라지는 작은 빛.
+const SegmentHeadTip = memo(function SegmentHeadTip({ index, targetDistance, totalDistance, fullPath, color, widthScale, visible }: {
+  index: number; targetDistance: SharedValue<number>; totalDistance: number; fullPath: ReturnType<typeof skPath>;
+  color: string; widthScale: number; visible: SharedValue<number>;
+}) {
+  const layer = segmentHeadTipLayer(index);
+  const start = useDerivedValue(() => totalDistance > 0 ? Math.max(0, targetDistance.value - layer.back) / totalDistance : 0,
+    [layer.back, totalDistance]);
+  const end = useDerivedValue(() => totalDistance > 0 ? targetDistance.value / totalDistance : 0, [totalDistance]);
+  const opacity = useDerivedValue(() => visible.value * layer.opacity, [layer.opacity]);
+  return <Path path={fullPath} start={start} end={end} style="stroke" strokeWidth={layer.width * widthScale}
+    strokeCap="round" strokeJoin="round" color={color} opacity={opacity} />;
+});
+
+const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDistance, recordDistanceMeters,
+  fullPath, isInteracting, playing, onProgressSample, lineStyle, routeScale, routeRotationDeg }: {
+  projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
+  fullPath: ReturnType<typeof skPath>; isInteracting: boolean; playing: boolean;
+  onProgressSample: (progress: number) => void; lineStyle: ReturnType<typeof resolveRouteStyle>;
+  routeScale: SharedValue<number>; routeRotationDeg: SharedValue<number>;
+}) {
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  // 정지 상태(재생 전·재생 끝)는 연출이 모두 끝난 모습이다.
+  const clock = useDerivedValue(() => playing ? elapsed.value : CYCLE_SECONDS, [playing]);
+  const hold = useDerivedValue(() => clock.value - DRAW_SECONDS);
+  const targetDistance = useDerivedValue(() => totalDistance * progress.value);
+  const running = useDerivedValue<number>(() => (progress.value >= 1 ? 0 : 1));
+  const headX = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.x ?? 0);
+  const headY = useDerivedValue(() => pointAtDistance(targetDistance.value, projected, cumulative)?.y ?? 0);
+  const headCenter = useDerivedValue(() => vec(headX.value, headY.value));
+  const colors = useMemo(() => segmentLightColors(lineStyle.color), [lineStyle.color]);
+  const font = useSegmentLabelFont(true);
   const bounds = useMemo(() => lightingSegments(recordDistanceMeters), [recordDistanceMeters]);
   const markers = useMemo(() => bounds.map(bound => pointAtDistance(bound.endFraction * totalDistance, projected, cumulative)),
     [bounds, totalDistance, projected, cumulative]);
   if (totalDistance <= 0) return null;
+  const headRadius = SEGMENT_LIGHT.headGlowRadius * lineStyle.widthScale;
+  const headColors = [withAlpha(colors.core, 0.55), withAlpha(colors.glow, 0.3), withAlpha(colors.glow, 0.09), withAlpha(colors.glow, 0)];
   return <Group>
-    <Path path={fullPath} style="stroke" strokeWidth={10 * lineStyle.widthScale} color={GHOST} />
-    {bounds.map((bound, index) => <SegmentStroke key={index} progress={progress} start={bound.startFraction}
-      finish={bound.endFraction} fullPath={fullPath} blurScale={blurScale} lineStyle={lineStyle} />)}
+    <Path path={fullPath} style="stroke" strokeWidth={SEGMENT_LIGHT.ghostWidth * lineStyle.widthScale} strokeCap="round" strokeJoin="round"
+      color={withAlpha('#FFFFFF', SEGMENT_LIGHT.ghostOpacity)} />
+    {bounds.map((bound, index) => <SegmentStroke key={index} progress={progress} clock={clock} hold={hold}
+      start={bound.startFraction} finish={bound.endFraction} fullPath={fullPath}
+      lineStyle={lineStyle} glowColor={colors.glow} coreColor={colors.core} />)}
+    {Array.from({ length: SEGMENT_LIGHT.headTipParts }, (_, index) => <SegmentHeadTip key={index} index={index}
+      targetDistance={targetDistance} totalDistance={totalDistance} fullPath={fullPath} color={colors.core}
+      widthScale={lineStyle.widthScale} visible={running} />)}
+    <Circle cx={headX} cy={headY} r={headRadius} opacity={running} blendMode="plus">
+      <RadialGradient c={headCenter} r={headRadius} colors={headColors} positions={[0, 0.2, 0.55, 1]} />
+    </Circle>
+    <Circle cx={headX} cy={headY} r={SEGMENT_LIGHT.headDotRadius * lineStyle.widthScale} color={colors.core} opacity={running} />
     {/* 다음 구간의 선이 이미 켜진 경계 점을 덮지 않도록 마지막에 표시한다. */}
-    {bounds.map((bound, index) => markers[index] && <SegmentBoundary key={index} progress={progress}
-      finish={bound.endFraction} point={markers[index]!} lineStyle={lineStyle} />)}
+    {bounds.map((bound, index) => markers[index] && <SegmentBoundary key={index} clock={clock} hold={hold}
+      finish={bound.endFraction} point={markers[index]!} isFinish={index === bounds.length - 1}
+      label={index === bounds.length - 1 ? null : segmentLabel(bound.endMeters)} colors={colors}
+      widthScale={lineStyle.widthScale} font={font} routeScale={routeScale} routeRotationDeg={routeRotationDeg} />)}
   </Group>;
 });
 

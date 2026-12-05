@@ -1,4 +1,5 @@
 import type { HandStroke } from '../../../src/lib/hand-drawing';
+import type { CandidatePreset } from '../../../src/lib/preset-candidates';
 // FRD: docs/specs/frd/route-rendering.md, docs/specs/frd/result-editing.md
 
 export type RoutePoint = {
@@ -7,7 +8,8 @@ export type RoutePoint = {
   segment?: number;
 };
 
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting';
+/** 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상도 후보 그대로 그린다(CandidateDrawing.swift). */
+export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 /** result-editing FRD §4: 렌더러 초기값(회전0·화면맞춤·가운데)을 사용자가 바꾼 값. */
 export type RouteTransform = {
