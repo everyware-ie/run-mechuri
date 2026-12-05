@@ -1,4 +1,4 @@
-import { emptyRunMap, fitCamera, followCamera, gridDots, mapSegments, mergeMapPage, panCamera, scaleBar, toLocal, toScreen, zoomCamera } from './tracking-map';
+import { emptyRunMap, fitCamera, followCamera, gridDots, mapSegments, mergeMapPage, panCamera, scaleBar, shortRouteRegion, toLocal, toScreen, zoomCamera } from './tracking-map';
 import type { RunMapPage, RunPoint } from '../../modules/run-tracking/src/RunTracking';
 const p = (latitude: number, longitude: number, segment = 1): RunPoint => ({ latitude, longitude, time: 1, segment });
 const page = (patch: Partial<RunMapPage> = {}): RunMapPage => ({ revision: 'a', runId: 'run', reset: true, fromIndex: 0, nextIndex: 1, total: 1, points: [p(37, 127)], position: p(37, 127), ...patch });
@@ -84,4 +84,25 @@ test('route-only map: the scale bar is a round distance and grid dots stay at le
   expect(dots.length).toBeGreaterThan(0);
   const xs = [...new Set(dots.map(dot => Math.round(dot.x)))].sort((a, b) => a - b);
   expect(xs[1] - xs[0]).toBeGreaterThanOrEqual(32);
+});
+
+test('tiny and single-point routes stay at street scale; larger routes use full extent fitting', () => {
+  const one = shortRouteRegion([p(37.55, 127)])!;
+  expect(one.latitude).toBe(37.55);
+  expect(one.latitudeDelta).toBeGreaterThanOrEqual(0.003);
+  const short = shortRouteRegion([p(37.55, 127), p(37.55002, 127.00003)])!;
+  expect(short.latitudeDelta).toBeGreaterThanOrEqual(0.003);
+  expect(shortRouteRegion([p(37.55, 127), p(37.57, 127)])).toBeNull();
+  expect(shortRouteRegion([])).toBeNull();
+});
+
+test('route-only map: a long recording fits fully and can zoom back out to that extent', () => {
+  const points = [{ x: 0, y: 0 }, { x: 2_000, y: 60_000 }];
+  const fit = fitCamera(points, 350, 230)!;
+  expect(toScreen(fit, points[0], 350, 230).y).toBeCloseTo(40);
+  expect(toScreen(fit, points[1], 350, 230).y).toBeCloseTo(190);
+
+  const zoomed = zoomCamera(fit, 2, 175, 115, 350, 230, fit.metersPerPixel);
+  expect(zoomed.metersPerPixel).toBeCloseTo(fit.metersPerPixel / 2);
+  expect(zoomCamera(zoomed, 0.5, 175, 115, 350, 230, fit.metersPerPixel)).toEqual(fit);
 });

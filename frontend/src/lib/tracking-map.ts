@@ -56,14 +56,28 @@ export function mapSegments(points: RunPoint[]): RunPoint[][] {
 // FRD: internal-run-tracking §1-2 러닝 지도
 // 지도 배경 없이 경로만 그린다(2026-12-05). 화면 하나 안에서는 위경도를 평면으로 펴도
 // 오차가 작아서, 처음 본 위치를 원점으로 동·남 방향 m 좌표로 바꿔 쓴다.
+// Fit-to-coordinates otherwise zooms a stationary GPS trace down to individual
+// buildings. Keep a street-level minimum for single points and very short runs.
+export function shortRouteRegion(points: RunPoint[]) {
+  if (!points.length) return null;
+  let south = Infinity, north = -Infinity, west = Infinity, east = -Infinity;
+  for (const p of points) { south = Math.min(south, p.latitude); north = Math.max(north, p.latitude); west = Math.min(west, p.longitude); east = Math.max(east, p.longitude); }
+  const latitude = (south + north) / 2;
+  const minimumLatitude = 0.003;
+  const minimumLongitude = minimumLatitude / Math.max(0.1, Math.cos(latitude * Math.PI / 180));
+  if (north - south > minimumLatitude || east - west > minimumLongitude) return null;
+  return { latitude, longitude: (west + east) / 2, latitudeDelta: Math.max(minimumLatitude, (north - south) * 1.5), longitudeDelta: Math.max(minimumLongitude, (east - west) * 1.5) };
+}
+
 export type LocalPoint = { x: number; y: number };
 export type MapOrigin = { latitude: number; longitude: number };
 /** 화면 가운데가 원점에서 몇 m 떨어졌는지와 화면 1pt가 몇 m인지. */
 export type MapCamera = { x: number; y: number; metersPerPixel: number };
 
 const METERS_PER_DEGREE = 111_320;
-/** 따라가는 지도의 위아래 범위. 이전 Apple 지도의 0.004도와 같다. */
+/** 두 지도 렌더러의 시작 범위. Apple 지도에서는 약 0.004도다. */
 export const FOLLOW_SPAN_METERS = 450;
+export const FOLLOW_LATITUDE_DELTA = FOLLOW_SPAN_METERS / METERS_PER_DEGREE;
 /** 아주 짧은 기록이나 한 점만 있어도 건물 하나 크기로 확대하지 않는다. */
 const FIT_MIN_SPAN_METERS = 330;
 const MIN_SPAN_METERS = 80;
@@ -75,8 +89,6 @@ export function toLocal(origin: MapOrigin, point: MapOrigin): LocalPoint {
     y: (origin.latitude - point.latitude) * METERS_PER_DEGREE,
   };
 }
-const clampScale = (metersPerPixel: number, height: number) =>
-  Math.min(MAX_SPAN_METERS / height, Math.max(MIN_SPAN_METERS / height, metersPerPixel));
 
 export function followCamera(center: LocalPoint, height: number): MapCamera {
   return { x: center.x, y: center.y, metersPerPixel: FOLLOW_SPAN_METERS / height };
@@ -91,16 +103,19 @@ export function fitCamera(points: LocalPoint[], width: number, height: number, p
     (south - north) / Math.max(1, height - padding * 2),
     FIT_MIN_SPAN_METERS / height,
   );
-  return { x: (west + east) / 2, y: (north + south) / 2, metersPerPixel: clampScale(metersPerPixel, height) };
+  return { x: (west + east) / 2, y: (north + south) / 2, metersPerPixel };
 }
 /** 손가락이 움직인 만큼 그림이 따라 움직인다. */
 export function panCamera(camera: MapCamera, dx: number, dy: number): MapCamera {
   return { ...camera, x: camera.x - dx * camera.metersPerPixel, y: camera.y - dy * camera.metersPerPixel };
 }
 /** 두 손가락 사이의 지점을 고정한 채 확대·축소한다. */
-export function zoomCamera(camera: MapCamera, ratio: number, focalX: number, focalY: number, width: number, height: number): MapCamera {
+export function zoomCamera(
+  camera: MapCamera, ratio: number, focalX: number, focalY: number, width: number, height: number, overviewScale = 0,
+): MapCamera {
   if (!(ratio > 0)) return camera;
-  const metersPerPixel = clampScale(camera.metersPerPixel / ratio, height);
+  const maxScale = Math.max(MAX_SPAN_METERS / height, overviewScale);
+  const metersPerPixel = Math.min(maxScale, Math.max(MIN_SPAN_METERS / height, camera.metersPerPixel / ratio));
   const shift = camera.metersPerPixel - metersPerPixel;
   return { x: camera.x + (focalX - width / 2) * shift, y: camera.y + (focalY - height / 2) * shift, metersPerPixel };
 }
