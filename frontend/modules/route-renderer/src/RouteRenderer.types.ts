@@ -96,8 +96,6 @@ export type RenderClipOptions = {
   averagePaceSecPerKm: number | null;
   /** GPS 구간 페이스(초/km). 9초 그리기의 등간격 샘플. 없으면 평균값 사용. */
   paceSamples?: number[];
-  /** 새 프리셋 후보 속도 굵기의 곡선(preset-candidates.ts candidatePaceCurve). 미리보기와 같은 값. */
-  candidatePace?: number[];
   /** 데이터가 없으면 null(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다). */
   averageHeartRate: number | null;
 };

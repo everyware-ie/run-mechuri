@@ -1,4 +1,4 @@
-// 새 프리셋 후보의 미리보기(탐색용, 2026-12-02). 그리기 코드는 src/lib/candidate-drawing.ts(시안 함수를 그대로 옮긴 것)에 있고,
+// 불꽃, 발자국, 메추리 효과의 미리보기. 그리기 코드는 src/lib/candidate-drawing.ts(시안 함수를 그대로 옮긴 것)에 있고,
 // 여기서는 그 코드가 쓰는 브라우저 캔버스 함수들(beginPath, arc, fill, fillText 등)을 Skia 위에 같은 이름으로 맞춘다.
 // 매 프레임 UI 스레드에서 그림을 기록해(PictureRecorder) 그린다.
 // 합성: 빛 번짐(그러데이션)은 가산 합성, 선과 점은 시안이 가산이어도 보통 합성으로 그린다(밝은 배경에서도 보이게, 불빛 러너와 같다).
@@ -7,7 +7,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import {
-  basicPace, beaconB, beaconC, LREF_PX, pixelCell, pixelMap, retroA, retroB, segmentsB, segmentsC1, segmentsC2, segmentsQ,
+  beaconB, beaconC, LREF_PX, segmentsQ,
   type CandidateEnv, type Geo,
 } from '@/lib/candidate-drawing';
 import { CANDIDATE_PASTELS, type CandidatePreset } from '@/lib/preset-candidates';
@@ -142,13 +142,7 @@ function makeCanvasContext(canvas: SkCanvas, typeface: SkTypeface | null) {
 const DRAWERS = {
   'spark-particles': beaconB,
   'footprint-glow': beaconC,
-  'pace-width': basicPace,
-  'sparkle-cursor': retroA,
-  'pixel-line': retroB,
-  'runway-lights': segmentsB,
   'quail-runner': segmentsQ,
-  'neon-joints': segmentsC1,
-  'neon-alternate': segmentsC2,
 } as const;
 
 function useLabelTypeface() {
@@ -164,13 +158,18 @@ function useLabelTypeface() {
 
 type CandidateInput = {
   preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; drawSeconds: number;
-  lineColor: string; widthScale: number; paceCurve: number[]; recordDistanceMeters: number;
+  lineColor: string; widthScale: number; recordDistanceMeters: number;
 };
 
 /** 경로와 그리기 값. 미리보기와 썸네일이 같은 값을 쓴다(영상은 RouteRendererModule.swift candidateEnv가 같은 값을 만든다). */
-function useCandidateInput({ preset, projected, cumulative, totalDistance, drawSeconds, lineColor, widthScale, paceCurve,
+function useCandidateInput({ projected, cumulative, totalDistance, drawSeconds, lineColor, widthScale,
   recordDistanceMeters }: CandidateInput) {
-  const geo = useMemo<Geo>(() => ({ P: projected.map(q => [q.x, q.y]), C: cumulative, L: totalDistance }), [projected, cumulative, totalDistance]);
+  const geo = useMemo<Geo>(() => ({
+    P: projected.map(q => [q.x, q.y]),
+    segments: projected.map(q => q.segment ?? 0),
+    C: cumulative,
+    L: totalDistance,
+  }), [projected, cumulative, totalDistance]);
   const env = useMemo<CandidateEnv>(() => {
     const bounds = lightingSegments(recordDistanceMeters);
     const { glow, core } = segmentLightColors(lineColor);
@@ -181,11 +180,9 @@ function useCandidateInput({ preset, projected, cumulative, totalDistance, drawS
       CUR: { line: hexRgb(lineColor), glow: hexRgb(glow), core: hexRgb(core) },
       PAL: CANDIDATE_PASTELS.map(hexRgb),
       ws: widthScale,
-      pace: paceCurve,
-      px: preset === 'pixel-line' && geo.P.length > 1 ? pixelMap(geo, pixelCell(S)) : null,
       LREF: LREF_PX,
     };
-  }, [recordDistanceMeters, lineColor, drawSeconds, widthScale, paceCurve, preset, geo]);
+  }, [recordDistanceMeters, lineColor, drawSeconds, widthScale]);
   return { geo, env };
 }
 

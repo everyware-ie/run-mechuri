@@ -1,4 +1,4 @@
-import { basicPace, beaconB, beaconC, pixelCell, pixelMap, retroA, retroB, segmentsB, segmentsC1, segmentsC2, segmentsQ, type CandidateEnv, type Geo } from './candidate-drawing';
+import { at, beaconB, beaconC, segmentsQ, type CandidateEnv, type Geo } from './candidate-drawing';
 
 // 브라우저 캔버스 함수 이름만 가진 기록용 ctx. 그리기 호출이 오류 없이 끝나는지와 무엇을 그렸는지 본다.
 function recorder() {
@@ -26,9 +26,9 @@ const env: CandidateEnv = {
   DRAW: 9, BOUNDS: [0.2, 0.4, 0.6, 0.8, 1], LABELS: ['1 km', '2 km', '3 km', '4 km'],
   CUR: { line: [255, 243, 236], glow: [255, 196, 163], core: [255, 243, 236] },
   PAL: [[255, 152, 92], [142, 240, 206], [142, 207, 255], [255, 173, 213], [197, 174, 255]],
-  ws: 1, pace: [0.2, 0.8, 0.5], px: pixelMap(g, pixelCell(4)), LREF: 2016,
+  ws: 1, LREF: 2016,
 };
-const DRAWS = { beaconB, beaconC, basicPace, retroA, retroB, segmentsB, segmentsQ, segmentsC1, segmentsC2 };
+const DRAWS = { beaconB, beaconC, segmentsQ };
 
 describe('candidate-drawing', () => {
   it.each(Object.entries(DRAWS))('%s는 그리는 중과 완주 뒤 모두 오류 없이 그린다', (_name, draw) => {
@@ -62,20 +62,24 @@ describe('candidate-drawing', () => {
     expect(prints[2]).toBeCloseTo(2 * 0.021 * env.LREF);
   });
 
-  it('구간 점등 후보는 지난 경계에 앱의 거리 글자를 붙인다', () => {
-    for (const draw of [segmentsB, segmentsQ, segmentsC1, segmentsC2]) {
-      const { ctx, calls } = recorder();
-      draw(ctx, g, 0.5, -1, 4, env);
-      expect(calls).toContain('text:1 km');
-      expect(calls).toContain('text:2 km');
-      expect(calls).not.toContain('text:3 km');
-    }
+  it('메추리는 지난 경계에 앱의 거리 글자를 붙인다', () => {
+    const { ctx, calls } = recorder();
+    segmentsQ(ctx, g, 0.5, -1, 4, env);
+    expect(calls).toContain('text:1 km');
+    expect(calls).toContain('text:2 km');
+    expect(calls).not.toContain('text:3 km');
   });
 
-  it('픽셀 선은 경로를 지나는 칸과 둘레의 빛 칸을 경로 순서로 모은다', () => {
-    const px = pixelMap(g, pixelCell(4));
-    expect(px.cell).toBe(13);
-    expect(px.list.some(c => c.r === 0)).toBe(true);
-    expect(px.list.every((c, i) => i === 0 || px.list[i - 1].a <= c.a)).toBe(true);
+  it('GPS가 끊긴 두 구간 사이에 선을 긋지 않는다', () => {
+    const split = { P: [[0, 0], [10, 0], [300, 0], [310, 0]], segments: [0, 0, 1, 1], C: [0, 10, 10, 20], L: 20 };
+    const { ctx } = recorder();
+    const startAndEnd: number[] = [];
+    ctx.moveTo = (x: number) => startAndEnd.push(x);
+    ctx.lineTo = (x: number) => startAndEnd.push(x);
+
+    beaconB(ctx, split, 1, 2.97, 1, env);
+    expect(startAndEnd.slice(0, 4)).toEqual([0, 10, 300, 310]);
+    expect(at(split, 10)).toEqual([300, 0]);
+    expect(at(split, 10, true)).toEqual([10, 0]);
   });
 });

@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, Fonts } from '@/constants/theme';
@@ -10,9 +10,12 @@ export type ToastContent = {
   key: number;
   title: string;
   message?: string;
+  /** 각 문장은 공간이 모자랄 때 다음 줄로 통째로 옮긴다. */
+  messageParts?: readonly string[];
   /** 왼쪽 썸네일(9:16). 없으면 icon을 보인다. */
   thumbnail?: string;
-  icon?: 'check' | 'alert';
+  artwork?: ImageSourcePropType;
+  icon?: 'check' | 'alert' | 'none';
   actionLabel?: string;
   onAction?: () => void;
 };
@@ -63,7 +66,7 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
   useEffect(() => () => appear.stopAnimation(), [appear]);
   useEffect(() => {
     Animated.spring(appear, { toValue: 1, speed: 18, bounciness: 4, useNativeDriver: true }).start();
-    AccessibilityInfo.announceForAccessibility([shown.title, shown.message].filter(Boolean).join(', '));
+    AccessibilityInfo.announceForAccessibility([shown.title, shown.messageParts?.join(' ') ?? shown.message].filter(Boolean).join(', '));
     const timer = setTimeout(close, shown.actionLabel ? SHOW_WITH_ACTION_MS : SHOW_MS);
     return () => clearTimeout(timer);
   }, [appear, close, shown]);
@@ -90,14 +93,20 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
               <SymbolView name="checkmark" size={9} weight="bold" tintColor={Colors.bg} />
             </View>
           </View>
-        ) : (
+        ) : toast.artwork ? (
+          <Image source={toast.artwork} style={styles.artwork} accessible={false} />
+        ) : toast.icon !== 'none' ? (
           <View style={styles.iconCircle}>
             <SymbolView name={toast.icon === 'alert' ? 'exclamationmark' : 'checkmark'} size={13} weight="bold" tintColor={Colors.text} />
           </View>
-        )}
+        ) : null}
         <View style={styles.texts}>
           <Text style={styles.title}>{toast.title}</Text>
-          {toast.message ? <Text style={styles.message}>{toast.message}</Text> : null}
+          {toast.messageParts ? (
+            <View style={styles.messageParts}>
+              {toast.messageParts.map(part => <Text key={part} style={styles.message}>{part}</Text>)}
+            </View>
+          ) : toast.message ? <Text style={styles.message}>{toast.message}</Text> : null}
         </View>
         {toast.actionLabel && toast.onAction ? (
           <Pressable
@@ -145,6 +154,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  artwork: { width: 36, height: 40, resizeMode: 'contain' },
   iconCircle: {
     width: 32,
     height: 32,
@@ -155,7 +165,8 @@ const styles = StyleSheet.create({
   },
   texts: { flex: 1, gap: 3 },
   title: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },
-  message: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
+  messageParts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 3 },
+  message: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
   action: { paddingVertical: 6, paddingHorizontal: 4 },
   actionText: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.text },
 });

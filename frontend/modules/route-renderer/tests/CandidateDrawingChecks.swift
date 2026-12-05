@@ -22,15 +22,13 @@ import Foundation
     })
     let env = CandidateEnv(DRAW: 9, BOUNDS: [0.2, 0.4, 0.6, 0.8, 1], LABELS: ["1 km", "2 km", "3 km", "4 km"],
       line: [255, 243, 236], glow: [255, 196, 163], core: [255, 243, 236], PAL: CandidateEnv.pastels, ws: 1,
-      pace: (0...270).map { 0.5 + 0.4 * sin(Double($0) / 20) }, px: nil, LREF: CandidateEnv.lrefPx)
+      LREF: CandidateEnv.lrefPx)
 
-    // 1. 아홉 가지 모두 그리는 중, 완주 직후, 완주 뒤에 오류 없이 무언가를 그린다.
+    // 1. 세 가지 모두 그리는 중, 완주 직후, 완주 뒤에 오류 없이 무언가를 그린다.
     for kind in CandidatePreset.allCases {
-      var e = env
-      if kind == .pixelLine { e.px = CandidateDrawing.pixelMap(loop, CandidateDrawing.pixelCell(4)) }
       for (p, tf) in [(0.0, -1.0), (0.01, -1.0), (0.3, -1.0), (0.65, -1.0), (1.0, 0.0), (1.0, 0.3), (1.0, 1.5), (1.0, 2.97)] {
         let cg = context()
-        CandidateDrawing.draw(kind, CandidateCanvas(cg, fontName: "Helvetica-Bold"), loop, p, tf, CandidateDrawing.canvasScale, e)
+        CandidateDrawing.draw(kind, CandidateCanvas(cg, fontName: "Helvetica-Bold"), loop, p, tf, CandidateDrawing.canvasScale, env)
         if p >= 0.3 {
           let data = cg.data!.assumingMemoryBound(to: UInt8.self)
           var lit = 0
@@ -53,24 +51,16 @@ import Foundation
       check(doubled == 0, "반투명 선의 이음매가 두 번 칠해졌다(\(doubled)px)")
     }
 
-    // 3. 픽셀 선 칸: 시안 배율 4에서 13px, 경로 칸(r=0)이 있고 경로 순서로 정렬(candidate-drawing.test.ts와 같다).
-    do {
-      let px = CandidateDrawing.pixelMap(loop, CandidateDrawing.pixelCell(4))
-      check(px.cell == 13, "픽셀 칸 크기 \(px.cell)")
-      check(px.list.contains { $0.r == 0 }, "경로 칸이 없다")
-      check(zip(px.list, px.list.dropFirst()).allSatisfy { $0.a <= $1.a }, "칸이 경로 순서가 아니다")
-    }
-
-    // 4. 색 반올림은 시안의 rgba()와 같다(정수 색, 소수 넷째 자리 불투명도).
+    // 3. 색 반올림은 시안의 rgba()와 같다(정수 색, 소수 넷째 자리 불투명도).
     do {
       let c = candidateRGBA([230.5, 244.44, 255], 0.123456)
       check(c.r == 231.0 / 255 && c.g == 244.0 / 255 && c.a == 0.1235, "rgba 반올림 \(c)")
     }
 
-    // 5. 완주 뒤 움직임이 끝나는 시각: 끝까지 움직이는 둘(반짝이, 메추리)만 nil.
-    check(CandidatePreset.allCases.filter { $0.endingSeconds == nil } == [.sparkleCursor, .quailRunner], "endingSeconds")
+    // 4. 완주 뒤 움직임이 끝나는 시각: 끝까지 움직이는 메추리만 nil.
+    check(CandidatePreset.allCases.filter { $0.endingSeconds == nil } == [.quailRunner], "endingSeconds")
 
     if failures > 0 { print("Candidate drawing: \(failures) checks failed"); exit(1) }
-    print("Candidate drawing: 5 checks passed")
+    print("Candidate drawing: 4 checks passed")
   }
 }

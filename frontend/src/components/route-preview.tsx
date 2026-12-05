@@ -2,8 +2,7 @@ import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from 
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
 import { CandidatePresetLayer } from './preset-candidates';
-import { candidatePaceCurve, isCandidatePreset, type CandidatePreset } from '@/lib/preset-candidates';
-import { isSampleRun } from '@/lib/sample-run';
+import { isCandidatePreset, type CandidatePreset } from '@/lib/preset-candidates';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentHeadTipLayer, segmentLabel, segmentLightColors, segmentLightingState, segmentMarkerSize } from '@/lib/segment-lighting';
 import { runnerLightColors, resolveRouteStyle, resolveStampFont, resolveStampColor, textContrastColor, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { buildPaceTimeline, paceAtProgress } from '@/lib/pace-timeline';
@@ -333,9 +332,6 @@ export function RoutePreview({
   const recordDistanceMeters = useMemo(() => lightingDistanceMeters(run.distanceMeters, points), [run.distanceMeters, points]);
   const paceTimeline = useMemo(() => buildPaceTimeline(points, run.averagePaceSecPerKm),
     [points, run.averagePaceSecPerKm]);
-  // 속도 굵기 후보: 샘플 기록은 속도가 일정해서 시안의 예시 속도를 쓴다(탐색용).
-  const sampleRun = isSampleRun(run);
-  const paceCurve = useMemo(() => candidatePaceCurve(preset, sampleRun, paceTimeline), [preset, sampleRun, paceTimeline]);
 
   const fullPath = useMemo(() => skPath(projected), [projected]);
 
@@ -490,7 +486,7 @@ export function RoutePreview({
     <View style={{ width: viewWidth, height: viewHeight }}>
       <RouteDrawingCanvas
         lineStyle={lineStyle} preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance} recordDistanceMeters={recordDistanceMeters}
-        paceCurve={paceCurve} fullPath={fullPath} groupTransform={groupTransform}
+        fullPath={fullPath} groupTransform={groupTransform}
         pauseAnimation={pauseAnimation} playing={playing}
         playToken={playToken} onProgressSample={setUiStampProgress} selectionBounds={routeLocalBounds}
         routeScale={tScale} routeRotationDeg={tRotation}
@@ -541,11 +537,11 @@ export function RoutePreview({
 // 각인 숫자만 바뀔 때 Canvas children이 새로 생기면 Skia root.render가 다시 실행된다.
 // 프리셋 내부 memo 외에 Canvas 자체도 경계 안에 둬 경로 트리 갱신을 건너뛴다.
 const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
-  preset, projected, cumulative, totalDistance, recordDistanceMeters, paceCurve, fullPath, groupTransform,
+  preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, groupTransform,
   pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg,
 }: {
   preset: RoutePreset;
-  paceCurve: number[];
+
   routeScale: SharedValue<number>;
   routeRotationDeg: SharedValue<number>;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
@@ -587,7 +583,6 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             cumulative={cumulative}
             totalDistance={totalDistance}
             recordDistanceMeters={recordDistanceMeters}
-            paceCurve={paceCurve}
             isInteracting={pauseAnimation}
             playing={playing}
             onProgressSample={onProgressSample}
@@ -916,17 +911,17 @@ const CometCore = memo(function CometCore({ index, targetDistance, totalDistance
   );
 });
 
-// 새 프리셋 후보(탐색용, 2026-12-02). 다른 프리셋과 같은 UI 스레드 시계를 쓰고, 그리기는 preset-candidates.tsx에 있다.
-const CandidateRunner = memo(function CandidateRunner({ preset, projected, cumulative, totalDistance, recordDistanceMeters, paceCurve,
+// 불꽃, 발자국, 메추리 효과. 다른 프리셋과 같은 UI 스레드 시계를 쓰고, 그리기는 preset-candidates.tsx에 있다.
+const CandidateRunner = memo(function CandidateRunner({ preset, projected, cumulative, totalDistance, recordDistanceMeters,
   isInteracting, playing, onProgressSample, lineStyle }: {
   preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
-  paceCurve: number[]; isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
+  isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
   const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
   return <CandidatePresetLayer preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance}
     progress={progress} elapsed={elapsed} playing={playing} drawSeconds={DRAW_SECONDS} holdSeconds={HOLD_SECONDS}
-    lineColor={lineStyle.color} widthScale={lineStyle.widthScale} paceCurve={paceCurve} recordDistanceMeters={recordDistanceMeters} />;
+    lineColor={lineStyle.color} widthScale={lineStyle.widthScale} recordDistanceMeters={recordDistanceMeters} />;
 });
 
 // 각 구간을 자식 컴포넌트로 둬 훅 호출 수를 고정하고 긴 기록도 끝까지 그린다.

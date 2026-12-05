@@ -139,7 +139,6 @@ struct RenderClipOptionsInput: Record {
   @Field var averagePaceSecPerKm: Double? = nil
   @Field var paceSamples: [Double] = []
   /// 새 프리셋 후보(탐색용) 속도 굵기의 곡선. 경로 비율 0~1을 등분한 자리의 0(빠름)~1(느림). 미리보기와 같은 값(preset-candidates.ts).
-  @Field var candidatePace: [Double] = []
   /// 데이터가 없으면 nil(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다).
   @Field var averageHeartRate: Double? = nil
 }
@@ -475,8 +474,9 @@ public class RouteRendererModule: Module {
         start = end
       }
     }
-    // 후보는 미리보기처럼 끊긴 구간 없이 한 줄로 그린다.
-    let candidateGeo = candidatePreset.map { _ in CandidateGeo(points: untransformed) }
+    let candidateGeo = candidatePreset.map { _ in
+      CandidateGeo(points: untransformed, segments: projected.map(\.segment))
+    }
     let distances = cumulativeCanvasDistances(projected)
     let routePreparationSeconds = CFAbsoluteTimeGetCurrent() - routeStart
     let output = try outputURL(named: options.outputFileName)
@@ -740,9 +740,9 @@ public class RouteRendererModule: Module {
     return UIImage(contentsOfFile: cleanedPath)
   }
 
-  /// 새 프리셋 후보(탐색용)의 그리기 값. 미리보기(preset-candidates.tsx CandidatePresetLayer)와 같은 값을 만든다.
+  /// 불꽃, 발자국, 메추리 효과의 그리기 값. 미리보기(preset-candidates.tsx CandidatePresetLayer)와 같은 값을 만든다.
   /// 색은 segmentLightColors와 같다(따뜻한 흰색은 주변 빛을 살구색으로, 다른 색은 주변 빛이 그 색이고 중심은 흰색 쪽으로).
-  private func candidateEnv(_ kind: CandidatePreset, geo: CandidateGeo, bounds: [(start: Double, end: Double, endMeters: Double)],
+  private func candidateEnv(bounds: [(start: Double, end: Double, endMeters: Double)],
     stamp: RenderClipOptionsInput) -> CandidateEnv {
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     selectedRouteColor(stamp.routeColor).getRed(&r, green: &g, blue: &b, alpha: &a)
@@ -753,9 +753,8 @@ public class RouteRendererModule: Module {
     let lineScale = stamp.routeWidthScale.isFinite ? min(2, max(0.5, stamp.routeWidthScale)) : 1
     let ends: [Double] = bounds.map { $0.end }
     let labels: [String] = bounds.dropLast().map { SegmentLightSpec.label(endMeters: $0.endMeters) }
-    let pixels = kind == .pixelLine ? CandidateDrawing.pixelMap(geo, CandidateDrawing.pixelCell(CandidateDrawing.canvasScale)) : nil
     return CandidateEnv(DRAW: ClipSpec.drawSeconds, BOUNDS: ends.isEmpty ? [1] : ends, LABELS: labels, line: line, glow: glow, core: core,
-      PAL: CandidateEnv.pastels, ws: lineScale, pace: stamp.candidatePace, px: pixels, LREF: CandidateEnv.lrefPx)
+      PAL: CandidateEnv.pastels, ws: lineScale, LREF: CandidateEnv.lrefPx)
   }
 
   /// §6-3 구간 점등: 점등 횟수 5~8회 목표로 구간 단위를 자동 선택 (route-projection.ts와 동일).
@@ -1845,7 +1844,7 @@ public class RouteRendererModule: Module {
       return (start: startMeters / meters, end: endMeters / meters, endMeters: endMeters)
     }
     let candidate = candidatePreset.flatMap { kind in
-      candidateGeo.map { geo in CandidateClip(preset: kind, geo: geo, env: candidateEnv(kind, geo: geo, bounds: lightingBounds, stamp: stamp),
+      candidateGeo.map { geo in CandidateClip(preset: kind, geo: geo, env: candidateEnv(bounds: lightingBounds, stamp: stamp),
         transform: stamp.transform) }
     }
     if FileManager.default.fileExists(atPath: outputURL.path) {

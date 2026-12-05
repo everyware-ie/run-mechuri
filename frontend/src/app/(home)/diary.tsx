@@ -3,6 +3,8 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomToast } from '@/components/toast';
+import { useQuailToast } from '@/hooks/use-quail-toast';
 import { DiaryMarkerIcon } from '@/components/diary-marker';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { formatClock, formatDuration, formatKm, groupRunsByDay, monthCells, monthStats, recentWeeks, type DayRun, type RunsByDay } from '@/lib/diary';
@@ -13,9 +15,11 @@ import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/Run
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 // 0번 칸이 일요일, 6번 칸이 토요일이다.
 const weekendColor = (column: number) => column === 0 || column === 6 ? Colors.weekend : undefined;
+const DONE_HEIGHT = 52;
 const MARKER_NAMES: Record<DiaryMarker, string> = { quail: '메추리', person: '사람' };
 
 export default function DiaryScreen() {
+  const quail = useQuailToast();
   const [runs, setRuns] = useState<RunsByDay>(new Map());
   const [marker, setMarker] = useState<DiaryMarker>(DEFAULT_DIARY_MARKER);
   const [draft, setDraft] = useState<DiaryMarker | null>(null);
@@ -52,10 +56,12 @@ export default function DiaryScreen() {
   };
   const openRun = (id: string) => { setPicked(null); router.push(`/internal-run/${id}`); };
 
+  const closeMarkerSheet = () => { quail.clear(); setDraft(null); };
+
   // `완료`를 눌러야만 저장한다. 그냥 닫으면 이전 선택을 유지한다.
   const confirm = () => {
     if (draft) { setMarker(draft); void saveDiaryMarker(draft).catch(() => { /* 이번 실행에서는 선택이 유지된다. */ }); }
-    setDraft(null);
+    closeMarkerSheet();
   };
 
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -125,8 +131,8 @@ export default function DiaryScreen() {
       </View>
     </ScrollView>
 
-    <Modal visible={draft !== null} transparent animationType="slide" onRequestClose={() => setDraft(null)}>
-      <Pressable style={styles.backdrop} onPress={() => setDraft(null)} accessibilityLabel="닫기" />
+    <Modal visible={draft !== null} transparent animationType="slide" onRequestClose={closeMarkerSheet}>
+      <Pressable style={styles.backdrop} onPress={closeMarkerSheet} accessibilityLabel="닫기" />
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <Text style={styles.sheetTitle}>달력 아이콘</Text>
@@ -144,13 +150,19 @@ export default function DiaryScreen() {
         <View style={styles.preview}>
           <Text style={styles.previewLabel}>미리보기</Text>
           <View style={styles.previewRow}>
-            {[true, false, true, true, false, true, false].map((run, index) => run && draft
-              ? <DiaryMarkerIcon key={index} marker={draft} size={24} />
-              : <View key={index} style={styles.restRing} />)}
+            {[true, false, true, true, false, true, false].map((run, index) => {
+              if (!run || !draft) return <View key={index} style={styles.restRing} />;
+              if (draft !== 'quail') return <DiaryMarkerIcon key={index} marker={draft} size={24} />;
+              return <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${WEEKDAYS[index]}요일 미리보기 메추리`}
+                hitSlop={10} onPress={() => { void quail.find('diary'); }}>
+                <DiaryMarkerIcon marker={draft} size={24} />
+              </Pressable>;
+            })}
           </View>
         </View>
         <Pressable onPress={confirm} style={styles.done} accessibilityRole="button"><Text style={styles.doneText}>완료</Text></Pressable>
       </View>
+      <BottomToast toast={quail.toast} onHide={quail.hide} bottomOffset={DONE_HEIGHT} />
     </Modal>
 
     <Modal visible={picked !== null} transparent animationType="slide" onRequestClose={() => setPicked(null)}>
@@ -232,6 +244,6 @@ const styles = StyleSheet.create({
   runClock: { width: 52, color: Colors.text, fontFamily: Fonts.mono, fontSize: 14 },
   runDistance: { flex: 1, color: Colors.text, fontFamily: Fonts.mono, fontSize: 16 },
   runDuration: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 13 },
-  done: { height: 52, marginTop: 16, borderRadius: 16, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
+  done: { height: DONE_HEIGHT, marginTop: 16, borderRadius: 16, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   doneText: { color: Colors.accentText, fontFamily: Fonts.sansBold, fontSize: 16 },
 });

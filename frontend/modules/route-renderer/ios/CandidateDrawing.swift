@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-// 새 프리셋 후보(탐색용, 2026-12-02)의 영상 그리기. src/lib/candidate-drawing.ts(시안 함수를 옮긴 것)를 줄마다 그대로 옮겼다.
+// 불꽃, 발자국, 메추리 효과의 영상 그리기. src/lib/candidate-drawing.ts(시안 함수를 옮긴 것)를 줄마다 그대로 옮겼다.
 // 미리보기와 같은 그림이 나오도록 함수 이름, 순서, 수치를 바꾸지 않는다. 고칠 때는 두 파일을 함께 고친다.
 // 그리기 함수가 쓰는 브라우저 캔버스 함수(beginPath, arc, fill, fillText 등)는 CandidateCanvas가 CoreGraphics 위에 맞춘다.
 // 합성 규칙은 미리보기(preset-candidates.tsx)와 같다. 빛 번짐(그러데이션)은 가산, 선과 점은 보통 합성이고
@@ -12,25 +12,14 @@ import Foundation
 enum CandidatePreset: String, CaseIterable {
   case sparkParticles = "spark-particles"
   case footprintGlow = "footprint-glow"
-  case paceWidth = "pace-width"
-  case sparkleCursor = "sparkle-cursor"
-  case pixelLine = "pixel-line"
-  case runwayLights = "runway-lights"
   case quailRunner = "quail-runner"
-  case neonJoints = "neon-joints"
-  case neonAlternate = "neon-alternate"
 
   /// 완주 뒤 움직임이 끝나는 시각(초). 그 뒤 장면은 그대로라 영상은 그 장면을 반복한다. nil이면 끝까지 움직인다.
   var endingSeconds: Double? {
     switch self {
     case .sparkParticles: return 1.2      // 끝점 불티(수명 1.1초, 시작 0~0.08초 늦음)
     case .footprintGlow: return 1.1       // 되짚는 물결
-    case .paceWidth: return 0
-    case .sparkleCursor: return nil       // 반짝이가 계속 깜빡임
-    case .pixelLine: return 0.8           // 깜빡임
-    case .runwayLights: return 1.5        // 완주 빛 달리기(0.15초 늦게, 1.1초, 0.25초 꼬리)
     case .quailRunner: return nil         // 하트가 계속 흔들림
-    case .neonJoints, .neonAlternate: return 1.2  // 글자가 작아지는 시각
     }
   }
 }
@@ -54,28 +43,32 @@ func candidateHex(_ hex: String) -> [Double] {
 
 struct CandidateGeo {
   let P: [CGPoint]
+  let segments: [Int]
   let C: [Double]
   let L: Double
 
-  init(points: [CGPoint]) {
+  init(points: [CGPoint], segments: [Int]? = nil) {
     P = points
+    self.segments = segments ?? Array(repeating: 0, count: points.count)
     var cumulative: [Double] = [0]
     for i in 1..<max(1, points.count) {
-      cumulative.append(cumulative[i - 1] + Double(hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)))
+      let length = self.segments[i] == self.segments[i - 1]
+        ? Double(hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y)) : 0
+      cumulative.append(cumulative[i - 1] + length)
     }
     C = cumulative
     L = cumulative.last ?? 0
   }
 
-  func idx(_ d: Double) -> Int {
+  func idx(_ d: Double, beforeBreak: Bool = false) -> Int {
     var lo = 0, hi = C.count - 1
-    while lo < hi - 1 { let m = (lo + hi) >> 1; if C[m] <= d { lo = m } else { hi = m } }
+    while lo < hi - 1 { let m = (lo + hi) >> 1; if C[m] < d || (!beforeBreak && C[m] == d) { lo = m } else { hi = m } }
     return lo
   }
 
-  func at(_ distance: Double) -> (Double, Double) {
+  func at(_ distance: Double, beforeBreak: Bool = false) -> (Double, Double) {
     let d = max(0, min(L, distance))
-    let i = idx(d)
+    let i = idx(d, beforeBreak: beforeBreak || d == L)
     let span = C[i + 1] - C[i]
     let seg = span == 0 ? 1 : span
     let t = (d - C[i]) / seg
@@ -91,21 +84,16 @@ struct CandidateGeo {
     let a = at(d0)
     ctx.moveTo(a.0, a.1)
     var i = idx(d0) + 1
-    while i < P.count && C[i] < d1 { ctx.lineTo(Double(P[i].x), Double(P[i].y)); i += 1 }
-    let b = at(d1)
+    while i < P.count && C[i] < d1 {
+      let x = Double(P[i].x), y = Double(P[i].y)
+      if segments[i] == segments[i - 1] { ctx.lineTo(x, y) }
+      else { ctx.moveTo(x, y) }
+      i += 1
+    }
+    let b = at(d1, beforeBreak: true)
     ctx.lineTo(b.0, b.1)
     return true
   }
-}
-
-struct CandidatePixelCell {
-  let i: Int, j: Int
-  var a: Double, r: Double
-}
-
-struct CandidatePixelCells {
-  let cell: Int
-  let list: [CandidatePixelCell]
 }
 
 struct CandidateEnv {
@@ -118,13 +106,11 @@ struct CandidateEnv {
   /// 오렌지, 민트, 하늘, 분홍, 보라
   var PAL: [[Double]]
   var ws: Double
-  var pace: [Double]
-  var px: CandidatePixelCells?
   var LREF: Double
 
   /// 시안 예시 경로의 길이(1080×1920 캔버스). candidate-drawing.ts LREF_PX와 같다.
   static let lrefPx: Double = 2016
-  /// 반짝이와 픽셀 표식에 쓰는 앱 기본 팔레트 다섯 색(preset-candidates.ts CANDIDATE_PASTELS).
+  /// 메추리 효과에 쓰는 기본 팔레트(preset-candidates.ts CANDIDATE_PASTELS).
   static let pastels: [[Double]] = ["#FF985C", "#8EF0CE", "#8ECFFF", "#FFADD5", "#C5AEFF"].map(candidateHex)
 }
 
@@ -298,7 +284,6 @@ final class CandidateCanvas {
 
 private func ease(_ t: Double) -> Double { 1 - pow(1 - t, 3) }
 /// 자바스크립트 Math.round와 같게(.5는 위로).
-private func jsRound(_ v: Double) -> Double { (v + 0.5).rounded(.down) }
 private func positiveMod1(_ v: Double) -> Double { let m = v.truncatingRemainder(dividingBy: 1); return m < 0 ? m + 1 : m }
 private let OUT = CandidateColor(r: 14.0 / 255, g: 16.0 / 255, b: 20.0 / 255, a: 0.92)
 
@@ -337,7 +322,11 @@ private func rnd(_ i: Double) -> Double {
 }
 
 private func tan(_ g: CandidateGeo, _ d: Double) -> (Double, Double) {
-  let a = g.at(d - 1.5), b = g.at(d + 1.5)
+  let left = max(0, d - 1.5), right = min(g.L, d + 1.5)
+  let acrossBreak = g.segments[g.idx(left)] != g.segments[g.idx(right, beforeBreak: right == g.L)]
+  let edge = g.idx(d, beforeBreak: d == g.L)
+  let a = acrossBreak ? (Double(g.P[edge].x), Double(g.P[edge].y)) : g.at(left)
+  let b = acrossBreak ? (Double(g.P[edge + 1].x), Double(g.P[edge + 1].y)) : g.at(right)
   let dx = b.0 - a.0, dy = b.1 - a.1
   let h = hypot(dx, dy)
   let n = h == 0 ? 1 : h
@@ -349,16 +338,6 @@ private func STAR(_ ctx: CandidateCanvas, _ x: Double, _ y: Double, _ r: Double,
   ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r)
   ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r)
   ctx.fillColor = color; ctx.fill()
-}
-
-private func bitmap(_ ctx: CandidateCanvas, _ rows: [String], _ x: Double, _ y: Double, _ px: Double, _ colors: [Character: CandidateColor]) {
-  for (j, row) in rows.enumerated() {
-    for (i, ch) in row.enumerated() {
-      guard let c = colors[ch] else { continue }
-      ctx.fillColor = c
-      ctx.fillRect(jsRound(x + Double(i) * px), jsRound(y + Double(j) * px), ceil(px), ceil(px))
-    }
-  }
 }
 
 private func radialFill(_ ctx: CandidateCanvas, _ x: Double, _ y: Double, _ r: Double, _ stops: [(Double, CandidateColor)]) {
@@ -375,19 +354,6 @@ private func kmLabel(_ ctx: CandidateCanvas, _ m: (Double, Double), _ j: Int, _ 
   ctx.fillText(j < E.LABELS.count ? E.LABELS[j] : "\(j + 1) km", m.0 + 8 * s, m.1 - 7 * s); ctx.restore()
 }
 
-private func softHead(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ d: Double, _ s: Double, _ w: Double, _ E: CandidateEnv) {
-  let T = 0.035 * E.LREF, n = 6
-  for i in 0..<n {
-    let a = Double(i) / Double(n), b = Double(i + 1) / Double(n)
-    let d0 = d - T + a * T, d1 = d - T + b * T
-    if d1 <= 0 { continue }
-    stroke(ctx, g, d0, d1, w * (1 + 0.35 * b) * E.ws, candidateRGBA(E.core, 0.5 + 0.45 * b))
-  }
-  let h = g.at(d), r = 9 * s
-  radialFill(ctx, h.0, h.1, r, [(0, candidateRGBA(E.core, 0.55)), (0.2, candidateRGBA(E.glow, 0.3)), (0.55, candidateRGBA(E.glow, 0.09)), (1, candidateRGBA(E.glow, 0))])
-  dot(ctx, h.0, h.1, 1.7 * s, candidateRGBA(E.core, 1))
-}
-
 // MARK: - 후보
 
 enum CandidateDrawing {
@@ -399,13 +365,7 @@ enum CandidateDrawing {
     switch preset {
     case .sparkParticles: beaconB(ctx, g, p, tf, s, E)
     case .footprintGlow: beaconC(ctx, g, p, tf, s, E)
-    case .paceWidth: basicPace(ctx, g, p, tf, s, E)
-    case .sparkleCursor: retroA(ctx, g, p, tf, s, E)
-    case .pixelLine: retroB(ctx, g, p, tf, s, E)
-    case .runwayLights: segmentsB(ctx, g, p, tf, s, E)
     case .quailRunner: segmentsQ(ctx, g, p, tf, s, E)
-    case .neonJoints: segmentsCvar(ctx, g, p, tf, s, E, joint: true, alt: false)
-    case .neonAlternate: segmentsCvar(ctx, g, p, tf, s, E, joint: false, alt: true)
     }
   }
 
@@ -460,7 +420,7 @@ enum CandidateDrawing {
     let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), DRAW = E.DRAW
     guard L > 0, let first = g.P.first, let last = g.P.last else { return }
     let targetStep = max(0.021 * E.LREF, min(0.021 * L, 0.034 * E.LREF))
-    let closed = L > 2 * targetStep && hypot(last.x - first.x, last.y - first.y) < 0.5 * targetStep
+    let closed = g.segments.allSatisfy { $0 == g.segments.first } && L > 2 * targetStep && hypot(last.x - first.x, last.y - first.y) < 0.5 * targetStep
     let pairs = max(1, Int((L / (2 * targetStep)).rounded()))
     let STEP = closed ? L / Double(2 * pairs) : targetStep
     let n = closed ? 2 * pairs - 1 : Int(floor(L / STEP))
@@ -478,70 +438,6 @@ enum CandidateDrawing {
       radialFill(ctx, x, y, r, [(0, candidateRGBA(E.glow, 0.7 * b)), (1, candidateRGBA(E.glow, 0))])
       ctx.beginPath(); ctx.ellipse(x, y, 2.8 * s, 1.6 * s, ang, 0, Double.pi * 2); ctx.fillColor = candidateRGBA(E.core, b); ctx.fill()
     }
-  }
-
-  /* 구간 점등 B: 활주로 불빛. 머리가 지나간 등이 차례로 켜지고, km를 넘으면 그 구간에 빛이 한 번 달림 */
-  static func segmentsB(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
-    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), GAP = 0.017 * E.LREF, n = Int(floor(L / GAP)), DRAW = E.DRAW, BOUNDS = E.BOUNDS
-    stroke(ctx, g, 0, L, 1 * s * E.ws, CandidateColor(r: 1, g: 1, b: 1, a: 0.08))
-    var runs: [(a: Double, b: Double, age: Double, dur: Double)] = []
-    var prev = 0.0
-    for b in BOUNDS { if p + 1e-6 >= b { runs.append((prev, b, t - b * DRAW, 0.45)) }; prev = b }
-    if tf >= 0 { runs.append((0, 1, tf - 0.15, 1.1)) }
-    for i in 0...max(0, n) {
-      let ld = Double(i) * GAP, u = ld / L, on = ld <= d + 1e-6
-      var boost = 0.0
-      for run in runs {
-        if u < run.a - 1e-6 || u > run.b + 1e-6 || run.age < 0 || run.age > run.dur + 0.25 { continue }
-        let pos = run.a + (run.b - run.a) * (run.age / run.dur)
-        boost = max(boost, max(0, 1 - abs(u - pos) / ((run.b - run.a) * 0.12 + 0.01)))
-      }
-      let o = g.at(ld)
-      if !on { dot(ctx, o.0, o.1, 1.2 * s, CandidateColor(r: 1, g: 1, b: 1, a: 0.18)); continue }
-      radialFill(ctx, o.0, o.1, (5 + 9 * boost) * s, [(0, candidateRGBA(E.glow, 0.35 + 0.55 * boost)), (1, candidateRGBA(E.glow, 0))])
-      dot(ctx, o.0, o.1, (1.6 + 1.2 * boost) * s, candidateRGBA(E.core, 0.8 + 0.2 * boost))
-    }
-    for (j, b) in BOUNDS.enumerated() {
-      if p + 1e-6 < b { continue }
-      let m = g.at(b * L), last = j == BOUNDS.count - 1, age = t - b * DRAW
-      ctx.beginPath(); ctx.arc(m.0, m.1, (last ? 6.5 : 5) * s, 0, Double.pi * 2); ctx.strokeStyle = candidateRGBA(E.glow, 0.9); ctx.lineWidth = 1.4 * s; ctx.stroke()
-      if !last { kmLabel(ctx, m, j, age, s, E, 0.6) }
-    }
-    if tf < 0 { let h = g.at(d); dot(ctx, h.0, h.1, 2.6 * s, CandidateColor.white) }
-  }
-
-  /* 구간 점등 C-1(이음 마디), C-2(번갈아 밝기): 네온관을 잇고, km를 넘으면 그 구간이 한 번 깜빡이며 켜짐 */
-  static func segmentsCvar(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv, joint: Bool, alt: Bool) {
-    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), LAST = E.BOUNDS.count - 1, DRAW = E.DRAW, BOUNDS = E.BOUNDS
-    func flick(_ a: Double) -> Double { a < 0 ? 0 : a < 0.1 ? 0.85 : a < 0.22 ? 0.4 : 1 }
-    let hum = tf >= 0 ? 1 + 0.5 * max(0, 1 - tf / 1) : 1
-    stroke(ctx, g, 0, L, 3.4 * s * E.ws, CandidateColor(r: 1, g: 1, b: 1, a: 0.07)); stroke(ctx, g, 0, L, 1.2 * s * E.ws, CandidateColor(r: 1, g: 1, b: 1, a: 0.12))
-    if d > 0 { stroke(ctx, g, 0, d, 1.2 * s * E.ws, candidateRGBA(E.core, 0.5)) }
-    let inner = E.core.map { $0 * 0.4 + 255 * 0.6 }
-    var prev = 0.0
-    for (j, b) in BOUNDS.enumerated() {
-      let d0 = prev * L, d1 = b * L
-      if p + 1e-6 >= b {
-        let odd = alt && j % 2 == 1
-        let age = t - b * DRAW, dim = odd ? 0.5 : 1, k = flick(age) * hum * dim
-        glow(ctx, g, d0, d1, 2.4 * s, 1.1 * k, E)
-        stroke(ctx, g, d0, d1, (odd ? 2.6 : 3) * s * E.ws, candidateRGBA(E.line, min(1, 0.95 * k)))
-        stroke(ctx, g, d0, d1, 1.1 * s * E.ws, candidateRGBA(inner, min(1, k * (odd ? 1.2 : 1))))
-        if j < LAST && !joint { kmLabel(ctx, g.at(b * L), j, age, s, E) }
-      }
-      prev = b
-    }
-    if joint {
-      for (j, b) in BOUNDS.dropLast().enumerated() {
-        let m = g.at(b * L), age = t - b * DRAW
-        if p + 1e-6 < b { dot(ctx, m.0, m.1, 2.3 * s, CandidateColor(r: 1, g: 1, b: 1, a: 0.22)); continue }
-        let fl = age < 0.35 ? 1 + 1.1 * sin(Double.pi * age / 0.35) : 1
-        radialFill(ctx, m.0, m.1, 7.5 * s * fl, [(0, candidateRGBA(E.glow, 0.65)), (1, candidateRGBA(E.glow, 0))])
-        dot(ctx, m.0, m.1, 2.5 * s * min(fl, 1.4), candidateRGBA(inner, 1))
-        kmLabel(ctx, m, j, age, s, E)
-      }
-    }
-    if tf < 0 { softHead(ctx, g, d, s, 1.2 * s, E) }
   }
 
   /* 메추리(11/26 다시 그림): 24 단위 상자에서 오른쪽을 보고, 발끝이 (12, 23) */
@@ -664,151 +560,5 @@ enum CandidateDrawing {
       let k = min(1, (tf - 1.1) / 0.3), bob = sin((tf - 1.1) * 5) * 1.5 * s
       heart(ctx, h.0 + dir * s, h.1 - size * 1.08 - 4 * s + bob, 4.2 * s * ease(k), candidateRGBA(E.PAL[3], 0.95))
     }
-  }
-
-  /* retro web A: 반짝이 커서. 머리는 옛날 화살표 커서, 지나간 자리에 팔레트 파스텔 반짝이가 떨어지며 깜빡임 */
-  static let ARROW = ["X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X........X", "X.....XXXXX", "X..X..X", "X.X X..X", "XX  X..X", "X    X..X", "     X..X", "      XX"]
-  static func retroA(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
-    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), PAST = E.PAL, DRAW = E.DRAW
-    glow(ctx, g, 0, d, 1.2 * s, 0.35, E); stroke(ctx, g, 0, d, 1.6 * s * E.ws, candidateRGBA(E.core, 0.9))
-    let RATE = 22.0, LIFE = 1.6
-    var i = max(0, Int(floor((t - LIFE) * RATE)))
-    while i <= Int(floor(min(t, DRAW) * RATE)) {
-      defer { i += 1 }
-      let fi = Double(i), ts = fi / RATE, age = t - ts
-      if age < 0 || age > LIFE { continue }
-      let o = g.at(ts / DRAW * L), k = age / LIFE, tw = 0.55 + 0.45 * sin(age * 13 + fi * 2.1)
-      let x = o.0 + (rnd(fi) - 0.5) * 16 * s + (rnd(fi + 0.3) - 0.5) * 12 * s * k
-      let y = o.1 + (rnd(fi + 0.7) - 0.5) * 10 * s + 20 * s * k * k
-      STAR(ctx, x, y, (3.4 + 3.2 * rnd(fi + 0.9)) * s * (1 - 0.45 * k), candidateRGBA(PAST[i % 5], (1 - k) * tw))
-    }
-    if tf >= 0 {
-      let e = g.at(L)
-      for i in 0..<26 {
-        let k = tf / 1.3
-        if k > 1 { break }
-        let fi = Double(i), a = rnd(500 + fi) * Double.pi * 2, r = (18 + 30 * rnd(600 + fi)) * s * ease(k)
-        STAR(ctx, e.0 + cos(a) * r, e.1 + sin(a) * r + 10 * s * k * k, (3.6 + 3 * rnd(700 + fi)) * s * (1 - 0.6 * k), candidateRGBA(PAST[i % 5], 1 - k))
-      }
-      for j in 0..<9 {
-        let fj = Double(j), o = g.at((fj + 0.5) / 9 * L)
-        let on = min(1, max(0, (tf - 0.3 - fj * 0.06) / 0.3)), tw = 0.45 + 0.55 * abs(sin(tf * 2.4 + fj * 1.7))
-        if on > 0 { STAR(ctx, o.0 + (rnd(800 + fj) - 0.5) * 10 * s, o.1 + (rnd(900 + fj) - 0.5) * 10 * s, (3.2 + 2.4 * tw) * s, candidateRGBA(PAST[j % 5], on * tw)) }
-      }
-    }
-    let h = g.at(d), px = 1.15 * s
-    bitmap(ctx, ARROW, h.0 - px * 0.5, h.1 - px * 0.5, px, ["X": candidateRGBA(candidateHex("#0B0D10"), 1), ".": CandidateColor.white])
-  }
-
-  /* retro web B: 픽셀 선. 경로를 큰 픽셀 칸에 맞춰 그리고, 빛 번짐은 순서 디더링(Bayer 4x4) 점무늬로 그림 */
-  static let BAYER: [Double] = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-  static let HEART = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."]
-
-  /// 시안의 pixelMap. 경로를 따라 칸을 모으고 둘레 반지름 3칸에 빛 칸을 둔다. 영상 하나에 한 번만 계산한다.
-  static func pixelMap(_ g: CandidateGeo, _ cell: Int) -> CandidatePixelCells {
-    struct Key: Hashable { let i: Int, j: Int }
-    var index: [Key: Int] = [:]
-    var cells: [CandidatePixelCell] = []
-    var line: [Int] = []
-    let R = 3
-    let fc = Double(cell)
-    var x = 0.0
-    while x <= g.L {
-      let o = g.at(x), i = Int(floor(o.0 / fc)), j = Int(floor(o.1 / fc)), key = Key(i: i, j: j)
-      if index[key] == nil { index[key] = cells.count; line.append(cells.count); cells.append(CandidatePixelCell(i: i, j: j, a: x, r: 0)) }
-      x += fc * 0.5
-    }
-    for li in line {
-      let c = cells[li]
-      for di in -R...R {
-        for dj in -R...R {
-          let r = hypot(Double(di), Double(dj))
-          if r == 0 || r > Double(R) + 0.01 { continue }
-          let key = Key(i: c.i + di, j: c.j + dj)
-          if let e = index[key] {
-            if cells[e].r > 0 && (r < cells[e].r || (r == cells[e].r && c.a < cells[e].a)) { cells[e].r = r; cells[e].a = c.a }
-          } else {
-            index[key] = cells.count; cells.append(CandidatePixelCell(i: c.i + di, j: c.j + dj, a: c.a, r: r))
-          }
-        }
-      }
-    }
-    // 자바스크립트 sort처럼 같은 값은 넣은 순서를 지킨다.
-    let sorted = cells.enumerated().sorted { $0.element.a != $1.element.a ? $0.element.a < $1.element.a : $0.offset < $1.offset }.map(\.element)
-    return CandidatePixelCells(cell: cell, list: sorted)
-  }
-
-  static func pixelCell(_ s: Double) -> Int { max(2, Int(jsRound(3.2 * s))) }
-
-  static func retroB(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
-    let L = g.L, d = p * L, t = p * E.DRAW + max(0, tf), BOUNDS = E.BOUNDS
-    guard let m = E.px else { return }
-    let cell = m.cell, fc = Double(cell)
-    let blink = tf >= 0 && tf < 0.8 && Int(floor(tf / 0.2)) % 2 == 1 ? 0.55 : 1
-    for c in m.list {
-      if c.a > d { break }
-      if c.r == 0 { ctx.fillColor = candidateRGBA(E.core, blink); ctx.fillRect(Double(c.i) * fc, Double(c.j) * fc, fc, fc); continue }
-      let inten = (1 - c.r / 3.3) * (tf >= 0 ? 1 : 0.85), th = (BAYER[(c.j & 3) * 4 + (c.i & 3)] + 0.5) / 16
-      if inten > th { ctx.fillColor = candidateRGBA(E.glow, (0.3 + 0.45 * inten) * blink); ctx.fillRect(Double(c.i) * fc, Double(c.j) * fc, fc, fc) }
-    }
-    for (n, b) in BOUNDS.dropLast().enumerated() {
-      if b * L > d { continue }
-      let o = g.at(b * L), i = Int(floor(o.0 / fc)), j = Int(floor(o.1 / fc)), col = candidateRGBA(E.PAL[n % 5], 1)
-      for (a, c) in [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)] {
-        ctx.fillColor = col; ctx.fillRect(Double(i + a) * fc, Double(j + c) * fc, fc, fc)
-      }
-    }
-    if tf < 0 {
-      if Int(floor(t * 4)) % 2 == 0 {
-        let h = g.at(d), i = Int(floor(h.0 / fc)), j = Int(floor(h.1 / fc))
-        ctx.fillColor = CandidateColor.white; ctx.fillRect(Double(i) * fc, Double(j - 1) * fc, fc * 2, fc * 3)
-      }
-    } else {
-      let e = g.at(L), i = Int(floor(e.0 / fc)), j = Int(floor(e.1 / fc)), k = min(1, tf / 0.3)
-      if k > 0.5 { bitmap(ctx, HEART, Double(i - 3) * fc, Double(j - 9) * fc, fc, ["X": candidateRGBA(E.PAL[3], 1)]) }
-    }
-  }
-
-  /* 새 프리셋 후보 속도 굵기(11/26): 머리와 동그라미 없이 선 하나로 그리고, 굵기만 달린 속도를 따름(천천히 달린 곳이 굵음) */
-  static func paceAt(_ E: CandidateEnv, _ u: Double) -> Double {
-    let n = E.pace.count - 1
-    if n < 1 { return 0.5 }
-    let x = max(0, min(1, u)) * Double(n), i = min(n - 1, Int(floor(x))), f = x - Double(i)
-    return E.pace[i] + (E.pace[i + 1] - E.pace[i]) * f
-  }
-
-  static func ribbon(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ d0: Double, _ d1: Double, _ wAt: (Double) -> Double, _ color: CandidateColor) {
-    if d1 - d0 < 0.5 { return }
-    let step = max(1, g.L / 320)
-    var left: [(Double, Double)] = [], right: [(Double, Double)] = []
-    var x = d0
-    while true {
-      let xx = min(x, d1), o = g.at(xx), tn = tan(g, xx), w = wAt(xx) / 2
-      left.append((o.0 - tn.1 * w, o.1 + tn.0 * w)); right.append((o.0 + tn.1 * w, o.1 - tn.0 * w))
-      if xx >= d1 { break }
-      x += step
-    }
-    func cap(_ x: Double, _ back: Bool) -> [(Double, Double)] {
-      let o = g.at(x), tn = tan(g, x), w = wAt(x) / 2
-      var pts: [(Double, Double)] = []
-      for i in 1..<8 {
-        let th = Double.pi * Double(i) / 8, nx = back ? tn.1 : -tn.1, ny = back ? -tn.0 : tn.0, f: Double = back ? -1 : 1
-        pts.append((o.0 + w * (nx * cos(th) + f * tn.0 * sin(th)), o.1 + w * (ny * cos(th) + f * tn.1 * sin(th))))
-      }
-      return pts
-    }
-    ctx.beginPath(); ctx.moveTo(left[0].0, left[0].1)
-    for q in left { ctx.lineTo(q.0, q.1) }
-    for q in cap(d1, false) { ctx.lineTo(q.0, q.1) }
-    for q in right.reversed() { ctx.lineTo(q.0, q.1) }
-    for q in cap(d0, true) { ctx.lineTo(q.0, q.1) }
-    ctx.closePath(); ctx.fillColor = color; ctx.fill()
-  }
-
-  static func basicPace(_ ctx: CandidateCanvas, _ g: CandidateGeo, _ p: Double, _ tf: Double, _ s: Double, _ E: CandidateEnv) {
-    let d = p * g.L
-    func w(_ x: Double) -> Double { (1.1 + 6 * pow(max(0, paceAt(E, x / g.L)), 1.5)) * s * E.ws }
-    ctx.save(); ctx.lighter = true; ribbon(ctx, g, 0, d, { w($0) + 5.6 * s * E.ws }, candidateRGBA(E.glow, 0.1)); ctx.restore()
-    ribbon(ctx, g, 0, d, w, candidateRGBA(E.line, 1))
   }
 }

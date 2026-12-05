@@ -1,3 +1,6 @@
+import { BottomToast } from '@/components/toast';
+import { useQuailToast } from '@/hooks/use-quail-toast';
+import { quailUnlocked } from '@/lib/quail-discovery';
 import { CANDIDATE_PRESETS } from '@/lib/preset-candidates';
 import { HandStrokeBrushes, HandStrokeControls } from '@/components/hand-stroke-controls';
 import { ROUTE_SYMBOL } from '@/constants/icons';
@@ -150,6 +153,13 @@ export default function EditScreen() {
   const window = useWindowDimensions();
   const isFocused = useIsFocused();
 
+  const [quailIsUnlocked, setQuailIsUnlocked] = useState(false);
+  const { toast: quailToast, hide: hideQuailToast, clear: clearQuailToast, showHint } = useQuailToast();
+  useFocusEffect(useCallback(() => {
+    let focused = true;
+    void quailUnlocked().then(value => { if (focused) setQuailIsUnlocked(value); }).catch(() => {});
+    return () => { focused = false; clearQuailToast(); };
+  }, [clearQuailToast]));
   const [tool, setTool] = useState<Tool | null>(null);
   // 오른쪽 도구 버튼을 접은 상태. 코너 프리셋의 러닝 데이터가 버튼에 가린다는 QA(2026-10-06)로 추가했다.
   // 저장하지 않는다. 이 화면을 보는 동안만 유지하고 다시 들어오면 펼쳐진 채 시작한다(결과물 편집 FRD §1).
@@ -535,6 +545,7 @@ export default function EditScreen() {
   // 끌리지 않는다. 칩처럼 누르기만 하는 것 위에서 시작한 세로 끌기는 시트가 가져온다.
   const sheetDragY = useRef(new Animated.Value(0)).current;
   const sheetHeightRef = useRef(0);
+  const [routeSheetHeight, setRouteSheetHeight] = useState(0);
   const sheetPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_evt, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.5,
     onPanResponderMove: (_evt, gesture) => sheetDragY.setValue(Math.max(0, gesture.dy)),
@@ -563,6 +574,7 @@ export default function EditScreen() {
   }, [sheetAway, sheetDragY]);
 
   const openTool = (next: Tool) => {
+    if (next !== 'route') clearQuailToast();
     if (next !== 'ink') clearInkSelection();
     if (next !== 'style') cancelStyleApply();
     Keyboard.dismiss();
@@ -574,6 +586,7 @@ export default function EditScreen() {
     setTool(next);
   };
   const closeTool = () => {
+    clearQuailToast();
     clearInkSelection();
     cancelStyleApply();
     Keyboard.dismiss();
@@ -1015,16 +1028,22 @@ export default function EditScreen() {
                   accessibilityRole="button" accessibilityLabel="경로 편집 되돌리기" accessibilityState={{ disabled: !history.length }}>
                   <SymbolView name="arrow.counterclockwise" size={15} tintColor={Colors.text} />
                 </Pressable>
-                {/* 새 프리셋 후보(탐색용, 2026-12-02)는 기본 세 가지 뒤에 점선 테두리로 붙인다. 줄이 넘치면 옆으로 넘긴다. */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.routePresetScroll}
                   contentContainerStyle={styles.routePresetRow}>
-                  {[...PRESETS.map(p => ({ ...p, candidate: false })), ...CANDIDATE_PRESETS.map(p => ({ ...p, candidate: true }))].map(p => {
+                  {[...PRESETS, ...CANDIDATE_PRESETS].map(p => {
                     const selected = draft.preset === p.id;
-                    return <Pressable key={p.id} onPress={() => handlePresetSelect(p.id)}
-                      accessibilityRole="button" accessibilityLabel={`경로 프리셋 ${p.label}${p.candidate ? ' (후보)' : ''}`} accessibilityState={{ selected }}
-                      style={[styles.routePreset, p.candidate && styles.routePresetCandidate, selected && styles.presetChipOn]}>
-                      <SymbolView name={p.symbol} size={17} tintColor={selected ? Colors.accentText : Colors.text} />
-                      <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{p.shortLabel}</Text>
+                    const isQuail = p.id === 'quail-runner';
+                    const locked = isQuail && !quailIsUnlocked && !selected;
+                    const color = selected ? Colors.accentText : Colors.text;
+                    return <Pressable key={p.id} onPress={() => locked ? showHint() : handlePresetSelect(p.id)}
+                      accessibilityRole="button" accessibilityLabel={locked ? '잠긴 경로 프리셋' : `경로 프리셋 ${p.label}`}
+                      accessibilityState={{ selected }} style={[styles.routePreset, selected && styles.presetChipOn]}>
+                      {isQuail ? <View style={styles.presetGlyph}>
+                        <Image source={require('../../assets/presets/quail-standing.png')}
+                          style={[styles.presetGlyph, { tintColor: color }, locked && styles.hiddenQuail]} accessible={false} />
+                        {locked && <SymbolView name="lock" size={17} tintColor={Colors.text} />}
+                      </View> : <SymbolView name={p.symbol} size={17} tintColor={color} />}
+                      <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{locked ? '잠김' : p.shortLabel}</Text>
                     </Pressable>;
                   })}
                 </ScrollView>
@@ -1102,7 +1121,10 @@ export default function EditScreen() {
       {tool && <Animated.View {...sheetPanResponder.panHandlers}
         style={[styles.sheet, { bottom: keyboardHeight, paddingBottom: keyboardHeight > 0 ? Spacing.sm : insets.bottom + Spacing.sm,
           transform: [{ translateY: sheetDragY }] }]}
-        onLayout={(e) => { sheetHeightRef.current = e.nativeEvent.layout.height; }}>
+        onLayout={({ nativeEvent: { layout } }) => {
+          sheetHeightRef.current = layout.height;
+          if (tool === 'route') setRouteSheetHeight(layout.height);
+        }}>
         <View style={styles.sheetGrabber} accessible={false} />
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>{tool === 'ink' ? '손그림' : TOOLS.find((t) => t.id === tool)?.label}</Text>
@@ -1221,6 +1243,9 @@ export default function EditScreen() {
         </Pressable>
       </View>}
 
+      {tool === 'route' && !sheetAway && <BottomToast toast={quailToast} onHide={hideQuailToast}
+        bottomOffset={Math.max(0, routeSheetHeight + keyboardHeight - insets.bottom)} />}
+
       {editingCaption && <CaptionEditor text={editingCaption.text} scale={editingCaption.scale}
         font={stampConfig.font} textColor={stampConfig.textColor}
         fitScale={previewSize.width / CANVAS_WIDTH} keyboardHeight={keyboardHeight} topInset={insets.top}
@@ -1291,7 +1316,8 @@ const styles = StyleSheet.create({
   moreButtonPressed: { backgroundColor: Colors.border },
   routePresetScroll: { flexGrow: 0, flexShrink: 1, marginHorizontal: 8 },
   routePresetRow: { flexDirection: 'row', gap: 8 },
-  routePresetCandidate: { borderWidth: 1, borderStyle: 'dashed', borderColor: Colors.textMuted },
+  presetGlyph: { width: 17, height: 17, alignItems: 'center', justifyContent: 'center' },
+  hiddenQuail: { position: 'absolute', left: 4, top: -1, opacity: 0.23 },
   routePreset: { width: 44, minHeight: 44, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
   routePresetLabel: { fontFamily: Fonts.sans, fontSize: 9, color: Colors.text },
   presetChipOn: { backgroundColor: Colors.accent },

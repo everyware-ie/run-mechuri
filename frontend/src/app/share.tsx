@@ -1,5 +1,3 @@
-import { candidatePaceCurve } from '@/lib/preset-candidates';
-import { isSampleRun } from '@/lib/sample-run';
 import { normalizeHandDrawing } from '@/lib/hand-drawing';
 import { resolveRouteStyle } from '@/lib/editor-style';
 import { buildPaceTimeline } from '@/lib/pace-timeline';
@@ -186,7 +184,6 @@ export default function ShareScreen() {
       averagePaceSecPerKm: selectedRun.averagePaceSecPerKm,
       paceSamples,
       // 새 프리셋 후보 속도 굵기: 미리보기와 같은 곡선(탐색용).
-      candidatePace: candidatePaceCurve(draft.preset, isSampleRun(selectedRun), paceSamples),
       averageHeartRate: selectedRun.averageHeartRate ?? null,
     })
       .then(async (result) => {

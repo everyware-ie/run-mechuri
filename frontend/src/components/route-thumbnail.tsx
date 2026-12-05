@@ -1,8 +1,6 @@
 import { HandDrawingLayer } from './hand-drawing-layer';
 import { CandidatePresetStill } from './preset-candidates';
-import { buildPaceTimeline } from '@/lib/pace-timeline';
-import { CANDIDATE_DRAW_SECONDS, CANDIDATE_LAST_FRAME_HOLD_SECONDS, candidatePaceCurve, isCandidatePreset } from '@/lib/preset-candidates';
-import { isSampleRun } from '@/lib/sample-run';
+import { CANDIDATE_DRAW_SECONDS, CANDIDATE_LAST_FRAME_HOLD_SECONDS, isCandidatePreset } from '@/lib/preset-candidates';
 import { EMPTY_HAND_DRAWING, handDrawingBounds, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
 import { lightingDistanceMeters, lightingSegments, SEGMENT_LIGHT, segmentLabel, segmentLightColors, segmentMarkerSize } from '@/lib/segment-lighting';
@@ -80,14 +78,13 @@ export const RouteThumbnail = memo(function RouteThumbnail({
     () => Skia.Path.MakeFromSVGString(toSvgPath(projected)) ?? Skia.Path.Make(),
     [projected]
   );
-  // 새 프리셋 후보(탐색용): 저장한 영상의 마지막 프레임과 같은 장면을 그린다.
+  // 불꽃, 발자국, 메추리 효과: 저장한 영상의 마지막 프레임과 같은 장면을 그린다.
   const candidate = useMemo(() => {
     if (!isCandidatePreset(preset) || projected.length < 2) return null;
     const cumulative = cumulativeCanvasDistances(projected);
     return {
       preset, cumulative, totalDistance: cumulative.at(-1) ?? 0,
       recordDistanceMeters: lightingDistanceMeters(run?.distanceMeters, points),
-      paceCurve: candidatePaceCurve(preset, isSampleRun(run), buildPaceTimeline(points, run?.averagePaceSecPerKm ?? null)),
     };
   }, [preset, projected, run, points]);
   const frame = useMemo(() => {
@@ -126,7 +123,7 @@ export const RouteThumbnail = memo(function RouteThumbnail({
           {/* §6-2 불빛 러너의 마지막 장면: 옅은 빛 세 겹 + 밝은 중심 선(미리보기·영상과 같은 수치). */}
           {candidate ? <CandidatePresetStill preset={candidate.preset} projected={projected} cumulative={candidate.cumulative}
             totalDistance={candidate.totalDistance} drawSeconds={CANDIDATE_DRAW_SECONDS} holdSeconds={CANDIDATE_LAST_FRAME_HOLD_SECONDS}
-            lineColor={lineStyle.color} widthScale={lineStyle.widthScale} paceCurve={candidate.paceCurve}
+            lineColor={lineStyle.color} widthScale={lineStyle.widthScale}
             recordDistanceMeters={candidate.recordDistanceMeters} />
           : preset === 'light-runner' ? <>
             {glowLayers(LIGHT_RUNNER.finishGlowWidth * lineStyle.widthScale, LIGHT_RUNNER.finishGlowStrength).map((layer, i) => (
