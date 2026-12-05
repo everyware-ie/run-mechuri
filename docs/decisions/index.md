@@ -27,5 +27,7 @@ updated: 2026-11-21
 | 2026-10-27 | [다음 주 정식 심사에 측정 기능을 모두 넣는다](2026-10-27-submit-with-tracking.md) | decided | [2026-10-27](../meetings/2026-10-27/synthesis.md) |
 | 2026-11-10 | [3차 스프린트는 크루 가입, 크루원 경로 보기, 다이어리. 로그인부터 만든다](2026-11-10-third-sprint-crew-diary.md) | decided | [2026-11-10](../meetings/2026-11-10/synthesis.md) |
 | 2026-11-20 | [크루는 보류하고 합동 그리기로, 로그인은 필수](2026-11-20-crew-hold-login-required.md) | decided | [2026-11-20](../meetings/2026-11-20/synthesis.md) |
+| 2026-12-04 | [12/15까지 정식 심사 제출, 프리셋 두 가지 추가](2026-12-04-submit-by-1215-presets.md) | decided | [2026-12-04](../meetings/2026-12-04/synthesis.md) |
+| 2026-12-05 | [결과물을 사진으로도 보낸다, 보관함 결과물 버튼 정리](2026-12-05-photo-save-and-library-actions.md) | decided | 회의 없음. 현수가 [시안](https://claude.ai/artifact/VMPgLunjvrX1A19V7qhBc1)을 보고 정했다 |
 
 상태: `proposed` / `decided` / `deferred` / `rejected` (decided 이후 변경은 개정 append)

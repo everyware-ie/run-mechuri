@@ -9,10 +9,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppPermissionsLink } from '@/components/internal-run-entry';
+import { ExportFormatToggle } from '@/components/export-format-toggle';
+import { openAppPermissions } from '@/components/internal-run-entry';
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
 import { RouteThumbnail } from '@/components/route-thumbnail';
 import { ScreenHeader } from '@/components/screen-header';
+import { BottomToast } from '@/components/toast';
 import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { clearDraft } from '@/lib/draft-store';
@@ -20,9 +22,11 @@ import { captionLines, freeCaptionLines } from '@/lib/caption-layout';
 import { captionItems, isFreeCaption } from '@/lib/stamp-caption';
 import { addResult } from '@/lib/results-store';
 import { goBackOrHome } from '@/lib/navigation';
+import { saveNoticeToast } from '@/lib/save-notice';
 import { useCreationFlow } from '@/state/creation-flow';
 import { useSaveToPhotos } from '@/hooks/use-save-to-photos';
 import { useInstagramShare } from '@/hooks/use-instagram-share';
+import { useStillImage, type ExportFormat } from '@/hooks/use-still-image';
 
 import { isVideoBackground } from '@/lib/background-storage';
 import { videoCrop } from '@/lib/video-rules';
@@ -65,11 +69,17 @@ export default function ShareScreen() {
   const [uiPhase, setUiPhase] = useState<UiPhase>('hidden');
   const [progress, setProgress] = useState(0);
   const [outputPath, setOutputPath] = useState<string | null>(null);
-  const { saving, saveStatus, saveToPhotos: handleSaveToPhotos } = useSaveToPhotos(outputPath);
+  // §1-1 영상과 사진: 들어올 때마다 영상에서 시작한다.
+  const [format, setFormat] = useState<ExportFormat>('video');
+  const stillImage = useStillImage(outputPath);
+  const { saving, notice, dismissNotice, saveToPhotos } = useSaveToPhotos(outputPath, undefined, stillImage);
+  const handleSaveToPhotos = () => saveToPhotos(format);
   const [showMissingSheet, setShowMissingSheet] = useState(false);
   const { sharing, share: handleShareToInstagram } = useInstagramShare({
     outputPath,
     backgroundImagePath: draft.backgroundImagePath ?? undefined,
+    format,
+    stillImage,
     onUnavailable: () => setShowMissingSheet(true),
     onShared: () => { reset(); router.replace('/'); },
   });
@@ -319,7 +329,9 @@ export default function ShareScreen() {
     return <SafeAreaView style={styles.center} />;
   }
 
+  const savedNow = notice?.kind === 'saved';
   return (
+    <View style={styles.screen}>
     <SafeAreaView style={styles.safeArea}>
       <ScreenHeader title="완성!" onBack={null} />
       <View style={styles.doneBody}>
@@ -337,11 +349,16 @@ export default function ShareScreen() {
             backgroundImagePath={backgroundImagePath}
           />
           <Text style={styles.cardTag}>Runary · {selectedRun.date.slice(0, 10)}</Text>
+          {/* §1-1: 고른 형식을 아이콘으로만 보인다. */}
+          <View style={styles.formatBadge} accessible accessibilityRole="image" accessibilityLabel={format === 'photo' ? '사진으로 보냄' : '영상으로 보냄'}>
+            <SymbolView name={format === 'photo' ? 'photo' : 'play.fill'} size={format === 'photo' ? 14 : 11} tintColor={Colors.text} />
+          </View>
         </View>
         <Text style={styles.distance}>
           {(selectedRun.distanceMeters / 1000).toFixed(2)}
           <Text style={styles.distanceUnit}> km</Text>
         </Text>
+        <ExportFormatToggle value={format} onChange={setFormat} style={styles.formatToggle} />
 
         <View style={styles.actionColumn}>
           {/* §5: 인스타 공유가 우선순위 1위 — PRD 목표("우와")가 저장만으로는 안 닿는다.
@@ -361,16 +378,15 @@ export default function ShareScreen() {
               onPress={handleSaveToPhotos}
               disabled={saving}
               accessibilityRole="button"
-              accessibilityLabel={saving ? '기기에 저장 중' : '기기에 저장'}
+              accessibilityLabel={saving ? '기기에 저장 중' : format === 'photo' ? '사진을 기기에 저장' : '영상을 기기에 저장'}
               accessibilityState={{ disabled: saving, busy: saving }}
-              style={[styles.iconButton, saving && { opacity: 0.5 }]}
+              style={[styles.iconButton, savedNow && styles.iconButtonDone, saving && { opacity: 0.5 }]}
               hitSlop={8}
             >
-              <SymbolView name="square.and.arrow.down" size={20} tintColor={Colors.text} />
+              {/* §4-4: 저장 알림이 떠 있는 동안 체크로 바뀐다. */}
+              <SymbolView name={savedNow ? 'checkmark' : 'square.and.arrow.down'} size={20} tintColor={Colors.text} />
             </Pressable>
           </View>
-          {saveStatus && <Text style={styles.notice}>{saveStatus}</Text>}
-          {saveStatus?.includes('권한') && <AppPermissionsLink />}
           <ThemedButton title="홈으로" variant="outline" onPress={handleDone} />
           <Text style={styles.notice}>공유하지 않고 나가도 보관함에 완성된 결과물로 남습니다.</Text>
         </View>
@@ -378,8 +394,8 @@ export default function ShareScreen() {
 
       <InstagramMissingSheet
         visible={showMissingSheet}
-        description="대신 기기에 저장해서 나중에 올려주세요."
-        primaryLabel="기기에 저장"
+        description={format === 'photo' ? '대신 사진을 기기에 저장해서 나중에 올려주세요.' : '대신 기기에 저장해서 나중에 올려주세요.'}
+        primaryLabel={format === 'photo' ? '사진 저장' : '기기에 저장'}
         onPrimary={() => {
           setShowMissingSheet(false);
           void handleSaveToPhotos();
@@ -387,10 +403,13 @@ export default function ShareScreen() {
         onClose={() => setShowMissingSheet(false)}
       />
     </SafeAreaView>
+    <BottomToast toast={saveNoticeToast(notice, openAppPermissions)} onHide={dismissNotice} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.bg },
   safeArea: { flex: 1, backgroundColor: Colors.bg },
   center: {
     flex: 1,
@@ -416,6 +435,18 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bgCard,
     alignItems: 'center',
   },
+  formatBadge: {
+    position: 'absolute',
+    left: 12,
+    bottom: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(11,13,16,0.7)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  formatToggle: { marginTop: 6 },
   cardTag: {
     position: 'absolute',
     top: 14,
@@ -437,6 +468,7 @@ const styles = StyleSheet.create({
   actionColumn: { alignSelf: 'stretch', gap: Spacing.sm, marginTop: Spacing.md },
   primaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   shareButton: { flex: 1 },
+  iconButtonDone: { backgroundColor: 'rgba(237,241,245,0.08)' },
   iconButton: {
     width: 52,
     height: 52,

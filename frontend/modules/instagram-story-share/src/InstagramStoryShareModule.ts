@@ -9,6 +9,8 @@ declare class InstagramStoryShareModule extends NativeModule<{}> {
    * 인스타그램에서 안 먹히는 경우를 대비해 정적 배경 사진도 같이 실어 보낸다.
    */
   shareToStory(videoPath: string, backgroundImagePath?: string): Promise<void>;
+  /** §3-3 (2026-12-05): 완성 장면 사진을 스토리 배경 이미지로 얹고 인스타그램을 연다. */
+  shareImageToStory(imagePath: string): Promise<void>;
 }
 
 export default requireNativeModule<InstagramStoryShareModule>('InstagramStoryShare');
