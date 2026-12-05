@@ -345,7 +345,7 @@ export default function ShareScreen() {
           />
           <Text style={styles.cardTag}>Runary · {selectedRun.date.slice(0, 10)}</Text>
           {/* §1-1: 고른 형식을 아이콘으로만 보인다. */}
-          <View style={styles.formatBadge} accessibilityLabel={format === 'photo' ? '사진으로 보냄' : '영상으로 보냄'}>
+          <View style={styles.formatBadge} accessible accessibilityRole="image" accessibilityLabel={format === 'photo' ? '사진으로 보냄' : '영상으로 보냄'}>
             <SymbolView name={format === 'photo' ? 'photo' : 'play.fill'} size={format === 'photo' ? 14 : 11} tintColor={Colors.text} />
           </View>
         </View>

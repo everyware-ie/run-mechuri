@@ -24,6 +24,20 @@ async function loadPhotoLibrary(): Promise<PhotoLibrary> {
   return { requestPermissionsAsync, saveToLibraryAsync };
 }
 
+// 영상 저장 뒤 썸네일을 기다리는 최대 시간. 넘으면 썸네일 없이 알린다.
+const THUMBNAIL_WAIT_MS = 800;
+
+function within<T>(promise: Promise<T> | undefined, ms: number): Promise<T | undefined> {
+  if (!promise) return Promise.resolve(undefined);
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    promise.then(
+      value => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(undefined); },
+    );
+  });
+}
+
 // FRD: export-and-share §4 기기에 저장, §4-4 저장한 뒤 알림, common-rules §3 실패
 // 사진(format 'photo')은 stillImage가 꺼내 준 완성 장면 사진을 저장한다.
 export function useSaveToPhotos(
@@ -48,7 +62,10 @@ export function useSaveToPhotos(
     setNotice({ ...next, key: keyRef.current });
   }, []);
 
-  const dismissNotice = useCallback(() => setNotice(null), []);
+  /** key를 주면 그 알림일 때만 지운다. 닫히던 알림이 새 알림을 지우지 않게 한다. */
+  const dismissNotice = useCallback((key?: number) => {
+    setNotice(current => (key === undefined || current?.key === key ? null : current));
+  }, []);
 
   const saveToPhotos = useCallback(async (format: ExportFormat = 'video') => {
     if (!outputPath || pendingRef.current || !mountedRef.current) return;
@@ -67,7 +84,7 @@ export function useSaveToPhotos(
       const target = format === 'photo' && stillImage ? await stillImage() : outputPath;
       await saveToLibraryAsync(target);
       // 영상을 저장했을 때도 알림에 완성 장면을 보여 준다. 썸네일을 못 만들어도 저장은 성공이다.
-      const thumbnail = format === 'photo' ? target : await stillImage?.().catch(() => undefined);
+      const thumbnail = format === 'photo' ? target : await within(stillImage?.(), THUMBNAIL_WAIT_MS);
       show({ kind: 'saved', format, thumbnail });
     } catch (error) {
       console.warn('Photo library save failed', error);

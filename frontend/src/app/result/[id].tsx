@@ -32,7 +32,7 @@ import { useStillImage, type ExportFormat } from '@/hooks/use-still-image';
 // 공유(2026-09-08 추가): mp4가 이미 outputPath에 있으므로 share.tsx처럼 다시 인코딩할
 // 필요 없이 바로 인스타그램 스토리로 넘긴다.
 
-// common-rules §9: 이 화면은 공유 줄과 다시 편집이 화면 아래에 오므로 토스트를 그 위에 띄운다.
+// common-rules §9: 이 화면은 공유 줄과 다시 편집을 화면 아래에 붙이므로(bottomGroup) 토스트를 그 위에 띄운다.
 // 아래 여백(Spacing.lg) + 버튼 두 줄(52 + 간격 + 52) + 띄울 간격 8 − 토스트 기본 간격 12.
 const TOAST_ABOVE_ACTIONS = Spacing.lg + 52 + Spacing.sm + 52 + 8 - 12;
 
@@ -211,6 +211,7 @@ export default function ResultDetailScreen() {
             height={previewHeight}
           />
         </ResultVideoPreview>
+        <View style={styles.bottomGroup}>
         <ExportFormatToggle value={format} onChange={setFormat} />
         <View style={styles.actionColumn}>
           {/* share.tsx S8b와 같은 구성(2026-09-08): 주 버튼(인스타그램 공유) + 저장
@@ -237,6 +238,7 @@ export default function ResultDetailScreen() {
             </Pressable>
           </View>
           <ThemedButton title="다시 편집" variant="outline" onPress={handleReEdit} />
+        </View>
         </View>
       </ScrollView>
 
@@ -265,6 +267,8 @@ const styles = StyleSheet.create({
   distance: { fontFamily: Fonts.sansBold, fontSize: 22, color: Colors.text },
   meta: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted, marginTop: 2 },
   notice: { fontFamily: Fonts.sans, color: Colors.textMuted, fontSize: 12 },
+  // 화면이 길어 남는 자리는 미리보기 아래로 모으고, 전환과 버튼은 늘 화면 아래에 붙인다.
+  bottomGroup: { marginTop: 'auto', alignSelf: 'stretch', alignItems: 'center', gap: 12 },
   actionColumn: { alignSelf: 'stretch', gap: Spacing.sm, marginTop: 4 },
   primaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   shareButton: { flex: 1 },

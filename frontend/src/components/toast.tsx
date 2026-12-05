@@ -28,14 +28,15 @@ const DISMISS_DRAG = 24;
 // 주 버튼이 있는 화면은 그 높이를 bottomOffset으로 넘겨 가리지 않게 한다.
 export function BottomToast({ toast, onHide, bottomOffset = 0 }: {
   toast: ToastContent | null;
-  onHide: () => void;
+  /** 닫힌 알림의 key. 그사이 새 알림이 왔으면 그것은 지우지 않도록 key로 확인한다. */
+  onHide: (key: number) => void;
   bottomOffset?: number;
 }) {
   if (!toast) return null;
   return <ToastCard key={toast.key} toast={toast} onHide={onHide} bottomOffset={bottomOffset} />;
 }
 
-function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHide: () => void; bottomOffset: number }) {
+function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHide: (key: number) => void; bottomOffset: number }) {
   const insets = useSafeAreaInsets();
   const [appear] = useState(() => new Animated.Value(0));
   const [drag] = useState(() => new Animated.Value(0));
@@ -47,14 +48,19 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    Animated.timing(appear, { toValue: 0, duration: 160, useNativeDriver: true }).start(() => onHideRef.current());
-  }, [appear]);
+    const key = toast.key;
+    Animated.timing(appear, { toValue: 0, duration: 160, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) onHideRef.current(key);
+    });
+  }, [appear, toast.key]);
   const closeRef = useRef(close);
   useEffect(() => { closeRef.current = close; }, [close]);
 
   // 부모가 다시 그려질 때마다 toast 객체가 새로 오므로, 뜰 때의 내용으로 한 번만 띄운다.
   // 내용이 바뀌는 새 알림은 key가 달라 이 카드가 통째로 바뀐다.
   const [shown] = useState(toast);
+  // 화면을 떠나거나 새 알림으로 바뀌면 남은 애니메이션을 멈춘다.
+  useEffect(() => () => appear.stopAnimation(), [appear]);
   useEffect(() => {
     Animated.spring(appear, { toValue: 1, speed: 18, bounciness: 4, useNativeDriver: true }).start();
     AccessibilityInfo.announceForAccessibility([shown.title, shown.message].filter(Boolean).join(', '));

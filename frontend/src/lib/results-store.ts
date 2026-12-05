@@ -12,6 +12,7 @@ import {
 } from '@/components/route-preview';
 import { resolveBackgroundPath, resolvePhotoBackground, type PhotoBackground } from './background-storage';
 import type { SmoothOptions } from '@/lib/route-smoothing';
+import { stillImagePathFor } from '@/lib/still-image-path';
 
 import type { RunRecord, Track } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 
@@ -110,9 +111,16 @@ export async function deleteResult(id: string): Promise<void> {
     // 목록 저장 실패에는 파일을 보존하고, 다른 결과물이 참조하는 파일도 남긴다.
     const removedPaths = new Set(existing.filter(r => r.id === id).map(r => r.outputPath));
     for (const path of removedPaths) {
-      if (ownsOutputPath(path) && !updated.some(r => r.outputPath === path)) {
+      if (updated.some(r => r.outputPath === path)) continue;
+      if (ownsOutputPath(path)) {
         await FileSystem.deleteAsync(path, { idempotent: true })
           .catch(() => console.warn('Removed result video cleanup failed'));
+      }
+      // 사진으로 저장할 때 꺼낸 완성 장면(러닝 데이터가 들어 있다)도 같이 지운다(export-and-share §1-1).
+      const still = stillImagePathFor(path, FileSystem.cacheDirectory);
+      if (still) {
+        await FileSystem.deleteAsync(still, { idempotent: true })
+          .catch(() => console.warn('Removed result still image cleanup failed'));
       }
     }
   });

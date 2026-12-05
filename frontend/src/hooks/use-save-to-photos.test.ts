@@ -134,3 +134,25 @@ it('같은 결과가 이어져도 알림 key가 바뀌어 다시 뜬다', async 
   await act(async () => { await output.saveToPhotos(); });
   expect(output.notice?.key).not.toBe(first);
 });
+
+it('닫히던 이전 알림의 key로는 새 알림을 지우지 않는다', async () => {
+  await act(async () => { await output.saveToPhotos(); });
+  const first = output.notice!.key;
+  await act(async () => { await output.saveToPhotos(); });
+  const second = output.notice!.key;
+  await act(async () => { output.dismissNotice(first); });
+  expect(output.notice?.key).toBe(second);
+  await act(async () => { output.dismissNotice(second); });
+  expect(output.notice).toBeNull();
+});
+
+it('영상 저장 뒤 썸네일이 늦으면 기다리지 않고 썸네일 없이 알린다', async () => {
+  jest.useFakeTimers();
+  stillImage.mockReturnValueOnce(new Promise(() => {}));
+  let done!: Promise<void>;
+  await act(async () => { done = output.saveToPhotos('video'); });
+  await act(async () => { jest.advanceTimersByTime(800); await done; });
+  expect(output.notice).toMatchObject({ kind: 'saved', format: 'video' });
+  expect(output.notice?.thumbnail).toBeUndefined();
+  jest.useRealTimers();
+});
