@@ -3,7 +3,7 @@ title: Apple·카카오 로그인과 회원가입
 product: running
 type: prd
 status: draft
-updated: 2026-11-21
+updated: 2026-12-05
 related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/2026-11-10/synthesis.md]
 ---
 
@@ -45,6 +45,7 @@ related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/
 - 크루가 보류돼 크루 진입 시 로그인 권유는 지금 쓰이지 않음
 - 내 계정 화면에 백업 상태, 로그아웃, 탈퇴를 모음([FRD](../frd/account-login.md) §2-1 내 계정 화면)
 - **심사 위험**: 계정이 핵심 기능이 아닌 앱이 로그인을 강제하면 반려될 수 있음([App Review Guidelines 5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). 서버를 배포하기 전에는 스토어 빌드에 로그인이 나오지 않으므로, 대응은 서버 배포와 함께 정함 `[확인 필요]`
+  - 2026-12-04 심사용 데모 계정을 준비하기로 함. 담당 지민([결정](../../decisions/2026-12-04-submit-by-1215-presets.md))
 
 ## 4. 계정에 무엇이 남나
 
@@ -139,3 +140,4 @@ related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/
 - 로그인 필수 여부: 2026-11-20 회의에서 필수로 정함([결정](../../decisions/2026-11-20-crew-hold-login-required.md)). 처음 안건은 [안건](../../ideation/jminkkk/2026-11-17-meeting-agenda.md) §2 로그인 필수 여부
 - 건강 앱 기록을 크루원에게 보여 줄지: 2026-11-20 크루와 함께 보류. 처음 안건은 [안건](../../ideation/jminkkk/2026-11-17-meeting-agenda.md). 보여 주기로 하면 §4 기록 백업도 고침
 - 크루원에게 경로 공개 시 집·회사 위치 처리: 크루 PRD에서 결정. 백업한 기록을 그대로 쓰므로 이 PRD에도 영향
+- 서버를 어디에 띄울지: 2026-12-04 회의에서 최대한 무료로 가기로 함. 후보는 [회의 종합](../../meetings/2026-12-04/synthesis.md) §4 서버. 준비는 지민
