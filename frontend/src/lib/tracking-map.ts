@@ -25,8 +25,7 @@ export function mergeMapPage(previous: RunMapData, page: RunMapPage, now = Date.
 // Iterative Douglas–Peucker retains corners and both ends, within 2 metres.
 function simplify(points: RunPoint[]): RunPoint[] {
   if (points.length < 3) return points;
-  const latitude = points[0].latitude * Math.PI / 180;
-  const xy = points.map(p => ({ x: (p.longitude - points[0].longitude) * 111320 * Math.cos(latitude), y: (p.latitude - points[0].latitude) * 111320 }));
+  const xy = points.map(point => toLocal(points[0], point));
   const keep = new Set([0, points.length - 1]);
   const stack: [number, number][] = [[0, points.length - 1]];
   while (stack.length) {
@@ -53,20 +52,24 @@ export function mapSegments(points: RunPoint[]): RunPoint[][] {
   return segments.map(simplify);
 }
 
-// FRD: internal-run-tracking §1-2 러닝 지도
-// 지도 배경 없이 경로만 그린다(2026-12-05). 화면 하나 안에서는 위경도를 평면으로 펴도
-// 오차가 작아서, 처음 본 위치를 원점으로 동·남 방향 m 좌표로 바꿔 쓴다.
 // Fit-to-coordinates otherwise zooms a stationary GPS trace down to individual
 // buildings. Keep a street-level minimum for single points and very short runs.
 export function shortRouteRegion(points: RunPoint[]) {
   if (!points.length) return null;
   let south = Infinity, north = -Infinity, west = Infinity, east = -Infinity;
-  for (const p of points) { south = Math.min(south, p.latitude); north = Math.max(north, p.latitude); west = Math.min(west, p.longitude); east = Math.max(east, p.longitude); }
+  const origin = points[0].longitude;
+  for (const point of points) {
+    const offset = wrapLongitude(point.longitude - origin);
+    south = Math.min(south, point.latitude);
+    north = Math.max(north, point.latitude);
+    west = Math.min(west, offset);
+    east = Math.max(east, offset);
+  }
   const latitude = (south + north) / 2;
   const minimumLatitude = 0.003;
   const minimumLongitude = minimumLatitude / Math.max(0.1, Math.cos(latitude * Math.PI / 180));
   if (north - south > minimumLatitude || east - west > minimumLongitude) return null;
-  return { latitude, longitude: (west + east) / 2, latitudeDelta: Math.max(minimumLatitude, (north - south) * 1.5), longitudeDelta: Math.max(minimumLongitude, (east - west) * 1.5) };
+  return { latitude, longitude: wrapLongitude(origin + (west + east) / 2), latitudeDelta: Math.max(minimumLatitude, (north - south) * 1.5), longitudeDelta: Math.max(minimumLongitude, (east - west) * 1.5) };
 }
 
 export type LocalPoint = { x: number; y: number };
@@ -83,9 +86,16 @@ const FIT_MIN_SPAN_METERS = 330;
 const MIN_SPAN_METERS = 80;
 const MAX_SPAN_METERS = 40_000;
 
+function wrapLongitude(degrees: number) {
+  if (degrees > 180) return degrees - 360;
+  if (degrees < -180) return degrees + 360;
+  return degrees;
+}
+
+// 기준 위치에서 동쪽과 남쪽으로 떨어진 거리를 m로 나타낸다.
 export function toLocal(origin: MapOrigin, point: MapOrigin): LocalPoint {
   return {
-    x: (point.longitude - origin.longitude) * METERS_PER_DEGREE * Math.cos(origin.latitude * Math.PI / 180),
+    x: wrapLongitude(point.longitude - origin.longitude) * METERS_PER_DEGREE * Math.cos(origin.latitude * Math.PI / 180),
     y: (origin.latitude - point.latitude) * METERS_PER_DEGREE,
   };
 }
@@ -123,9 +133,11 @@ export function toScreen(camera: MapCamera, point: LocalPoint, width: number, he
   return { x: width / 2 + (point.x - camera.x) / camera.metersPerPixel, y: height / 2 + (point.y - camera.y) / camera.metersPerPixel };
 }
 
-const NICE_METERS = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000, 20_000];
-export function niceMeters(minimum: number) {
-  return NICE_METERS.find(meters => meters >= minimum) ?? NICE_METERS[NICE_METERS.length - 1];
+const SCALE_STEPS = [1, 2, 5, 10];
+function niceMeters(minimum: number) {
+  const magnitude = 10 ** Math.floor(Math.log10(Math.max(10, minimum)));
+  const step = SCALE_STEPS.find(value => value * magnitude >= minimum) ?? 10;
+  return step * magnitude;
 }
 /** 축척 막대. 화면에서 56pt 이상인 가장 짧은 딱 떨어지는 거리. */
 export function scaleBar(metersPerPixel: number) {

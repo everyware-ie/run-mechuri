@@ -106,3 +106,30 @@ test('route-only map: a long recording fits fully and can zoom back out to that 
   expect(zoomed.metersPerPixel).toBeCloseTo(fit.metersPerPixel / 2);
   expect(zoomCamera(zoomed, 0.5, 175, 115, 350, 230, fit.metersPerPixel)).toEqual(fit);
 });
+
+test('crossing the antimeridian in either direction keeps a short route at street scale', () => {
+  const west = p(-16.8, 179.9999);
+  const east = p(-16.8, -179.9999);
+  const bend = p(-16.7999, -179.99995);
+  const projected = toLocal(west, east);
+  expect(projected.x).toBeCloseTo(21.32, 1);
+  expect(toLocal(east, west).x).toBeCloseTo(-projected.x);
+
+  const route = [west, bend, east];
+  expect(mapSegments(route)).toEqual([route]);
+  const camera = fitCamera(route.map(point => toLocal(west, point)), 350, 230)!;
+  expect(camera.metersPerPixel * 230).toBeCloseTo(330);
+  expect(gridDots(camera, 350, 230).length).toBeLessThan(100);
+
+  const region = shortRouteRegion(route)!;
+  expect(Math.abs(region.longitude)).toBeCloseTo(180);
+  expect(region.longitudeDelta).toBeLessThan(0.004);
+});
+
+test('a very wide overview keeps its grid sparse at any fit scale', () => {
+  const camera = fitCamera([{ x: 0, y: 0 }, { x: 38_000_000, y: 0 }], 350, 230)!;
+  const dots = gridDots(camera, 350, 230);
+  expect(dots.length).toBeGreaterThan(0);
+  expect(dots.length).toBeLessThan(100);
+  expect(scaleBar(camera.metersPerPixel).width).toBeGreaterThanOrEqual(56);
+});

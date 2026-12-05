@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import MapView, { Marker, Polyline } from 'react-native-maps';
@@ -14,6 +14,7 @@ import {
 import type { RunPoint } from '../../modules/run-tracking/src/RunTracking';
 
 const GRID_DOT = 'rgba(237,241,245,0.1)';
+const TRANSIT_POINTS: NonNullable<ComponentProps<typeof MapView>['pointsOfInterestFilter']> = ['publicTransport'];
 
 type Props = {
   points: RunPoint[];
@@ -78,6 +79,7 @@ function VisibleRunMap({
 
 function MapContent({ display, ...props }: MapContentProps & { display: RunMapDisplay }) {
   const [follow, setFollow] = useState(true);
+  const [recenterCount, setRecenterCount] = useState(0);
   const routeOnly = display === 'route';
   const { overview, stale } = props;
 
@@ -85,11 +87,15 @@ function MapContent({ display, ...props }: MapContentProps & { display: RunMapDi
     {routeOnly ? (
       <RouteOnlyMap {...props} follow={follow} setFollow={setFollow} />
     ) : (
-      <AppleRunMap {...props} follow={follow} setFollow={setFollow} detailed={display === 'detailed'} />
+      <AppleRunMap {...props} follow={follow} setFollow={setFollow}
+        detailed={display === 'detailed'} recenterCount={recenterCount} />
     )}
     {stale ? <View style={mapUI.stale} pointerEvents="none"><Text style={mapUI.caption}>마지막 확인 위치</Text></View> : null}
     {!overview ? <Pressable accessibilityRole="button" accessibilityLabel="현재 위치로 돌아가기"
-      onPress={() => setFollow(true)} style={[mapUI.control, mapUI.recenter]}>
+      onPress={() => {
+        setFollow(true);
+        setRecenterCount(count => count + 1);
+      }} style={[mapUI.control, mapUI.recenter]}>
       <SymbolView name={follow ? 'location.fill' : 'location'} size={19} tintColor={follow ? Colors.accent : Colors.text} />
     </Pressable> : null}
   </>;
@@ -97,8 +103,8 @@ function MapContent({ display, ...props }: MapContentProps & { display: RunMapDi
 
 type RendererProps = MapContentProps & { follow: boolean; setFollow: (follow: boolean) => void };
 
-function AppleRunMap({ segments, start, end, position, center, overview, stale, follow, setFollow, detailed }:
-  RendererProps & { detailed: boolean }) {
+function AppleRunMap({ segments, start, end, position, center, overview, stale, follow, setFollow, detailed, recenterCount }:
+  RendererProps & { detailed: boolean; recenterCount: number }) {
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const fitted = useRef(false);
@@ -116,13 +122,14 @@ function AppleRunMap({ segments, start, end, position, center, overview, stale, 
     } else if (follow) {
       map.current?.animateCamera({ center: { latitude, longitude } }, { duration: 350 });
     }
-  }, [ready, overview, segments, follow, latitude, longitude]);
+  }, [ready, overview, segments, follow, latitude, longitude, recenterCount]);
 
   return <MapView ref={map} style={StyleSheet.absoluteFill} userInterfaceStyle="dark" mapType="standard"
     initialRegion={{ latitude, longitude, latitudeDelta: FOLLOW_LATITUDE_DELTA, longitudeDelta: FOLLOW_LATITUDE_DELTA }}
     showsUserLocation={false} showsMyLocationButton={false} showsCompass={false} rotateEnabled={false} pitchEnabled={false}
-    showsPointsOfInterests={detailed}
-    onMapReady={() => setReady(true)} onPanDrag={() => setFollow(false)} onTouchMove={() => setFollow(false)}
+    showsPointsOfInterests={detailed} pointsOfInterestFilter={detailed ? undefined : TRANSIT_POINTS}
+    onMapReady={() => setReady(true)} onPanDrag={() => setFollow(false)}
+    onTouchMove={() => setFollow(false)} onDoublePress={() => setFollow(false)}
     accessibilityLabel={overview ? '저장한 러닝 경로 지도' : '현재 위치와 러닝 경로 지도'}>
     {segments.map((segment, index) => segment.length > 1 ? <Polyline key={index} coordinates={segment}
       strokeColor={Colors.accent} strokeWidth={4} lineCap="round" lineJoin="round" /> : null)}
