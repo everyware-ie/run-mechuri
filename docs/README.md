@@ -14,6 +14,7 @@ docs/
 ├── topics/                # 주제별 종합
 ├── ops/                   # 운영
 ├── marketing/
+├── changes/               # 개선 기록 (as-is/to-be 패치 노트)
 └── product/features/      # 기능별 구현 노트 (코드 착수 후 생성 — FRD 원문 아님)
 ```
 
@@ -23,6 +24,7 @@ docs/
 |------------|----------|
 | **왜 이 제품인지, 어떤 아이디어가 나왔는지** | `meetings/2026-07-14/synthesis.md`, `topics/concept-candidates.md` |
 | **지금까지의 결정** | `decisions/index.md` |
+| **무엇이 어떻게 바뀌었나 (패치 노트)** | [`changes/`](changes/README.md). 쓰는 법은 [개선 기록 컨벤션](../.claude/conventions/change-history.md) |
 | **기능 명세 (FRD) - 구현 근거** | [`specs/frd/README.md`](specs/frd/README.md) - 6개 분할과 작성 순서. 경로 렌더링이 `draft` |
 | **제품 요구 문서 (PRD)** | `specs/prd/running-drawing-mvp.md` (러닝 드로잉 MVP, `draft`) |
 | **아이디어 원문 쌓기** | `ideation/<본인 닉네임>/` (`idea/<닉네임>` 브랜치에서) |
