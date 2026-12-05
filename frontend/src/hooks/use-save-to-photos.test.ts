@@ -6,9 +6,10 @@ import { useSaveToPhotos } from './use-save-to-photos';
 const permission = jest.fn();
 const nativeSave = jest.fn();
 const loadLibrary = jest.fn();
+const stillImage = jest.fn();
 let output: ReturnType<typeof useSaveToPhotos>;
 function Harness({ path }: { path?: string }) {
-  const value = useSaveToPhotos(path, loadLibrary);
+  const value = useSaveToPhotos(path, loadLibrary, stillImage);
   useEffect(() => { output = value; }, [value]);
   return null;
 }
@@ -24,6 +25,7 @@ beforeEach(async () => {
   permission.mockReset().mockResolvedValue({ status: 'granted' });
   nativeSave.mockReset().mockResolvedValue(undefined);
   loadLibrary.mockReset().mockResolvedValue({ requestPermissionsAsync: permission, saveToLibraryAsync: nativeSave });
+  stillImage.mockReset().mockResolvedValue('file:///still.jpg');
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   await act(async () => { renderer = create(createElement(Harness, { path: 'file:///clip.mp4' })); });
   mounted = true;
@@ -52,7 +54,7 @@ it('React 갱신 전 연속 탭과 권한 대기 중 재탭은 저장을 한 번
   expect(permission).toHaveBeenCalledWith(true);
   await act(async () => { job.resolve({ status: 'granted' }); await done; });
   expect(nativeSave.mock.calls).toEqual([['file:///clip.mp4']]);
-  expect(output.saveStatus).toBe('기기에 저장했어요');
+  expect(output.notice).toMatchObject({ kind: 'saved', format: 'video', thumbnail: 'file:///still.jpg' });
   expect(output.saving).toBe(false);
 });
 
@@ -71,21 +73,21 @@ it('권한 거부 시 저장하지 않고 허용 후 다시 시도할 수 있다
   permission.mockResolvedValueOnce({ status: 'denied' });
   await act(async () => { await output.saveToPhotos(); });
   expect(nativeSave).not.toHaveBeenCalled();
-  expect(output.saveStatus).toContain('권한');
+  expect(output.notice).toMatchObject({ kind: 'denied' });
   expect(output.saving).toBe(false);
   await act(async () => { await output.saveToPhotos(); });
   expect(nativeSave).toHaveBeenCalledTimes(1);
-  expect(output.saveStatus).toBe('기기에 저장했어요');
+  expect(output.notice).toMatchObject({ kind: 'saved' });
 });
 
 it.each(['load', 'permission', 'save'])('%s 단계의 오류도 안내하고 다시 시도할 수 있다', async (stage) => {
   (stage === 'load' ? loadLibrary : stage === 'permission' ? permission : nativeSave).mockRejectedValueOnce(new Error('native failed'));
   await act(async () => { await expect(output.saveToPhotos()).resolves.toBeUndefined(); });
-  expect(output.saveStatus).toContain('다시 시도');
+  expect(output.notice).toMatchObject({ kind: 'failed' });
   expect(output.saving).toBe(false);
   if (stage !== 'save') expect(nativeSave).not.toHaveBeenCalled();
   await act(async () => { await output.saveToPhotos(); });
-  expect(output.saveStatus).toBe('기기에 저장했어요');
+  expect(output.notice).toMatchObject({ kind: 'saved' });
 });
 
 it.each(['success', 'failure'])('화면을 떠난 뒤 늦은 %s은 UI를 갱신하지 않고 저장 처리는 마친다', async (outcome) => {
@@ -98,8 +100,37 @@ it.each(['success', 'failure'])('화면을 떠난 뒤 늦은 %s은 UI를 갱신�
     if (outcome === 'success') job.resolve(); else job.reject(new Error('late failed'));
     await expect(done).resolves.toBeUndefined();
   });
-  expect(output.saveStatus).toBeNull();
+  expect(output.notice).toBeNull();
   const oldCount = nativeSave.mock.calls.length;
   await output.saveToPhotos();
   expect(nativeSave).toHaveBeenCalledTimes(oldCount);
+});
+
+it('사진을 고르면 완성 장면 사진을 저장하고 같은 사진을 썸네일로 쓴다', async () => {
+  await act(async () => { await output.saveToPhotos('photo'); });
+  expect(stillImage).toHaveBeenCalledTimes(1);
+  expect(nativeSave.mock.calls).toEqual([['file:///still.jpg']]);
+  expect(output.notice).toMatchObject({ kind: 'saved', format: 'photo', thumbnail: 'file:///still.jpg' });
+});
+
+it('사진을 만들지 못하면 저장하지 않고 실패를 알린다', async () => {
+  stillImage.mockRejectedValueOnce(new Error('no frame'));
+  await act(async () => { await output.saveToPhotos('photo'); });
+  expect(nativeSave).not.toHaveBeenCalled();
+  expect(output.notice).toMatchObject({ kind: 'failed', format: 'photo' });
+});
+
+it('영상 저장은 썸네일을 못 만들어도 성공으로 알린다', async () => {
+  stillImage.mockRejectedValueOnce(new Error('no frame'));
+  await act(async () => { await output.saveToPhotos('video'); });
+  expect(nativeSave.mock.calls).toEqual([['file:///clip.mp4']]);
+  expect(output.notice).toMatchObject({ kind: 'saved', format: 'video' });
+  expect(output.notice?.thumbnail).toBeUndefined();
+});
+
+it('같은 결과가 이어져도 알림 key가 바뀌어 다시 뜬다', async () => {
+  await act(async () => { await output.saveToPhotos(); });
+  const first = output.notice?.key;
+  await act(async () => { await output.saveToPhotos(); });
+  expect(output.notice?.key).not.toBe(first);
 });

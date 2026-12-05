@@ -4,6 +4,7 @@
 export const Colors = {
   bg: '#0B0D10',
   bgCard: '#14181D',
+  bgToast: '#1B2027', // 토스트(common-rules §9). 카드보다 한 단계 밝아 화면 위에 떠 보인다
   text: '#EDF1F5',
   textMuted: '#7C8894',
   accent: '#FF5A2B',
