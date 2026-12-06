@@ -8,7 +8,7 @@ export type RunsByDay = Map<string, DayRuns>;
 export type CalendarCell = { day: number; key: string } | null;
 export type MonthStats = { days: number; distance: number; longest: number };
 export type WeekDayState = 'run' | 'rest' | 'today' | 'future';
-export type RecentWeek = { label: string; distance: number; days: { key: string; state: WeekDayState; date: Date }[] };
+export type RecentWeek = { key: string; label: string; distance: number; days: { key: string; state: WeekDayState; date: Date }[] };
 
 const pad = (value: number) => String(value).padStart(2, '0');
 export function dayKey(date: Date): string {
@@ -55,6 +55,24 @@ export function sundayOf(date: Date): Date {
   return start;
 }
 
+/** 달과 무관하게 일요일 기준으로 묶고, 달성한 주의 뛴 날짜를 순서대로 돌려준다. */
+export function achievedRunWeeks(runs: RunsByDay, now: Date): ReadonlyMap<string, readonly string[]> {
+  const today = dayKey(now);
+  const daysByWeek = new Map<string, string[]>();
+  for (const date of runs.keys()) {
+    if (date > today) continue;
+    const week = dayKey(sundayOf(new Date(`${date}T12:00:00`)));
+    const days = daysByWeek.get(week);
+    if (days) days.push(date);
+    else daysByWeek.set(week, [date]);
+  }
+  const achieved = new Map<string, readonly string[]>();
+  for (const [week, days] of daysByWeek) {
+    if (days.length >= 4) achieved.set(week, days.sort());
+  }
+  return achieved;
+}
+
 const WEEK_LABELS = ['이번 주', '지난주', '2주 전', '3주 전'];
 /** 이번 주부터 3주 전까지. */
 export function recentWeeks(runs: RunsByDay, now: Date): RecentWeek[] {
@@ -71,7 +89,7 @@ export function recentWeeks(runs: RunsByDay, now: Date): RecentWeek[] {
       const state: WeekDayState = entry ? 'run' : key === today ? 'today' : key > today ? 'future' : 'rest';
       return { key, state, date };
     });
-    return { label, distance, days };
+    return { key: dayKey(sunday), label, distance, days };
   });
 }
 
