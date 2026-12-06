@@ -1,14 +1,16 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { cancelAnimation, Easing, ReduceMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomToast } from '@/components/toast';
 import { useQuailToast } from '@/hooks/use-quail-toast';
 import { DiaryMarkerIcon } from '@/components/diary-marker';
+import { DiaryStrideMarker, DIARY_STRIDE_DURATION_MS } from '@/components/diary-stride-marker';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { formatClock, formatDuration, formatKm, groupRunsByDay, monthCells, monthStats, recentWeeks, type DayRun, type RunsByDay } from '@/lib/diary';
-import { DEFAULT_DIARY_MARKER, loadDiaryMarker, saveDiaryMarker, type DiaryMarker } from '@/lib/diary-marker-store';
+import { achievedRunWeeks, dayKey, formatClock, formatDuration, formatKm, groupRunsByDay, monthCells, monthStats, recentWeeks, sundayOf, type DayRun, type RunsByDay } from '@/lib/diary';
+import { DEFAULT_DIARY_MARKER, loadCelebratedDiaryWeek, loadDiaryMarker, saveCelebratedDiaryWeek, saveDiaryMarker, type DiaryMarker } from '@/lib/diary-marker-store';
 import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
 
 // FRD: docs/specs/frd/diary.md. 일요일에 한 주가 시작한다.
@@ -20,30 +22,127 @@ const MARKER_NAMES: Record<DiaryMarker, string> = { quail: '메추리', person: 
 
 export default function DiaryScreen() {
   const quail = useQuailToast();
+  const isFocused = useIsFocused();
   const [runs, setRuns] = useState<RunsByDay>(new Map());
   const [marker, setMarker] = useState<DiaryMarker>(DEFAULT_DIARY_MARKER);
   const [draft, setDraft] = useState<DiaryMarker | null>(null);
   const [now, setNow] = useState(() => new Date());
   const [offset, setOffset] = useState(0);
   const [picked, setPicked] = useState<{ title: string; runs: DayRun[] } | null>(null);
+  const [dismissingSheet, setDismissingSheet] = useState(false);
+  const [pendingWeek, setPendingWeek] = useState<string | null>(null);
+  const [playingWeek, setPlayingWeek] = useState<string | null>(null);
+  const celebratedWeek = useRef<string | null | undefined>(undefined);
+  const strideElapsed = useSharedValue(0);
+  const scrollView = useRef<ScrollView>(null);
+  const calendarWeekRow = useRef<View>(null);
+  const recentWeekRow = useRef<View>(null);
+  const visibilityRequest = useRef(0);
+  const invalidateVisibilityCheck = useCallback(() => { visibilityRequest.current++; }, []);
 
   useFocusEffect(useCallback(() => {
     let alive = true;
+    let request = 0;
     // 보던 달은 유지한다. 상세에서 돌아와도 이번 달로 튀지 않는다.
-    setNow(new Date());
-    void loadDiaryMarker().then(value => { if (alive) setMarker(value); });
-    if (trackingEnabled) {
-      Tracking!.records().then(result => { if (alive) setRuns(groupRunsByDay(result.records)); }).catch(() => { /* 마지막으로 읽은 기록을 유지한다. */ });
+    const markerReady = loadDiaryMarker().then(value => { if (alive) setMarker(value); });
+
+    function refresh() {
+      const readAt = new Date();
+      setNow(readAt);
+      if (!trackingEnabled) return;
+      const currentRequest = ++request;
+      void Tracking!.records().then(async result => {
+        if (!alive || currentRequest !== request) return;
+        const grouped = groupRunsByDay(result.records);
+        setRuns(grouped);
+        const achieved = achievedRunWeeks(grouped, readAt);
+        const currentWeek = sundayOf(readAt);
+        const previousWeek = new Date(currentWeek.getFullYear(), currentWeek.getMonth(), currentWeek.getDate() - 7);
+        const latest = [dayKey(currentWeek), dayKey(previousWeek)].find(key => achieved.has(key));
+        if (!latest) {
+          setPendingWeek(null);
+          return;
+        }
+
+        const [seen] = await Promise.all([
+          celebratedWeek.current === undefined ? loadCelebratedDiaryWeek() : celebratedWeek.current,
+          markerReady,
+        ]);
+        if (!alive || currentRequest !== request || AppState.currentState !== 'active') return;
+        celebratedWeek.current = seen;
+        setPendingWeek(!seen || latest > seen ? latest : null);
+      }).catch(() => { /* 마지막으로 읽은 기록을 유지한다. */ });
     }
-    return () => { alive = false; };
-  }, []));
+
+    refresh();
+    const appStateListener = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+      else {
+        request++;
+        invalidateVisibilityCheck();
+        setPendingWeek(null);
+        setPlayingWeek(null);
+      }
+    });
+    return () => {
+      alive = false;
+      appStateListener.remove();
+      invalidateVisibilityCheck();
+      setPendingWeek(null);
+      setPlayingWeek(null);
+    };
+  }, [invalidateVisibilityCheck]));
+
+  useEffect(() => {
+    if (!playingWeek) return;
+    strideElapsed.set(0);
+    strideElapsed.set(withTiming(DIARY_STRIDE_DURATION_MS, {
+      duration: DIARY_STRIDE_DURATION_MS,
+      easing: Easing.linear,
+      reduceMotion: ReduceMotion.System,
+    }));
+    const timeout = setTimeout(() => setPlayingWeek(null), DIARY_STRIDE_DURATION_MS);
+    return () => {
+      cancelAnimation(strideElapsed);
+      clearTimeout(timeout);
+    };
+  }, [playingWeek, strideElapsed]);
 
   const shown = new Date(now.getFullYear(), now.getMonth() + offset, 1);
   const year = shown.getFullYear(), month = shown.getMonth();
+  const sheetObscuresDiary = draft !== null || picked !== null || dismissingSheet;
+  const checkVisibleWeek = useCallback(() => {
+    if (!pendingWeek || !isFocused || sheetObscuresDiary || AppState.currentState !== 'active') return;
+    const currentRequest = ++visibilityRequest.current;
+    scrollView.current?.getNativeScrollRef()?.measureInWindow((_x, top, _width, height) => {
+      if (currentRequest !== visibilityRequest.current || height <= 0) return;
+      for (const row of [calendarWeekRow.current, recentWeekRow.current]) {
+        row?.measureInWindow((_rowX, rowTop, _rowWidth, rowHeight) => {
+          if (currentRequest !== visibilityRequest.current || AppState.currentState !== 'active') return;
+          if (rowHeight <= 0 || rowTop < top || rowTop + rowHeight > top + height) return;
+          if (celebratedWeek.current && pendingWeek <= celebratedWeek.current) return;
+          celebratedWeek.current = pendingWeek;
+          setPendingWeek(null);
+          setPlayingWeek(pendingWeek);
+          void saveCelebratedDiaryWeek(pendingWeek).catch(() => { /* 이번 실행에서는 본 주를 기억한다. */ });
+        });
+      }
+    });
+  }, [pendingWeek, isFocused, sheetObscuresDiary]);
+
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(checkVisibleWeek);
+    return () => {
+      cancelAnimationFrame(frame);
+      invalidateVisibilityCheck();
+    };
+  }, [checkVisibleWeek, invalidateVisibilityCheck, year, month]);
+
   const cells = useMemo(() => monthCells(year, month), [year, month]);
   const stats = useMemo(() => monthStats(runs, year, month), [runs, year, month]);
   const weeks = useMemo(() => recentWeeks(runs, now), [runs, now]);
-  const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const achieved = useMemo(() => achievedRunWeeks(runs, now), [runs, now]);
+  const todayKey = dayKey(now);
   const rows: (typeof cells)[] = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
 
@@ -54,9 +153,18 @@ export default function DiaryScreen() {
     if (entry.runs.length === 1) { router.push(`/internal-run/${entry.runs[0].id}`); return; }
     setPicked({ title: `${date.getMonth() + 1}월 ${date.getDate()}일`, runs: entry.runs });
   };
-  const openRun = (id: string) => { setPicked(null); router.push(`/internal-run/${id}`); };
+  const closeRunSheet = () => {
+    setDismissingSheet(Platform.OS === 'ios');
+    setPicked(null);
+  };
+  const openRun = (id: string) => { closeRunSheet(); router.push(`/internal-run/${id}`); };
 
-  const closeMarkerSheet = () => { quail.clear(); setDraft(null); };
+  const closeMarkerSheet = () => {
+    setDismissingSheet(Platform.OS === 'ios');
+    quail.clear();
+    setDraft(null);
+  };
+  const onSheetDismissed = () => setDismissingSheet(false);
 
   // `완료`를 눌러야만 저장한다. 그냥 닫으면 이전 선택을 유지한다.
   const confirm = () => {
@@ -65,7 +173,8 @@ export default function DiaryScreen() {
   };
 
   return <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={scrollView} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}
+      onLayout={checkVisibleWeek} onScroll={pendingWeek && !sheetObscuresDiary ? checkVisibleWeek : undefined} scrollEventThrottle={64}>
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">다이어리</Text>
         <Pressable onPress={() => setDraft(marker)} hitSlop={8} style={styles.iconButton} accessibilityRole="button" accessibilityLabel="달력 아이콘 바꾸기">
@@ -92,21 +201,36 @@ export default function DiaryScreen() {
           </Pressable>
         </View>
         <View style={styles.weekRow}>{WEEKDAYS.map((name, column) => <Text key={name} style={[styles.weekday, weekendColor(column) && { color: weekendColor(column) }]}>{name}</Text>)}</View>
-        {rows.map((row, index) => <View key={index} style={styles.weekRow}>
-          {Array.from({ length: 7 }, (_, column) => {
-            const cell = row[column] ?? null;
-            if (!cell) return <View key={column} style={styles.cellSlot} />;
-            const entry = runs.get(cell.key);
-            const today = cell.key === todayKey;
-            const label = entry ? `${month + 1}월 ${cell.day}일, 러닝 ${formatKm(entry.distance)}` : today ? `${month + 1}월 ${cell.day}일, 오늘` : `${month + 1}월 ${cell.day}일, 쉬는 날`;
-            return <View key={column} style={styles.cellSlot}><Pressable disabled={!entry} onPress={() => openDay(cell.key, new Date(year, month, cell.day))} accessibilityRole={entry ? 'button' : undefined} accessibilityLabel={label} style={[styles.cell, weekendColor(column) && styles.cellWeekend]}>
-              <View style={today ? styles.todayCircle : styles.dayBox}>
-                <Text style={[styles.dayText, entry ? styles.dayRun : styles.dayRest, today && styles.dayToday]}>{cell.day}</Text>
-              </View>
-              {entry ? <View style={styles.glow}><DiaryMarkerIcon marker={marker} size={24} /></View> : null}
-            </Pressable></View>;
-          })}
-        </View>)}
+        {rows.map((row, index) => {
+          const first = row.find(cell => cell !== null);
+          const weekKey = dayKey(sundayOf(new Date(year, month, first?.day ?? 1)));
+          const strideDays = achieved.get(weekKey);
+          const motion = playingWeek === weekKey ? strideElapsed : undefined;
+          const awaitingPlayback = pendingWeek === weekKey && row.some(cell => cell && strideDays?.includes(cell.key));
+          return <View key={index} style={styles.weekRow} ref={awaitingPlayback ? calendarWeekRow : undefined}
+            onLayout={awaitingPlayback ? checkVisibleWeek : undefined} collapsable={awaitingPlayback ? false : undefined}>
+            {Array.from({ length: 7 }, (_, column) => {
+              const cell = row[column] ?? null;
+              if (!cell) return <View key={column} style={styles.cellSlot} />;
+              const entry = runs.get(cell.key);
+              const today = cell.key === todayKey;
+              const order = strideDays?.indexOf(cell.key) ?? -1;
+              const label = entry ? `${month + 1}월 ${cell.day}일, 러닝 ${formatKm(entry.distance)}` : today ? `${month + 1}월 ${cell.day}일, 오늘` : `${month + 1}월 ${cell.day}일, 쉬는 날`;
+              return <View key={column} style={styles.cellSlot}>
+                <Pressable disabled={!entry} onPress={() => openDay(cell.key, new Date(year, month, cell.day))} accessibilityRole={entry ? 'button' : undefined} accessibilityLabel={label} style={[styles.cell, weekendColor(column) && styles.cellWeekend]}>
+                  <View style={today ? styles.todayCircle : styles.dayBox}>
+                    <Text style={[styles.dayText, entry ? styles.dayRun : styles.dayRest, today && styles.dayToday]}>{cell.day}</Text>
+                  </View>
+                  {entry ? <View style={styles.glow}>
+                    {order >= 0
+                      ? <DiaryStrideMarker marker={marker} size={24} order={order} elapsed={motion} />
+                      : <DiaryMarkerIcon marker={marker} size={24} />}
+                  </View> : null}
+                </Pressable>
+              </View>;
+            })}
+          </View>;
+        })}
       </View>
 
       <View style={[styles.card, styles.weeks]}>
@@ -116,22 +240,33 @@ export default function DiaryScreen() {
           <View style={styles.weekDays}>{WEEKDAYS.map((name, column) => <Text key={name} style={[styles.weekdaySmall, weekendColor(column) && { color: weekendColor(column) }]}>{name}</Text>)}</View>
           <View style={styles.weekKm} />
         </View>
-        {weeks.map(week => <View key={week.label} style={styles.weekLine}>
-          <Text style={styles.weekLabel}>{week.label}</Text>
-          <View style={styles.weekDays}>
-            {week.days.map(day => <Pressable key={day.key} style={styles.weekDay} disabled={day.state !== 'run'} onPress={() => openDay(day.key, day.date)}
-              accessibilityRole={day.state === 'run' ? 'button' : undefined} accessibilityLabel={`${day.date.getMonth() + 1}월 ${day.date.getDate()}일, ${day.state === 'run' ? '러닝' : day.state === 'today' ? '오늘' : day.state === 'future' ? '아직 오지 않음' : '쉬는 날'}`}>
-              {day.state === 'run' ? <DiaryMarkerIcon marker={marker} size={22} />
-                : day.state === 'today' ? <View style={styles.todayRing} />
-                  : day.state === 'future' ? <View style={styles.futureDot} /> : <View style={styles.restRing} />}
-            </Pressable>)}
-          </View>
-          <Text style={styles.weekKm}>{formatKm(week.distance)}</Text>
-        </View>)}
+        {weeks.map(week => {
+          const strideDays = achieved.get(week.key);
+          const motion = playingWeek === week.key ? strideElapsed : undefined;
+          const awaitingPlayback = pendingWeek === week.key && strideDays !== undefined;
+          return <View key={week.key} style={styles.weekLine} ref={awaitingPlayback ? recentWeekRow : undefined}
+            onLayout={awaitingPlayback ? checkVisibleWeek : undefined} collapsable={awaitingPlayback ? false : undefined}>
+            {strideDays ? <View pointerEvents="none" style={styles.weekAchieved} /> : null}
+            <Text style={styles.weekLabel} accessibilityLabel={strideDays ? `${week.label}, 주간 러닝 달성` : undefined}>{week.label}</Text>
+            <View style={styles.weekDays}>
+              {week.days.map(day => {
+                const order = strideDays?.indexOf(day.key) ?? -1;
+                return <Pressable key={day.key} style={styles.weekDay} disabled={day.state !== 'run'} onPress={() => openDay(day.key, day.date)}
+                  accessibilityRole={day.state === 'run' ? 'button' : undefined} accessibilityLabel={`${day.date.getMonth() + 1}월 ${day.date.getDate()}일, ${day.state === 'run' ? '러닝' : day.state === 'today' ? '오늘' : day.state === 'future' ? '아직 오지 않음' : '쉬는 날'}`}>
+                  {order >= 0 ? <DiaryStrideMarker marker={marker} size={22} order={order} elapsed={motion} />
+                    : day.state === 'run' ? <DiaryMarkerIcon marker={marker} size={22} />
+                      : day.state === 'today' ? <View style={styles.todayRing} />
+                        : day.state === 'future' ? <View style={styles.futureDot} /> : <View style={styles.restRing} />}
+                </Pressable>;
+              })}
+            </View>
+            <Text style={styles.weekKm}>{formatKm(week.distance)}</Text>
+          </View>;
+        })}
       </View>
     </ScrollView>
 
-    <Modal visible={draft !== null} transparent animationType="slide" onRequestClose={closeMarkerSheet}>
+    <Modal visible={draft !== null} transparent animationType="slide" onRequestClose={closeMarkerSheet} onDismiss={onSheetDismissed}>
       <Pressable style={styles.backdrop} onPress={closeMarkerSheet} accessibilityLabel="닫기" />
       <View style={styles.sheet}>
         <View style={styles.handle} />
@@ -165,8 +300,8 @@ export default function DiaryScreen() {
       <BottomToast toast={quail.toast} onHide={quail.hide} bottomOffset={DONE_HEIGHT} />
     </Modal>
 
-    <Modal visible={picked !== null} transparent animationType="slide" onRequestClose={() => setPicked(null)}>
-      <Pressable style={styles.backdrop} onPress={() => setPicked(null)} accessibilityLabel="닫기" />
+    <Modal visible={picked !== null} transparent animationType="slide" onRequestClose={closeRunSheet} onDismiss={onSheetDismissed}>
+      <Pressable style={styles.backdrop} onPress={closeRunSheet} accessibilityLabel="닫기" />
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <Text style={styles.sheetTitle}>{picked?.title} 러닝</Text>
@@ -219,6 +354,7 @@ const styles = StyleSheet.create({
   weeks: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
   cardTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 14, marginBottom: 6 },
   weekLine: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 },
+  weekAchieved: { position: 'absolute', left: -8, right: -8, top: 2, bottom: 2, borderWidth: 1, borderColor: 'rgba(255,90,43,0.28)', borderRadius: 8 },
   weekLabel: { width: 52, color: Colors.text, fontFamily: Fonts.sans, fontSize: 12 },
   weekDays: { flex: 1, flexDirection: 'row' },
   weekdaySmall: { flex: 1, textAlign: 'center', color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 },
