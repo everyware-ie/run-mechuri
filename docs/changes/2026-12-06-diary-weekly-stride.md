@@ -29,4 +29,4 @@ date: 2026-12-06
 
 iPhone 17 Pro 시뮬레이터의 Release 빌드에서 같은 가상 러닝 기록으로 비교했습니다. 나흘째 기록이 들어올 때 시트가 열려 있거나 해당 줄이 화면 밖에 있으면, 화면에 보인 뒤에 효과가 시작되는지를 확인했습니다.
 
-[다이어리 FRD 3절 최근 4주](../specs/frd/diary.md#주간-달성) · [구현 노트](../product/features/diary.md)
+[다이어리 FRD 3절 최근 4주](../specs/frd/diary.md#주간-달성) · [구현 노트](../product/features/diary.md) · [PR #158](https://github.com/everyware-ie/run-mechuri/pull/158)
