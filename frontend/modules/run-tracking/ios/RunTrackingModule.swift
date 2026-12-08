@@ -62,6 +62,8 @@ public final class RunTrackingModule: Module {
     AsyncFunction("recover") { (id: String) throws in try TrackingManager.shared.recover(id) }.runOnQueue(.main)
     AsyncFunction("records") { () throws -> [String: Any] in try TrackingManager.shared.records() }.runOnQueue(.main)
     AsyncFunction("detail") { (id: String) throws -> [String: Any] in try TrackingManager.shared.detail(id) }.runOnQueue(.main)
+    // 목록 썸네일은 기록마다 원본을 다시 읽어야 해서 메인 큐 밖(기본 큐)에서 돈다.
+    AsyncFunction("routeShape") { (id: String, maxPoints: Int) throws -> [[Double]] in try TrackingManager.shared.routeShape(id, maxPoints: maxPoints) }
     AsyncFunction("deleteRecord") { (id: String) throws in try TrackingManager.shared.delete(id) }.runOnQueue(.main)
     AsyncFunction("feedback") { (id: String, text: String) throws in try TrackingManager.shared.feedback(id, text: text) }.runOnQueue(.main)
     AsyncFunction("connectWatch") { () throws in try TrackingManager.shared.connectWatch() }.runOnQueue(.main)

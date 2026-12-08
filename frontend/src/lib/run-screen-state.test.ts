@@ -26,6 +26,7 @@ const snapshot = { summary: null, phase: 'idle', locationPermission: 0, preciseL
 let renderer: ReactTestRenderer;
 let listener: (status: AppStateStatus) => void;
 const text = () => renderer.root.findAllByType(Text).map(node => node.props.children).flat().join(' ');
+const labelled = (label: string) => renderer.root.findAll(node => node.props.accessibilityLabel === label).length > 0;
 beforeEach(() => {
   jest.clearAllMocks(); jest.useFakeTimers();
   delete Tracking!.finishRun;
@@ -63,11 +64,34 @@ test('new runs only read HealthKit and expose no heart source options', async ()
   await act(async () => { renderer = create(createElement(RunScreen)); });
   expect(renderer.root.findAll(node => node.props.accessibilityRole === 'radio')).toHaveLength(0);
   expect(text()).not.toContain('Runary 워치 직접 측정');
-  expect(text()).toContain('Apple Watch');
-  expect(text()).toContain('연동 꺼짐');
+  expect(labelled('워치, 꺼짐')).toBe(true);
   const start = renderer.root.findAllByType(RunAction).find(node => node.props.title === '러닝 시작')!;
   await act(async () => { start.props.onPress(); });
   expect(Tracking!.startWithHeartSource).toHaveBeenCalledWith('health');
+});
+
+test('GPS reads as a problem only after location was refused, not before it was asked', async () => {
+  state.mockResolvedValue(snapshot);
+  await act(async () => { renderer = create(createElement(RunScreen)); });
+  expect(labelled('GPS, 시작하면 연결')).toBe(true);
+  await act(async () => renderer.unmount());
+  state.mockResolvedValue({ ...snapshot, locationPermission: 2 });
+  await act(async () => { renderer = create(createElement(RunScreen)); });
+  expect(labelled('GPS, 권한 필요')).toBe(true);
+});
+
+test('finishing a run started from the records brings the run tab back to the measure tab', async () => {
+  state.mockResolvedValue(snapshot);
+  await act(async () => { renderer = create(createElement(RunScreen)); });
+  const tabs = () => renderer.root.findAll(node => node.props.accessibilityRole === 'tab' && typeof node.props.onPress === 'function' && typeof node.type !== 'string');
+  await act(async () => { tabs()[1].props.onPress(); });
+  expect(tabs()[1].props.accessibilityState).toEqual({ selected: true });
+  state.mockResolvedValue({ ...snapshot, summary: { id: 'run', status: 'running', heartSource: 'health', watchEnabled: false, duration: 0, distance: 0 } });
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(tabs()).toHaveLength(0);
+  state.mockResolvedValue(snapshot);
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(tabs()[0].props.accessibilityState).toEqual({ selected: true });
 });
 
 test('HealthKit runs show Watch installation needs without requiring manual reconnect or direct collection', async () => {
