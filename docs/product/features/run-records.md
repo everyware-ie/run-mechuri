@@ -5,6 +5,7 @@
 - QA: [QA 기록](../../ops/qa-log.md) 2026-11-20 "Runary로 측정한 기록의 상세 화면으로 가는 길이 없음"
 - 시안: [측정 기록 가는 길 시안](https://claude.ai/artifact/Jp9hydeW5rhZMNVjPhjb2i)의 "한 화면으로 이어 보기"
 - 개선 기록: [2026-12-07 러닝 탭에 기록 이어 붙이기](../../changes/2026-12-07-run-tab-records.md)
+- PR: [#159](https://github.com/everyware-ie/run-mechuri/pull/159)
 - 구현 상태: 구현 완료 (2026-12-07). FRD 개정은 2026-12-07 현수 확인. 코드 리뷰와 시뮬레이터 테스트에서 나온 것을 고침 (2026-12-08)
 
 ## 구현 노트

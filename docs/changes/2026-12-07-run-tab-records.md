@@ -41,4 +41,4 @@ date: 2026-12-07
 - 기록이 두 개뿐이라 이어서 불러오기, 앞 달·작년 비교는 테스트로 확인했다
 - 2026-12-08 코드 리뷰 뒤 다시 확인: "기록"을 누르면 탭이 바로 바뀌는지(화면 녹화), 기록을 보다가 시작한 러닝을 끝내면 "측정"으로 돌아오는지, GPS 준비 지연 안내가 생겨도 보던 기록이 밀리지 않는지, 거리 0인 기록이 기간 평균 페이스를 늦추지 않는지
 
-근거: [자체 러닝 측정 FRD](../specs/frd/internal-run-tracking.md) §1-3 러닝 탭의 측정과 기록 · 구현 노트: [러닝 탭의 측정과 기록](../product/features/run-records.md) · PR: 올린 뒤 채움
+근거: [자체 러닝 측정 FRD](../specs/frd/internal-run-tracking.md) §1-3 러닝 탭의 측정과 기록 · 구현 노트: [러닝 탭의 측정과 기록](../product/features/run-records.md) · PR: [#159](https://github.com/everyware-ie/run-mechuri/pull/159)
