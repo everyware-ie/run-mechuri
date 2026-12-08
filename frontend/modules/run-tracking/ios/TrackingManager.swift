@@ -720,6 +720,24 @@ final class TrackingManager: NSObject, CLLocationManagerDelegate, WCSessionDeleg
     let summary = e.summary(at: snapshotAt)
     return ["summary": json(summary), "points": json(e.points), "heartChart": trackingHeartChart(e.hearts, summary: summary), "healthExport": healthExport.state(id)]
   }
+  // 러닝 탭 기록 목록의 작은 경로 모양(FRD: internal-run-tracking §1-3 러닝 탭의 측정과 기록).
+  // 메인 큐 밖에서 부른다. 저장소와 진행 중인 기록 id만 메인에서 읽고, 끝난 기록의
+  // 원본을 읽어 좌표를 maxPoints개 안팎으로 줄여 [위도, 경도, 구간]으로 돌려준다.
+  func routeShape(_ id: String, maxPoints: Int) throws -> [[Double]] {
+    let (store, live) = Thread.isMainThread ? (self.store, engine?.id) : DispatchQueue.main.sync { (self.store, self.engine?.id) }
+    guard Self.enabled else { throw problem("내부 측정은 팀 테스트 빌드에서만 사용할 수 있어요.") }
+    guard let store else { throw problem("저장 공간을 확인해 주세요.") }
+    guard id != live else { return [] }
+    let points = try store.load(id).points
+    let step = max(1, Int((Double(points.count) / Double(max(2, maxPoints))).rounded(.up)))
+    var shape: [[Double]] = []
+    for (index, point) in points.enumerated() {
+      // 구간의 처음과 끝은 남겨서 끊긴 곳을 잇지 않는다.
+      let edge = index == 0 || index == points.count - 1 || points[index - 1].segment != point.segment || points[index + 1].segment != point.segment
+      if edge || index % step == 0 { shape.append([point.latitude, point.longitude, Double(point.segment)]) }
+    }
+    return shape
+  }
   func delete(_ id: String) throws {
     try requireEnabled()
     guard engine?.id != id else { throw problem("진행 중인 기록을 먼저 종료해 주세요.") }

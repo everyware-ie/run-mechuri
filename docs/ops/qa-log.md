@@ -3,7 +3,7 @@ title: 내부 테스트 QA 기록
 product: running
 type: ops
 status: draft
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # 내부 테스트 QA 기록
@@ -25,7 +25,8 @@ updated: 2026-12-05
 
 - 아이디어: 러닝 탭 안에 "측정 | 기록" 탭을 둠
 - 하단 탭 구성을 바꾸는 일이라 [하단 탭 FRD](../specs/frd/home-running-tabs.md)부터 고쳐야 함
-- 상태: 회의에서 정하지 않음
+- 그 사이 다이어리에서 뛴 날을 누르면 측정 상세로 가는 길이 생김. 러닝 탭의 접힌 "최근 러닝"은 잘 안 보임
+- 상태: 정함(2026-12-07, 현수). 러닝 탭 준비 화면 아래에 기록을 이어 붙이고 위의 "측정 | 기록" 탭으로 오감([결정](../decisions/2026-12-07-run-tab-records.md), [측정 FRD](../specs/frd/internal-run-tracking.md) §1-3 러닝 탭의 측정과 기록). 고침(2026-12-07). [개선 기록](../changes/2026-12-07-run-tab-records.md)
 
 ## 2026-11-19: 지인 사용 피드백
 
