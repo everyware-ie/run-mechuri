@@ -2,20 +2,21 @@ import { Image } from 'expo-image';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions,
+  ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions,
+  type LayoutChangeEvent, type GestureResponderEvent,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { StatBar, StatBlock } from '@/components/drawing-stat';
+import { CellFace } from '@/components/drawing-board';
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { fetchMe, getSavedToken } from '@/lib/account';
 import {
-  DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, STAT_SIZES, STAT_STYLES, cellRects, errorText, fillCell, formatCellStats, isThisWeek, thinPoints,
-  uploadCellPhoto, visibleRegion, type Layout,
+  DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, cellRects, clampRouteScale, defaultBackgroundIndex,
+  drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type DrawingPoint, type Layout,
 } from '@/lib/drawing';
 import { mergeRunRecords, runaryRecord, runaryRecordID, runaryTrack } from '@/lib/runary-records';
 import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
@@ -28,7 +29,7 @@ import type { RunRecord, Track } from '../../../modules/health-kit-bridge/src/He
 type Photo = { uri: string; width: number; height: number };
 
 export default function PickScreen() {
-  const { id, slot, layout } = useLocalSearchParams<{ id: string; slot: string; layout?: Layout }>();
+  const { id, slot } = useLocalSearchParams<{ id: string; slot: string; layout?: Layout }>();
   const slotNo = Number(slot);
   const { width: screenWidth } = useWindowDimensions();
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
@@ -38,6 +39,8 @@ export default function PickScreen() {
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [crop, setCrop] = useState({ x: 0.5, y: 0.5 });
   const [stat, setStat] = useState(DEFAULT_STAT);
+  // 고른 기록의 경로. 미리보기와 올리기에 쓴다
+  const [loaded, setLoaded] = useState<{ id: string; points: DrawingPoint[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // 칸은 올렸는데 사진만 실패했을 때 다시 시도하면 사진만 올린다
@@ -80,6 +83,17 @@ export default function PickScreen() {
     return HealthKitBridge.getRoute(run.id);
   };
 
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    track(selected).then((t) => {
+      if (alive) setLoaded({ id: selected.id, points: thinPoints(drawingPointsOf(t.coordinates)) });
+    }).catch(() => { if (alive) setLoaded({ id: selected.id, points: [] }); });
+    return () => { alive = false; };
+  }, [selected]);
+  // 다른 기록을 고른 직후에는 이전 기록의 경로를 쓰지 않는다
+  const points = selected && loaded?.id === selected.id ? loaded.points : null;
+
   const submit = async () => {
     if (!selected || busy) return;
     const trimmed = name.trim();
@@ -88,14 +102,13 @@ export default function PickScreen() {
     setBusy(true); setError('');
     try {
       if (!cellSaved) {
-        const t = await track(selected);
-        const points = thinPoints(t.coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude })));
+        const route = points && points.length > 1 ? points : thinPoints(drawingPointsOf((await track(selected)).coordinates));
         await fillCell(id, slotNo, {
-          name: trimmed, background, ...stat,
+          name: trimmed, background, ...stat, caption: stat.caption.trim(),
           ...(background === PHOTO_BACKGROUND ? { cropX: crop.x, cropY: crop.y } : {}),
           record: {
             startedAt: Math.floor(Date.parse(selected.date) / 1000), durationSeconds: selected.durationSeconds,
-            distanceMeters: selected.distanceMeters, points,
+            distanceMeters: selected.distanceMeters, points: route,
           },
         });
         setCellSaved(true);
@@ -110,14 +123,38 @@ export default function PickScreen() {
 
   const confirmCancel = () => router.back();
   const previewWidth = screenWidth - Spacing.md * 2;
-  const previewBox = 180;
-  const window = photo && layout
-    ? visibleRegion(photo, cellRects(layout)[slotNo] ?? cellRects('GRID_2X2')[0], crop.x, crop.y) : null;
+  const previewHeight = previewWidth * cellRects('ROWS_4')[0].height / FRAME.width;
+  const rect = cellRects('ROWS_4')[slotNo] ?? cellRects('ROWS_4')[0];
+  const window = photo ? visibleRegion(photo, rect, crop.x, crop.y) : null;
+  // 미리보기 칸의 배경. 판 화면과 같은 방식으로 자른다
+  const bgIndex = defaultBackgroundIndex(background);
+  const frameScale = previewWidth / FRAME.width;
+  const photoScale = photo ? Math.max(FRAME.width / photo.width, FRAME.height / photo.height) * frameScale : 1;
+  const previewBackground = bgIndex >= 0
+    ? <Image source={DRAWING_BACKGROUNDS[bgIndex].image} style={StyleSheet.absoluteFill} contentFit="cover" />
+    : photo && window
+      ? <Image source={{ uri: photo.uri }} contentFit="fill"
+          style={{ position: 'absolute', left: -window.x * photoScale, top: -window.y * photoScale, width: photo.width * photoScale, height: photo.height * photoScale }} />
+      : null;
 
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader title="내 칸 채우기" onBack={confirmCancel} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <Text style={styles.note}>칸을 눌러 이름과 한 줄 글을 바로 써요.</Text>
+        {selected && points && points.length > 1 ? (
+          <View style={{ width: previewWidth, height: previewHeight, borderRadius: 18, overflow: 'hidden' }}>
+            <CellFace width={previewWidth} height={previewHeight} name={name} caption={stat.caption} routeScale={stat.routeScale}
+              showTime={stat.showTime} showPace={stat.showPace}
+              record={{ startedAt: 0, durationSeconds: selected.durationSeconds, distanceMeters: selected.distanceMeters, points }}
+              background={previewBackground}
+              onName={setName} onCaption={(v) => setStat((s) => ({ ...s, caption: v }))} />
+          </View>
+        ) : (
+          <View style={[styles.previewEmpty, { width: previewWidth, height: previewHeight }]}>
+            {selected ? <ActivityIndicator color={Colors.text} /> : <Text style={styles.note}>아래에서 기록을 고르면 칸이 보여요</Text>}
+          </View>
+        )}
         <Text style={styles.label}>이번 주 기록</Text>
         {runs === null ? <ActivityIndicator color={Colors.text} /> : runs.length === 0 ? (
           <Text style={styles.empty}>이번 주에 뛴 경로 기록이 없어요</Text>
@@ -136,30 +173,9 @@ export default function PickScreen() {
           );
         })}
 
-        <Text style={styles.label}>칸에 보일 이름</Text>
-        <TextInput value={name} onChangeText={(v) => setName(v.slice(0, MAX_NAME))} placeholder="이름" maxLength={MAX_NAME}
-          placeholderTextColor={Colors.textMuted} style={styles.input} />
-
-        <Text style={styles.label}>러닝 데이터</Text>
+        <Text style={styles.label}>경로 크기</Text>
+        <RouteSizeSlider value={stat.routeScale} onChange={(v) => setStat((s) => ({ ...s, routeScale: v }))} />
         <Text style={styles.note}>이름과 거리는 항상 보여요. 시간과 페이스는 켜고 끌 수 있어요.</Text>
-        <View style={styles.chips}>
-          {STAT_STYLES.map((o) => (
-            <Pressable key={o.id} onPress={() => setStat((v) => ({ ...v, statStyle: o.id }))} accessibilityRole="radio"
-              accessibilityState={{ selected: stat.statStyle === o.id }}
-              style={[styles.chipButton, stat.statStyle === o.id && styles.chipButtonOn]}>
-              <Text style={[styles.chipLabel, stat.statStyle === o.id && { color: Colors.text }]}>{o.name}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.chips}>
-          {STAT_SIZES.map((o) => (
-            <Pressable key={o.id} onPress={() => setStat((v) => ({ ...v, statSize: o.id }))} accessibilityRole="radio"
-              accessibilityState={{ selected: stat.statSize === o.id }}
-              style={[styles.chipButton, stat.statSize === o.id && styles.chipButtonOn]}>
-              <Text style={[styles.chipLabel, stat.statSize === o.id && { color: Colors.text }]}>{o.name}</Text>
-            </Pressable>
-          ))}
-        </View>
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>시간</Text>
           <Switch value={stat.showTime} onValueChange={(v) => setStat((s) => ({ ...s, showTime: v }))} trackColor={{ true: Colors.accent }} />
@@ -168,14 +184,6 @@ export default function PickScreen() {
           <Text style={styles.switchLabel}>페이스</Text>
           <Switch value={stat.showPace} onValueChange={(v) => setStat((s) => ({ ...s, showPace: v }))} trackColor={{ true: Colors.accent }} />
         </View>
-        {selected && (
-          <View style={styles.statPreview}>
-            <StatBlock {...stat} name={name.trim() || '이름'} width={previewBox}
-              record={{ startedAt: 0, durationSeconds: selected.durationSeconds, distanceMeters: selected.distanceMeters, points: [] }} />
-            {stat.statStyle === 'BAR' && <StatBar {...stat} name={name.trim() || '이름'} width={previewBox}
-              record={{ startedAt: 0, durationSeconds: selected.durationSeconds, distanceMeters: selected.distanceMeters, points: [] }} />}
-          </View>
-        )}
 
         <Text style={styles.label}>배경</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.sm }}>
@@ -189,7 +197,7 @@ export default function PickScreen() {
             return (
               <Pressable key={value} onPress={() => setBackground(value)} accessibilityRole="button" accessibilityLabel={bg.label}
                 style={[styles.tile, background === value && styles.tileOn]}>
-                <Image source={bg.portrait} style={styles.tileImage} contentFit="cover" />
+                <Image source={bg.image} style={styles.tileImage} contentFit="cover" />
               </Pressable>
             );
           })}
@@ -198,7 +206,7 @@ export default function PickScreen() {
         {background === PHOTO_BACKGROUND && photo && (
           <>
             <Text style={styles.label}>보일 부분 고르기</Text>
-            <Text style={styles.note}>사진을 눌러 칸에 보일 중심을 정해요. 같은 선택이 두 배치에 모두 쓰여요.</Text>
+            <Text style={styles.note}>사진을 눌러 칸에 보일 중심을 정해요. 같은 선택이 영상에도 그대로 쓰여요.</Text>
             <Pressable
               onPress={(e) => setCrop({
                 x: Math.max(0, Math.min(1, e.nativeEvent.locationX / previewWidth)),
@@ -231,7 +239,40 @@ export default function PickScreen() {
   );
 }
 
+/** 경로 크기 슬라이더. 트랙을 누르거나 끌면 값이 바뀐다. */
+function RouteSizeSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [trackWidth, setTrackWidth] = useState(0);
+  const ratio = (value - ROUTE_SCALE_MIN) / (ROUTE_SCALE_MAX - ROUTE_SCALE_MIN);
+  const set = (e: GestureResponderEvent) => {
+    if (trackWidth <= 0) return;
+    const r = Math.max(0, Math.min(1, e.nativeEvent.locationX / trackWidth));
+    onChange(clampRouteScale(ROUTE_SCALE_MIN + r * (ROUTE_SCALE_MAX - ROUTE_SCALE_MIN)));
+  };
+  return (
+    <View>
+      <View accessible accessibilityRole="adjustable" accessibilityLabel="경로 크기"
+        accessibilityValue={{ min: 0, max: 100, now: Math.round(ratio * 100) }}
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) => onChange(clampRouteScale(value + (e.nativeEvent.actionName === 'increment' ? 0.05 : -0.05)))}
+        onLayout={(e: LayoutChangeEvent) => setTrackWidth(e.nativeEvent.layout.width)}
+        onStartShouldSetResponder={() => true} onResponderGrant={set} onResponderMove={set}
+        style={styles.sliderHit}>
+        <View style={styles.sliderTrack} pointerEvents="none" />
+        <View style={[styles.sliderFill, { width: `${ratio * 100}%` }]} pointerEvents="none" />
+        <View style={[styles.sliderThumb, { left: ratio * trackWidth - 11 }]} pointerEvents="none" />
+      </View>
+      <View style={styles.sliderLabels}><Text style={styles.note}>작게</Text><Text style={styles.note}>크게</Text></View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  previewEmpty: { borderRadius: 18, backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center' },
+  sliderHit: { height: 40, justifyContent: 'center' },
+  sliderTrack: { height: 4, borderRadius: 2, backgroundColor: Colors.border },
+  sliderFill: { position: 'absolute', height: 4, borderRadius: 2, backgroundColor: Colors.accent },
+  sliderThumb: { position: 'absolute', top: 9, width: 22, height: 22, borderRadius: 11, backgroundColor: '#fff', borderWidth: 2, borderColor: Colors.accent },
+  sliderLabels: { flexDirection: 'row', justifyContent: 'space-between' },
   safe: { flex: 1, backgroundColor: Colors.bg },
   body: { padding: Spacing.md, gap: Spacing.sm, paddingBottom: Spacing.xl },
   label: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.textMuted, marginTop: Spacing.md },
@@ -241,18 +282,12 @@ const styles = StyleSheet.create({
   runTitle: { fontFamily: Fonts.sansBold, fontSize: 15, color: Colors.text },
   runMeta: { fontFamily: Fonts.mono, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
   chip: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  input: { height: 48, borderRadius: Radius.chip, borderWidth: 1, borderColor: Colors.borderStrong, paddingHorizontal: Spacing.md, color: Colors.text, fontFamily: Fonts.sans, fontSize: 16 },
-  tile: { width: 64, height: 114, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: 96, height: 43, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center' },
   tileOn: { borderColor: Colors.accent },
   tileImage: { width: '100%', height: '100%' },
   tileText: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
-  chips: { flexDirection: 'row', gap: Spacing.sm },
-  chipButton: { flex: 1, height: 40, borderRadius: Radius.chip, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center' },
-  chipButtonOn: { borderColor: Colors.accent },
-  chipLabel: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.textMuted },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   switchLabel: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.text },
-  statPreview: { alignSelf: 'center', width: 180, height: 120, borderRadius: 14, backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   note: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted, lineHeight: 18 },
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.accent, borderWidth: 2, borderColor: Colors.text },
   error: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.danger },

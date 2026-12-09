@@ -37,17 +37,19 @@ class DrawingService {
     static final int RETENTION_DAYS = 30;
     private static final Pattern DEFAULT_BACKGROUND = Pattern.compile("default-[1-6]");
     // FRD §5 러닝 데이터 모양 네 가지와 크기 세 단계
-    static final Set<String> STAT_STYLES = Set.of("STACK", "ROW", "BAR", "FOCUS");
-    static final Set<String> STAT_SIZES = Set.of("SMALL", "MEDIUM", "LARGE");
+    static final int MAX_CAPTION = 20;
+    static final double MIN_ROUTE_SCALE = 0.5;
+    static final double MAX_ROUTE_SCALE = 1.0;
+    static final double DEFAULT_ROUTE_SCALE = 0.8;
     private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "PRIVACY", "OTHER");
 
     record Point(double latitude, double longitude) {}
     record CellRecord(double startedAt, double durationSeconds, double distanceMeters, List<Point> points) {}
-    /** 모양, 크기, 시간·페이스 표시는 생략하면 기본값(쌓기, 보통, 시간만 켬)이다. */
+    /** 한 줄 글, 경로 크기, 시간·페이스 표시는 생략하면 기본값(글 없음, 0.8, 시간만 켬)이다. */
     record CellRequest(String name, String background, Double cropX, Double cropY, CellRecord record,
-                       String statStyle, String statSize, Boolean showTime, Boolean showPace) {}
+                       String caption, Double routeScale, Boolean showTime, Boolean showPace) {}
     record CellView(int slot, boolean mine, boolean hidden, String name, String background, Double cropX, Double cropY,
-                    String photoUrl, CellRecord record, String statStyle, String statSize, Boolean showTime,
+                    String photoUrl, CellRecord record, String caption, Double routeScale, Boolean showTime,
                     Boolean showPace) {}
     record BoardView(String id, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
                      int filled, boolean locked, List<CellView> cells) {}
@@ -162,8 +164,8 @@ class DrawingService {
         }
         cell.fill(req.name().trim(), req.background(), photo ? req.cropX() : null, photo ? req.cropY() : null,
                 json.writeValueAsString(req.record()),
-                req.statStyle() == null ? "STACK" : req.statStyle(),
-                req.statSize() == null ? "MEDIUM" : req.statSize(),
+                caption(req.caption()),
+                req.routeScale() == null ? DEFAULT_ROUTE_SCALE : req.routeScale(),
                 req.showTime() == null || req.showTime(), req.showPace() != null && req.showPace());
         try {
             cells.saveAndFlush(cell);
@@ -319,9 +321,12 @@ class DrawingService {
         if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_NAME) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_NAME");
         }
-        if ((req.statStyle() != null && !STAT_STYLES.contains(req.statStyle()))
-                || (req.statSize() != null && !STAT_SIZES.contains(req.statSize()))) {
-            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_STAT");
+        String caption = caption(req.caption());
+        if (caption != null && caption.codePointCount(0, caption.length()) > MAX_CAPTION) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CAPTION");
+        }
+        if (req.routeScale() != null && !(req.routeScale() >= MIN_ROUTE_SCALE && req.routeScale() <= MAX_ROUTE_SCALE)) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_ROUTE_SCALE");
         }
         boolean photo = req.background().equals("photo");
         if (!photo && !DEFAULT_BACKGROUND.matcher(req.background()).matches()) {
@@ -340,6 +345,13 @@ class DrawingService {
         if (start.isBefore(from) || !start.isBefore(board.closesAt())) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "OUT_OF_WEEK");
         }
+    }
+
+    /** 앞뒤 공백을 걷고, 비었으면 null. */
+    private static String caption(String raw) {
+        if (raw == null) return null;
+        String t = raw.trim();
+        return t.isEmpty() ? null : t;
     }
 
     private static boolean inUnit(Double v) {
@@ -361,8 +373,8 @@ class DrawingService {
             String photoUrl = c.getPhotoFile() == null ? null
                     : "/boards/" + board.getId() + "/cells/" + c.getSlot() + "/photo";
             views.add(new CellView(c.getSlot(), mine, false, c.getDisplayName(), c.getBackground(), c.getCropX(),
-                    c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class), c.getStatStyle(),
-                    c.getStatSize(), c.isShowTime(), c.isShowPace()));
+                    c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class), c.getCaption(),
+                    c.getRouteScale(), c.isShowTime(), c.isShowPace()));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),

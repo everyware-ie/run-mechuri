@@ -1,4 +1,4 @@
-import { DEFAULT_STAT, STAT_SIZES, STAT_STYLES, DrawingError, paceSecPerKm, sizeScale, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, primaryAction, remainingText, thinPoints, visibleRegion,
+import { DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, primaryAction, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -6,7 +6,7 @@ const mockToken = jest.fn();
 jest.mock('@/lib/account', () => ({ getSavedToken: () => mockToken(), request: (...a: unknown[]) => mockRequest(...a) }));
 
 const board = (over: Partial<BoardView>): BoardView => ({
-  id: 'b', layout: 'GRID_2X2', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
+  id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
   filled: 0, locked: false, cells: [], ...over,
 });
 
@@ -28,14 +28,11 @@ describe('주 계산', () => {
 });
 
 describe('칸 위치', () => {
-  test.each([
-    ['GRID_2X2', 2, 2],
-    ['ROWS_4', 1, 4],
-  ] as const)('%s는 %i열 %i행이고 틀을 벗어나지 않는다', (layout, cols, rows) => {
-    const rects = cellRects(layout);
+  test('세로 4행은 1열 4행이고 틀을 벗어나지 않는다', () => {
+    const rects = cellRects('ROWS_4');
     expect(rects).toHaveLength(4);
-    expect(new Set(rects.map((r) => r.x)).size).toBe(cols);
-    expect(new Set(rects.map((r) => r.y)).size).toBe(rows);
+    expect(new Set(rects.map((r) => r.x)).size).toBe(1);
+    expect(new Set(rects.map((r) => r.y)).size).toBe(4);
     for (const r of rects) {
       expect(r.x + r.width).toBeLessThanOrEqual(1080 + 1e-6);
       expect(r.y + r.height).toBeLessThanOrEqual(1920 + 1e-6);
@@ -60,10 +57,9 @@ describe('보일 부분', () => {
     expect(r.y + r.height / 2).toBeCloseTo(1500);
   });
 
-  test('칸이 작을수록 보이는 부분도 작다', () => {
-    const grid = visibleRegion(photo, cellRects('GRID_2X2')[0], 0.5, 0.5);
-    const rows = visibleRegion(photo, strip, 0.5, 0.5);
-    expect(rows.height).toBeLessThan(grid.height);
+  test('칸이 사진보다 작으면 칸 크기만큼만 보인다', () => {
+    const r = visibleRegion(photo, strip, 0.5, 0.5);
+    expect(r.height).toBeLessThan(photo.height);
   });
 });
 
@@ -123,7 +119,7 @@ describe('서버 호출', () => {
 
   test('로그인하지 않았으면 서버를 부르지 않는다', async () => {
     mockToken.mockResolvedValue(null);
-    await expect(createBoard('GRID_2X2')).rejects.toMatchObject({ code: 'NO_LOGIN' });
+    await expect(createBoard('ROWS_4')).rejects.toMatchObject({ code: 'NO_LOGIN' });
     expect(mockRequest).not.toHaveBeenCalled();
   });
 });
@@ -161,18 +157,17 @@ describe('경로 그리기', () => {
   });
 });
 
-describe('칸 러닝 데이터', () => {
+describe('칸에 보이는 것', () => {
   const record = { startedAt: 0, durationSeconds: 1700, distanceMeters: 5230, points: [] };
 
-  test('기본은 쌓기, 보통, 시간만 켠다', () => {
-    expect(DEFAULT_STAT).toEqual({ statStyle: 'STACK', statSize: 'MEDIUM', showTime: true, showPace: false });
+  test('기본은 글 없음, 경로 크기 0.8, 시간만 켠다', () => {
+    expect(DEFAULT_STAT).toEqual({ caption: '', routeScale: 0.8, showTime: true, showPace: false });
   });
 
-  test('모양은 네 가지, 크기는 세 단계다', () => {
-    expect(STAT_STYLES.map((s) => s.id)).toEqual(['STACK', 'ROW', 'BAR', 'FOCUS']);
-    expect(STAT_SIZES.map((s) => s.scale)).toEqual([0.85, 1, 1.25]);
-    expect(sizeScale('LARGE')).toBe(1.25);
-    expect(sizeScale(null)).toBe(1);
+  test('경로 크기는 0.5에서 1 사이로 맞춘다', () => {
+    expect(clampRouteScale(0.1)).toBe(0.5);
+    expect(clampRouteScale(0.7)).toBe(0.7);
+    expect(clampRouteScale(3)).toBe(1);
   });
 
   test('이름과 거리는 항상, 시간과 페이스는 켰을 때만 나온다', () => {
@@ -186,17 +181,18 @@ describe('칸 러닝 데이터', () => {
     expect(paceSecPerKm(0, 100)).toBeNull();
     expect(statTexts({ ...record, distanceMeters: 0 }, '지응', { showTime: true, showPace: true }).pace).toBe('-');
   });
+
+  test('경로의 처음과 끝 점을 찾는다', () => {
+    expect(pathEnds('M10 20 L30 40 L50.5 60.5')).toEqual({ start: { x: 10, y: 20 }, end: { x: 50.5, y: 60.5 } });
+    expect(pathEnds('')).toBeNull();
+  });
 });
 
 describe('합동 그리기 기본 배경 에셋', () => {
   // 서버는 default-1~6만 받는다(DrawingService). 순서와 개수가 어긋나면 칸이 빈 배경으로 보인다
-  it('서버가 받는 default-1~6과 같은 순서로 6장이 있고 배치마다 따로 자른 두 벌이 있다', () => {
-    const { DRAWING_BACKGROUNDS, drawingBackgroundSource } = require('@/constants/drawing-backgrounds');
+  it('서버가 받는 default-1~6과 같은 순서로 6장이 있다', () => {
+    const { DRAWING_BACKGROUNDS } = require('@/constants/drawing-backgrounds');
     expect(DRAWING_BACKGROUNDS.map((b: { id: string }) => b.id)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `default-${n}`));
-    for (const bg of DRAWING_BACKGROUNDS) {
-      expect(drawingBackgroundSource(bg, 'ROWS_4')).toBe(bg.wide);
-      expect(drawingBackgroundSource(bg, 'GRID_2X2')).toBe(bg.portrait);
-      expect(bg.wide).not.toBe(bg.portrait);
-    }
+    for (const bg of DRAWING_BACKGROUNDS) expect(bg.image).toBeDefined();
   });
 });

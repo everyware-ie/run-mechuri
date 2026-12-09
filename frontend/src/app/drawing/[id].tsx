@@ -8,7 +8,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { getSavedToken } from '@/lib/account';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
-  REPORT_REASONS, errorText, getBoard, hideCell, inviteLink, layoutName, myCell, primaryAction, remainingText,
+  REPORT_REASONS, errorText, getBoard, hideCell, inviteLink, myCell, primaryAction, remainingText,
   removeCell, reportCell, type BoardView, type CellView,
 } from '@/lib/drawing';
 
@@ -95,7 +95,7 @@ export default function DrawingBoardScreen() {
     ]);
   };
 
-  const boardWidth = Math.min(screenWidth - Spacing.md * 2, 260);
+  const boardWidth = screenWidth - Spacing.md * 2;
   const closeDate = new Date(board.closesAt);
   closeDate.setDate(closeDate.getDate() - 1);
   const period = `${board.weekStart.slice(5).replace('-', '.')} – ${String(closeDate.getMonth() + 1).padStart(2, '0')}.${String(closeDate.getDate()).padStart(2, '0')}`;
@@ -108,12 +108,11 @@ export default function DrawingBoardScreen() {
         <Text style={styles.sub}>{period}</Text>
         <View style={styles.status}>
           <Text style={styles.statusText}>{board.closed ? `마감 · ${board.filled} / 4칸` : `${board.filled} / 4칸 채움`}</Text>
-          <Text style={styles.statusText}>{layoutName(board.layout)}</Text>
           {!board.closed && <Text style={styles.statusText}>{remainingText(board.closesAt)}</Text>}
         </View>
         <View style={{ alignSelf: 'center' }}>
           <DrawingBoard layout={board.layout} cells={board.cells} width={boardWidth} token={token} boardId={board.id}
-            onCell={onCell} />
+            onCell={onCell} card />
         </View>
         <Text style={styles.hint}>
           {board.closed ? '마감돼서 더 올릴 수 없어요'

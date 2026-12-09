@@ -10,14 +10,15 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 
-/** 합동 그리기 FRD §2 판. 일요일부터 토요일까지 한 주, 만들 때 고른 칸 배치는 바뀌지 않는다. */
+/** 합동 그리기 FRD §2 판. 일요일부터 토요일까지 한 주, 칸 배치는 만들 때 정해지고 바뀌지 않는다. */
 @Entity
 class Board {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final int CELLS = 4;
 
-    enum Layout { GRID_2X2, ROWS_4 }
+    // 2×2는 2026-12 회의에서 뺐다. 배치가 다시 늘 때를 위해 필드는 남긴다
+    enum Layout { ROWS_4 }
 
     // 초대 링크에 들어가는 값이라 추측하기 어려운 UUID 문자열을 쓴다
     @Id

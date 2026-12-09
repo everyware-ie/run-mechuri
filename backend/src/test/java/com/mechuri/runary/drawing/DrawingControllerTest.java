@@ -98,7 +98,7 @@ class DrawingControllerTest {
     void 참여하지_않은_사람은_판을_볼_수_없고_미리보기는_볼_수_있다() throws Exception {
         String a = login("d-member-a");
         String b = login("d-member-b");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/boards/" + board + "/preview").header("Authorization", bearer(b)))
@@ -113,7 +113,7 @@ class DrawingControllerTest {
     void 한_사람은_한_칸만_채우고_이미_찬_칸은_채울_수_없다() throws Exception {
         String a = login("d-slot-a");
         String b = login("d-slot-b");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         join(b, board);
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.filled").value(1));
@@ -125,40 +125,53 @@ class DrawingControllerTest {
     }
 
     @Test
-    void 러닝_데이터_모양과_크기와_항목은_저장되고_생략하면_기본값이다() throws Exception {
+    void 한_줄_글과_경로_크기와_항목은_저장되고_생략하면_기본값이다() throws Exception {
         String a = login("d-stat-a");
         String b = login("d-stat-b");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         join(b, board);
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.cells[0].statStyle").value("STACK"))
-                .andExpect(jsonPath("$.cells[0].statSize").value("MEDIUM"))
+                .andExpect(jsonPath("$.cells[0].caption").doesNotExist())
+                .andExpect(jsonPath("$.cells[0].routeScale").value(0.8))
                 .andExpect(jsonPath("$.cells[0].showTime").value(true))
                 .andExpect(jsonPath("$.cells[0].showPace").value(false));
-        String custom = cell("민", "default-2").replaceFirst("\\{", "{\"statStyle\":\"FOCUS\",\"statSize\":\"LARGE\",\"showTime\":false,\"showPace\":true,");
+        String custom = cell("민", "default-2").replaceFirst("\\{",
+                "{\"caption\":\"  새벽 한강 다녀옴 \",\"routeScale\":0.55,\"showTime\":false,\"showPace\":true,");
         fill(b, board, 1, custom).andExpect(status().isOk());
-        // 다른 사람 폰에서도 같은 값으로 보인다
+        // 다른 사람 폰에서도 같은 값으로 보인다. 글의 앞뒤 공백은 걷는다
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
-                .andExpect(jsonPath("$.cells[1].statStyle").value("FOCUS"))
-                .andExpect(jsonPath("$.cells[1].statSize").value("LARGE"))
+                .andExpect(jsonPath("$.cells[1].caption").value("새벽 한강 다녀옴"))
+                .andExpect(jsonPath("$.cells[1].routeScale").value(0.55))
                 .andExpect(jsonPath("$.cells[1].showTime").value(false))
                 .andExpect(jsonPath("$.cells[1].showPace").value(true));
     }
 
     @Test
-    void 정해지지_않은_모양이나_크기는_받지_않는다() throws Exception {
+    void 너무_긴_글과_범위_밖의_경로_크기는_받지_않는다() throws Exception {
         String a = login("d-stat-bad");
-        String board = newBoard(a, "GRID_2X2");
-        String badStyle = cell("지응", "default-1").replaceFirst("\\{", "{\"statStyle\":\"GLASS\",");
-        String badSize = cell("지응", "default-1").replaceFirst("\\{", "{\"statSize\":\"HUGE\",");
-        fill(a, board, 0, badStyle).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_STAT"));
-        fill(a, board, 0, badSize).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_STAT"));
+        String board = newBoard(a, "ROWS_4");
+        String longCaption = cell("지응", "default-1").replaceFirst("\\{", "{\"caption\":\"" + "가".repeat(21) + "\",");
+        String tooBig = cell("지응", "default-1").replaceFirst("\\{", "{\"routeScale\":1.5,");
+        String tooSmall = cell("지응", "default-1").replaceFirst("\\{", "{\"routeScale\":0.1,");
+        fill(a, board, 0, longCaption).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_CAPTION"));
+        fill(a, board, 0, tooBig).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_ROUTE_SCALE"));
+        fill(a, board, 0, tooSmall).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_ROUTE_SCALE"));
+        String exact = cell("지응", "default-1").replaceFirst("\\{", "{\"caption\":\"" + "가".repeat(20) + "\",");
+        fill(a, board, 0, exact).andExpect(status().isOk());
+    }
+
+    @Test
+    void 정해지지_않은_배치로는_판을_만들_수_없다() throws Exception {
+        String a = login("d-layout-bad");
+        mvc.perform(post("/boards").header("Authorization", bearer(a)).contentType("application/json")
+                        .content("{\"layout\":\"GRID_2X2\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void 이번_주_밖의_기록과_잘못된_값은_받지_않는다() throws Exception {
         String a = login("d-invalid");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         String old = cell("지응", "default-1").replaceFirst("\"startedAt\":\\d+", "\"startedAt\":1600000000");
         fill(a, board, 0, old).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("OUT_OF_WEEK"));
         fill(a, board, 0, cell("열한글자이상이름입니다만", "default-1")).andExpect(status().isBadRequest())
@@ -201,7 +214,7 @@ class DrawingControllerTest {
     @Test
     void 마감된_판은_올릴_수_없지만_뺄_수_있다() throws Exception {
         String a = login("d-closed");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
         b.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14));
@@ -219,7 +232,7 @@ class DrawingControllerTest {
         String a = login("d-photo-a");
         String b = login("d-photo-b");
         String outsider = login("d-photo-c");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         join(b, board);
         fill(a, board, 0, cell("지응", "photo")).andExpect(status().isOk());
         mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(a))
@@ -250,7 +263,7 @@ class DrawingControllerTest {
     void 신고는_사유를_받고_내_칸은_신고할_수_없다_숨긴_칸은_내용이_빠진다() throws Exception {
         String a = login("d-report-a");
         String b = login("d-report-b");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         join(b, board);
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         String url = "/boards/" + board + "/cells/0/report";
@@ -277,7 +290,7 @@ class DrawingControllerTest {
     void 탈퇴하면_내_칸이_지워진다() throws Exception {
         String a = login("d-withdraw-a");
         String b = login("d-withdraw-b");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         join(b, board);
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         fill(b, board, 1, cell("민", "default-2")).andExpect(status().isOk());
@@ -290,7 +303,7 @@ class DrawingControllerTest {
     @Test
     void 마감_30일이_지난_판은_지운다() throws Exception {
         String a = login("d-purge");
-        String board = newBoard(a, "GRID_2X2");
+        String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
         // 마감은 weekStart + 7일. 30일이 지난 날로 정리를 돌린다

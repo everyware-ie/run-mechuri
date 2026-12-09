@@ -24,7 +24,7 @@ class BoardCell {
     @Column(nullable = false, length = 36)
     private String boardId;
 
-    // 0~3. 2×2는 왼쪽 위부터 오른쪽으로, 세로 4행은 위부터
+    // 0~3. 세로 4행은 위부터
     @Column(nullable = false)
     private int slot;
 
@@ -45,11 +45,12 @@ class BoardCell {
     // 올린 사진 파일 이름. 사진 배경인데 아직 올리지 않았으면 null
     private String photoFile;
 
-    // 칸 러닝 데이터(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
-    @Column(length = 20)
-    private String statStyle;
-    @Column(length = 20)
-    private String statSize;
+    // 칸 가운데에 보일 한 줄 글(FRD §5). 비어 있을 수 있다
+    @Column(length = 80)
+    private String caption;
+    // 경로 크기. 칸 높이에 대한 비율(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
+    private Double routeScale;
+    // 시간과 페이스 표시(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
     private Boolean showTime;
     private Boolean showPace;
 
@@ -70,9 +71,9 @@ class BoardCell {
     }
 
     void fill(String displayName, String background, Double cropX, Double cropY, String record,
-              String statStyle, String statSize, boolean showTime, boolean showPace) {
-        this.statStyle = statStyle;
-        this.statSize = statSize;
+              String caption, double routeScale, boolean showTime, boolean showPace) {
+        this.caption = caption;
+        this.routeScale = routeScale;
         this.showTime = showTime;
         this.showPace = showPace;
         this.displayName = displayName;
@@ -93,8 +94,8 @@ class BoardCell {
     String getPhotoFile() { return photoFile; }
     void setPhotoFile(String photoFile) { this.photoFile = photoFile; }
     String getRecord() { return record; }
-    String getStatStyle() { return statStyle == null ? "STACK" : statStyle; }
-    String getStatSize() { return statSize == null ? "MEDIUM" : statSize; }
+    String getCaption() { return caption; }
+    double getRouteScale() { return routeScale == null ? DrawingService.DEFAULT_ROUTE_SCALE : routeScale; }
     boolean isShowTime() { return showTime == null || showTime; }
     boolean isShowPace() { return showPace != null && showPace; }
 }

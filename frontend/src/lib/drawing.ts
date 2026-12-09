@@ -3,9 +3,9 @@ import { getSavedToken, request } from '@/lib/account';
 // FRD: docs/specs/frd/group-drawing.md
 // 규칙은 서버가 판단하고, 이 파일은 서버 호출과 화면이 쓰는 순수 계산(주, 칸 위치, 보일 부분, 경로 줄이기)만 둔다.
 
-export type Layout = 'GRID_2X2' | 'ROWS_4';
+// 2×2는 2026-12 회의에서 뺐다. 배치가 다시 늘 때를 위해 서버 필드는 남기고 값은 하나다
+export type Layout = 'ROWS_4';
 export const LAYOUTS: { id: Layout; name: string; hint: string }[] = [
-  { id: 'GRID_2X2', name: '2×2', hint: '네 칸을 두 줄로' },
   { id: 'ROWS_4', name: '세로 4행', hint: '가로 띠 네 개' },
 ];
 export const layoutName = (layout: Layout) => LAYOUTS.find((l) => l.id === layout)?.name ?? '';
@@ -15,23 +15,12 @@ export const MAX_NAME = 10;
 export const DEFAULT_BACKGROUNDS = [1, 2, 3, 4, 5, 6].map((n) => `default-${n}`);
 export const PHOTO_BACKGROUND = 'photo';
 
-/** FRD §5 칸 러닝 데이터. 이름과 거리는 항상 보이고 시간과 페이스는 켜고 끈다. */
-export type StatStyle = 'STACK' | 'ROW' | 'BAR' | 'FOCUS';
-export type StatSize = 'SMALL' | 'MEDIUM' | 'LARGE';
-export const STAT_STYLES: { id: StatStyle; name: string }[] = [
-  { id: 'STACK', name: '쌓기' },
-  { id: 'ROW', name: '한 줄' },
-  { id: 'BAR', name: '띠' },
-  { id: 'FOCUS', name: '거리 강조' },
-];
-export const STAT_SIZES: { id: StatSize; name: string; scale: number }[] = [
-  { id: 'SMALL', name: '작게', scale: 0.85 },
-  { id: 'MEDIUM', name: '보통', scale: 1 },
-  { id: 'LARGE', name: '크게', scale: 1.25 },
-];
-export type StatOptions = { statStyle: StatStyle; statSize: StatSize; showTime: boolean; showPace: boolean };
-export const DEFAULT_STAT: StatOptions = { statStyle: 'STACK', statSize: 'MEDIUM', showTime: true, showPace: false };
-export const sizeScale = (size: StatSize | null | undefined) => STAT_SIZES.find((s) => s.id === size)?.scale ?? 1;
+/** FRD §5 칸에 보이는 것. 이름과 거리는 항상, 한 줄 글은 쓰면, 시간과 페이스는 켜면 보인다. */
+export const MAX_CAPTION = 20;
+export const ROUTE_SCALE_MIN = 0.5;
+export const ROUTE_SCALE_MAX = 1;
+export type StatOptions = { caption: string; routeScale: number; showTime: boolean; showPace: boolean };
+export const DEFAULT_STAT: StatOptions = { caption: '', routeScale: 0.8, showTime: true, showPace: false };
 
 export type DrawingPoint = { latitude: number; longitude: number };
 export type CellRecord = { startedAt: number; durationSeconds: number; distanceMeters: number; points: DrawingPoint[] };
@@ -45,8 +34,8 @@ export type CellView = {
   cropY: number | null;
   photoUrl: string | null;
   record: CellRecord | null;
-  statStyle: StatStyle | null;
-  statSize: StatSize | null;
+  caption: string | null;
+  routeScale: number | null;
   showTime: boolean | null;
   showPace: boolean | null;
 };
@@ -70,7 +59,8 @@ export type Preview = {
   full: boolean;
   member: boolean;
 };
-export type CellRequest = Partial<StatOptions> & {
+export type CellRequest = Partial<Omit<StatOptions, 'caption'>> & {
+  caption?: string;
   name: string;
   background: string;
   cropX?: number;
@@ -100,7 +90,8 @@ const ERROR_TEXT: Record<string, string> = {
   ALREADY_HAS_CELL: '이 판에는 이미 내 칸이 있어요',
   OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
-  INVALID_STAT: '러닝 데이터 모양이나 크기를 다시 골라 주세요',
+  INVALID_CAPTION: `한 줄 글은 ${MAX_CAPTION}자까지 적을 수 있어요`,
+  INVALID_ROUTE_SCALE: '경로 크기를 다시 골라 주세요',
   NOT_MEMBER: '참여한 판이 아니에요',
   NO_BOARD: '찾을 수 없는 판이에요',
 };
@@ -187,10 +178,10 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export const FRAME = { width: 1080, height: 1920 } as const;
 export const DIVIDER = 6;
 
-/** 9:16 틀 안의 네 칸 위치. 칸 사이는 DIVIDER만큼 비운다(FRD §9). */
-export function cellRects(layout: Layout, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
-  const cols = layout === 'GRID_2X2' ? 2 : 1;
-  const rows = layout === 'ROWS_4' ? 4 : 2;
+/** 9:16 틀 안의 네 칸 위치(위에서 아래로). 칸 사이는 DIVIDER만큼 비운다(FRD §9). */
+export function cellRects(_layout: Layout, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
+  const cols = 1;
+  const rows = 4;
   const w = (frame.width - gap * (cols - 1)) / cols;
   const h = (frame.height - gap * (rows - 1)) / rows;
   const rects: Rect[] = [];
@@ -241,7 +232,7 @@ export function paceSecPerKm(distanceMeters: number, durationSeconds: number): n
   return durationSeconds / (distanceMeters / 1000);
 }
 
-/** 칸에 쓰는 글자들. 이름과 거리는 항상 있고, 시간과 페이스는 켰을 때만 있다(FRD §5). */
+/** 칸에 쓰는 글자들. 이름과 거리는 항상 있고, 시간과 페이스는 켰을 때만 있다(FRD §5). 한 줄 글은 따로 다룬다. */
 export function statTexts(record: CellRecord, name: string, opts: Pick<StatOptions, 'showTime' | 'showPace'>) {
   const { distance, time } = formatCellStats(record.distanceMeters, record.durationSeconds);
   const pace = paceSecPerKm(record.distanceMeters, record.durationSeconds);
@@ -280,3 +271,18 @@ export const defaultBackgroundIndex = (background: string | null) => {
   const n = Number(background?.replace('default-', ''));
   return Number.isInteger(n) && n >= 1 && n <= 6 ? n - 1 : -1;
 };
+
+/** 경로 SVG path의 처음과 끝 점. 시작 점과 도착 깃발을 놓는 데 쓴다. */
+export function pathEnds(path: string): { start: { x: number; y: number }; end: { x: number; y: number } } | null {
+  const nums = path.match(/-?\d+(?:\.\d+)?/g);
+  if (!nums || nums.length < 4) return null;
+  const n = nums.map(Number);
+  return { start: { x: n[0], y: n[1] }, end: { x: n[n.length - 2], y: n[n.length - 1] } };
+}
+
+/** 경로 크기를 허용 범위 안으로 맞춘다. */
+export const clampRouteScale = (v: number) => Math.min(ROUTE_SCALE_MAX, Math.max(ROUTE_SCALE_MIN, v));
+
+/** 기록의 좌표에서 위도와 경도만 남긴다. */
+export const drawingPointsOf = (coordinates: { latitude: number; longitude: number }[]): DrawingPoint[] =>
+  coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude }));
