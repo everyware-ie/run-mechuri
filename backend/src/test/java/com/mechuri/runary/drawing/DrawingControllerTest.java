@@ -1,0 +1,316 @@
+package com.mechuri.runary.drawing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import com.jayway.jsonpath.JsonPath;
+import com.mechuri.runary.account.AppleTokenVerifier;
+import com.mechuri.runary.account.KakaoTokenVerifier;
+
+// 합동 그리기 FRD §2 만들기, §3 참여, §5 칸 채우기, §7 바꾸기와 빼기, §8 마감, §10 신고와 숨기기
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:drawing;DB_CLOSE_DELAY=-1",
+        "app.jwt-secret=dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQ=",
+        "app.photo-dir=build/test-photos"
+})
+@AutoConfigureMockMvc
+class DrawingControllerTest {
+
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
+
+    @Autowired MockMvc mvc;
+    @Autowired BoardRepository boards;
+    @Autowired DrawingService service;
+    @MockitoBean AppleTokenVerifier apple;
+    @MockitoBean KakaoTokenVerifier kakao;
+
+    private String login(String user) throws Exception {
+        given(apple.verify(user)).willReturn(user);
+        String body = mvc.perform(post("/auth/apple").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"identityToken\":\"" + user + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.token");
+    }
+
+    private static String bearer(String token) {
+        return "Bearer " + token;
+    }
+
+    private String newBoard(String token, String layout) throws Exception {
+        String body = mvc.perform(post("/boards").header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"layout\":\"" + layout + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return JsonPath.read(body, "$.id");
+    }
+
+    private static String cell(String name, String background) {
+        long now = System.currentTimeMillis() / 1000;
+        String crop = background.equals("photo") ? ",\"cropX\":0.4,\"cropY\":0.6" : "";
+        return "{\"name\":\"" + name + "\",\"background\":\"" + background + "\"" + crop
+                + ",\"record\":{\"startedAt\":" + now + ",\"durationSeconds\":1700,\"distanceMeters\":5230,"
+                + "\"points\":[{\"latitude\":37.5,\"longitude\":127.0},{\"latitude\":37.51,\"longitude\":127.01}]}}";
+    }
+
+    private ResultActions fill(String token, String board, int slot, String body) throws Exception {
+        return mvc.perform(put("/boards/" + board + "/cells/" + slot).header("Authorization", bearer(token))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private void join(String token, String board) throws Exception {
+        mvc.perform(post("/boards/" + board + "/join").header("Authorization", bearer(token)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 만들면_네_칸이_모두_비어_있고_만든_사람이_참여한다() throws Exception {
+        String a = login("d-create");
+        String board = newBoard(a, "ROWS_4");
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.layout").value("ROWS_4"))
+                .andExpect(jsonPath("$.filled").value(0))
+                .andExpect(jsonPath("$.locked").value(false))
+                .andExpect(jsonPath("$.closed").value(false))
+                .andExpect(jsonPath("$.cells.length()").value(0));
+        mvc.perform(get("/boards/current").header("Authorization", bearer(a)))
+                .andExpect(jsonPath("$[0].id").value(board));
+    }
+
+    @Test
+    void 참여하지_않은_사람은_판을_볼_수_없고_미리보기는_볼_수_있다() throws Exception {
+        String a = login("d-member-a");
+        String b = login("d-member-b");
+        String board = newBoard(a, "ROWS_4");
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/boards/" + board + "/preview").header("Authorization", bearer(b)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.member").value(false))
+                .andExpect(jsonPath("$.full").value(false));
+        join(b, board);
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b))).andExpect(status().isOk());
+    }
+
+    @Test
+    void 한_사람은_한_칸만_채우고_이미_찬_칸은_채울_수_없다() throws Exception {
+        String a = login("d-slot-a");
+        String b = login("d-slot-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.filled").value(1));
+        fill(a, board, 1, cell("지응", "default-1")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("ALREADY_HAS_CELL"));
+        fill(b, board, 0, cell("민", "default-2")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("SLOT_TAKEN"));
+        fill(b, board, 1, cell("민", "default-2")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 한_줄_글과_경로_크기와_항목은_저장되고_생략하면_기본값이다() throws Exception {
+        String a = login("d-stat-a");
+        String b = login("d-stat-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].caption").doesNotExist())
+                .andExpect(jsonPath("$.cells[0].routeScale").value(0.8))
+                .andExpect(jsonPath("$.cells[0].showTime").value(true))
+                .andExpect(jsonPath("$.cells[0].showPace").value(false));
+        String custom = cell("민", "default-2").replaceFirst("\\{",
+                "{\"caption\":\"  새벽 한강 다녀옴 \",\"routeScale\":0.55,\"showTime\":false,\"showPace\":true,");
+        fill(b, board, 1, custom).andExpect(status().isOk());
+        // 다른 사람 폰에서도 같은 값으로 보인다. 글의 앞뒤 공백은 걷는다
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
+                .andExpect(jsonPath("$.cells[1].caption").value("새벽 한강 다녀옴"))
+                .andExpect(jsonPath("$.cells[1].routeScale").value(0.55))
+                .andExpect(jsonPath("$.cells[1].showTime").value(false))
+                .andExpect(jsonPath("$.cells[1].showPace").value(true));
+    }
+
+    @Test
+    void 너무_긴_글과_범위_밖의_경로_크기는_받지_않는다() throws Exception {
+        String a = login("d-stat-bad");
+        String board = newBoard(a, "ROWS_4");
+        String longCaption = cell("지응", "default-1").replaceFirst("\\{", "{\"caption\":\"" + "가".repeat(21) + "\",");
+        String tooBig = cell("지응", "default-1").replaceFirst("\\{", "{\"routeScale\":1.5,");
+        String tooSmall = cell("지응", "default-1").replaceFirst("\\{", "{\"routeScale\":0.1,");
+        fill(a, board, 0, longCaption).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_CAPTION"));
+        fill(a, board, 0, tooBig).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_ROUTE_SCALE"));
+        fill(a, board, 0, tooSmall).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_ROUTE_SCALE"));
+        String exact = cell("지응", "default-1").replaceFirst("\\{", "{\"caption\":\"" + "가".repeat(20) + "\",");
+        fill(a, board, 0, exact).andExpect(status().isOk());
+    }
+
+    @Test
+    void 정해지지_않은_배치로는_판을_만들_수_없다() throws Exception {
+        String a = login("d-layout-bad");
+        mvc.perform(post("/boards").header("Authorization", bearer(a)).contentType("application/json")
+                        .content("{\"layout\":\"GRID_2X2\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 이번_주_밖의_기록과_잘못된_값은_받지_않는다() throws Exception {
+        String a = login("d-invalid");
+        String board = newBoard(a, "ROWS_4");
+        String old = cell("지응", "default-1").replaceFirst("\"startedAt\":\\d+", "\"startedAt\":1600000000");
+        fill(a, board, 0, old).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("OUT_OF_WEEK"));
+        fill(a, board, 0, cell("열한글자이상이름입니다만", "default-1")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_NAME"));
+        fill(a, board, 0, cell("지응", "default-9")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_BACKGROUND"));
+        fill(a, board, 4, cell("지응", "default-1")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 네_칸이_다_차기_전에는_바꿀_수_있고_다_차면_바꿀_수_없다() throws Exception {
+        String[] t = new String[4];
+        for (int i = 0; i < 4; i++) {
+            t[i] = login("d-lock-" + i);
+        }
+        String board = newBoard(t[0], "ROWS_4");
+        for (int i = 1; i < 4; i++) {
+            join(t[i], board);
+        }
+        fill(t[0], board, 0, cell("가", "default-1")).andExpect(status().isOk());
+        fill(t[0], board, 0, cell("바뀜", "default-2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].name").value("바뀜"));
+        for (int i = 1; i < 4; i++) {
+            fill(t[i], board, i, cell("사람" + i, "default-3")).andExpect(status().isOk());
+        }
+        fill(t[0], board, 0, cell("또바뀜", "default-4")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("LOCKED"));
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(t[2])))
+                .andExpect(jsonPath("$.locked").value(true));
+        // 다 찬 판에는 더 참여할 수 없다
+        String late = login("d-lock-late");
+        mvc.perform(post("/boards/" + board + "/join").header("Authorization", bearer(late)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("FULL"));
+        // 빼면 다시 열린다
+        mvc.perform(delete("/boards/" + board + "/cells/3").header("Authorization", bearer(t[3])))
+                .andExpect(status().isNoContent());
+        fill(t[0], board, 0, cell("열림", "default-5")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 마감된_판은_올릴_수_없지만_뺄_수_있다() throws Exception {
+        String a = login("d-closed");
+        String board = newBoard(a, "ROWS_4");
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+        Board b = boards.findById(board).orElseThrow();
+        b.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14));
+        boards.save(b);
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
+                .andExpect(jsonPath("$.closed").value(true));
+        fill(a, board, 0, cell("지응", "default-2")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("CLOSED"));
+        mvc.perform(delete("/boards/" + board + "/cells/0").header("Authorization", bearer(a)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 사진은_참여한_사람만_받고_사진이_아닌_파일은_거절한다() throws Exception {
+        String a = login("d-photo-a");
+        String b = login("d-photo-b");
+        String outsider = login("d-photo-c");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "photo")).andExpect(status().isOk());
+        mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(a))
+                        .contentType(MediaType.TEXT_PLAIN).content("not an image"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(a))
+                        .contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(jsonPath("$.cells[0].photoUrl").value("/boards/" + board + "/cells/0/photo"))
+                .andExpect(jsonPath("$.cells[0].cropX").value(0.4));
+        mvc.perform(get("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(b)))
+                .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_JPEG))
+                .andExpect(content().bytes(JPEG));
+        mvc.perform(get("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(outsider)))
+                .andExpect(status().isForbidden());
+        // 남의 칸에는 사진을 올릴 수 없다
+        mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(b))
+                        .contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isNotFound());
+        // 기본 배경으로 바꾸면 사진이 지워진다
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+        mvc.perform(get("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(b)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 신고는_사유를_받고_내_칸은_신고할_수_없다_숨긴_칸은_내용이_빠진다() throws Exception {
+        String a = login("d-report-a");
+        String b = login("d-report-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+        String url = "/boards/" + board + "/cells/0/report";
+        mvc.perform(post(url).header("Authorization", bearer(b)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"NOPE\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(url).header("Authorization", bearer(a)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"OTHER\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("OWN_CELL"));
+        mvc.perform(post(url).header("Authorization", bearer(b)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"INAPPROPRIATE\"}"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/boards/" + board + "/cells/0/hide").header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(jsonPath("$.cells[0].hidden").value(true))
+                .andExpect(jsonPath("$.cells[0].name").doesNotExist());
+        mvc.perform(delete("/boards/" + board + "/cells/0/hide").header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(jsonPath("$.cells[0].name").value("지응"));
+    }
+
+    @Test
+    void 탈퇴하면_내_칸이_지워진다() throws Exception {
+        String a = login("d-withdraw-a");
+        String b = login("d-withdraw-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+        fill(b, board, 1, cell("민", "default-2")).andExpect(status().isOk());
+        mvc.perform(delete("/me").header("Authorization", bearer(a))).andExpect(status().isNoContent());
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(jsonPath("$.filled").value(1))
+                .andExpect(jsonPath("$.cells[0].name").value("민"));
+    }
+
+    @Test
+    void 마감_30일이_지난_판은_지운다() throws Exception {
+        String a = login("d-purge");
+        String board = newBoard(a, "ROWS_4");
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+        Board b = boards.findById(board).orElseThrow();
+        // 마감은 weekStart + 7일. 30일이 지난 날로 정리를 돌린다
+        LocalDate today = b.getWeekStart().plusDays(7 + DrawingService.RETENTION_DAYS);
+        service.purgeExpired(today.minusDays(2));
+        assertThat(boards.findById(board)).isPresent();
+        service.purgeExpired(today.plusDays(1));
+        assertThat(boards.findById(board)).isEmpty();
+    }
+}
