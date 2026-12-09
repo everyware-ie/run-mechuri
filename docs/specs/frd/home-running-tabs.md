@@ -72,3 +72,7 @@ related:
 [2026-08-25 정보 구조 결정](../../decisions/2026-08-25-react-native-expo-stack.md#3-정보-구조-하단-탭을-쓰지-않는다)에 측정 버전의 개정을 덧붙인다. 당시의 측정 없는 MVP 결정은 과거 기록으로 유지한다.
 
 [MVP PRD §6 사용자 플로우](../prd/running-drawing-mvp.md#6-사용자-플로우)와 [측정 PRD §2 범위](../prd/internal-run-tracking.md#2-범위), [홈 FRD](home-and-library.md#1-홈은-결과물-목록이다)와 [측정 FRD §1 진입과 화면](internal-run-tracking.md#1-진입과-화면)을 같은 변경에서 맞춘다. 이번 시안 선택만으로 현재 심사 빌드나 공개 문서를 바꾸지 않는다.
+
+## 합동 그리기 카드 (2026-11-30)
+
+보관함 첫 화면 위쪽에 `함께 그리기` 카드가 들어간다. 서버 주소가 없거나 로그인하지 않았으면 보이지 않는다. 규칙은 [합동 그리기 FRD §1 진입](group-drawing.md)을 따른다.
