@@ -3,7 +3,7 @@ title: 외부 이미지 출처와 라이선스
 product: running
 type: ops
 status: draft
-updated: 2026-11-30
+updated: 2026-12-07
 ---
 
 # 외부 이미지 출처와 라이선스
@@ -28,8 +28,12 @@ updated: 2026-11-30
 
 **어떻게 받았나.** 위키미디어 커먼즈에서 검색해 2026-11-30에 받았다. 커먼즈 API가 돌려준 6장의 라이선스는 모두 `CC0`([Creative Commons Zero](https://creativecommons.org/publicdomain/zero/1.0/))이고, 파일 설명에 Unsplash 원본 주소가 적혀 있다.
 
-**가공한 것.** 장변 2600px로 받은 원본에서 칸 비율별로 따로 잘랐다. 2×2 칸용은 1080×1920(9:16), 세로 4행 칸용은 1080×480(9:4)이다. 색과 내용은 바꾸지 않았고 자르고 줄이기만 했다.
+**가공한 것.** 장변 2600px로 받은 원본에서 세로 4행 칸 비율(9:4, 1080×480)로 잘랐다. 2×2용 세로 컷(1080×1920)도 만들었지만 2×2를 뺀 2026-12-07에 지웠다. 색과 내용은 바꾸지 않았고 자르고 줄이기만 했다.
 앱에서는 그 위에 어두운 막(`rgba(11,13,16,0.38)`)을 깔아 글자가 읽히게 한다.
+
+## 합동 그리기 이름 옆 아이콘
+
+칸의 이름 옆에 쓰는 뛰는 사람 아이콘은 Google Material Icons의 `directions_run`이다. 라이선스는 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)이고 [Material Icons 저장소](https://github.com/google/material-design-icons)에서 공개한다. 경로 데이터는 `frontend/src/components/drawing-board.tsx`에 들어 있다. 2026-12-07에 지응이 고른 시안(주황 원 안의 흰 아이콘)이다. Apache 2.0은 사용과 수정, 배포를 허용하지만 라이선스 사본과 고지를 따르라고 한다. 앱에 라이선스 고지를 넣는 방법은 정하지 않았다 `[확인 필요]`. 아이콘 경로 데이터를 직접 옮겨 적었고 원본과 글자 단위로 대조하지는 못했다.
 
 ## 사용해도 되는 근거
 
