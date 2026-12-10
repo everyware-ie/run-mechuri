@@ -1,0 +1,33 @@
+const { afterEach, describe, expect, test } = require('@jest/globals');
+const koStrings = require('./locales/ko.json');
+const configure = require('./app.config');
+
+// App Store 제공 언어는 앱 본체의 .lproj 폴더로 정해진다. ko.lproj나 기본 언어 ko가 빠지면 English로 뜬다.
+// 원인과 반영 시점: docs/ops/build-and-dev-commands.md 2026-12-03 기록
+describe('App Store 제공 언어', () => {
+  const prior = process.env.RUNARY_INTERNAL_TRACKING;
+  afterEach(() => {
+    if (prior === undefined) delete process.env.RUNARY_INTERNAL_TRACKING;
+    else process.env.RUNARY_INTERNAL_TRACKING = prior;
+  });
+
+  test.each([['공개', undefined], ['내부 측정', '1']])('%s 빌드는 한국어 폴더를 만들고 기본 언어가 한국어다', (_, flag) => {
+    if (flag === undefined) delete process.env.RUNARY_INTERNAL_TRACKING;
+    else process.env.RUNARY_INTERNAL_TRACKING = flag;
+    const config = configure();
+    expect(config.ios.infoPlist.CFBundleDevelopmentRegion).toBe('ko');
+    expect(config.locales).toEqual({ ko: './locales/ko.json' });
+  });
+
+  test('한국어 폴더의 표시 이름이 앱 이름과 같다', () => {
+    // ko.lproj의 값이 Info.plist보다 앞서므로, 앱 이름을 바꾸면 이 파일도 함께 바꿔야 홈 화면 이름이 바뀐다.
+    expect(koStrings.ios.CFBundleDisplayName).toBe(configure().name);
+  });
+
+  test('한국어 폴더는 iOS에만 쓰고 권한 안내를 넣지 않는다', () => {
+    // 맨 위 키는 Android strings.xml에도 들어간다.
+    expect(Object.keys(koStrings)).toEqual(['ios']);
+    // 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내(app.config.js)를 덮어쓴다.
+    expect(Object.keys(koStrings.ios).filter(key => key.startsWith('NS'))).toEqual([]);
+  });
+});
