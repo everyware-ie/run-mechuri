@@ -5,6 +5,7 @@
 - 결정: [앱이 App Store 버전을 보고 업데이트를 안내한다](../../decisions/2026-12-08-app-update-check.md)
 - 시안: [앱 업데이트 안내 시안](https://claude.ai/artifact/JwtG2yuMeeKWM6bs3r8Yem)
 - 개선 기록: [2026-12-10 업데이트 안내](../../changes/2026-12-10-app-update.md)
+- PR: [#160](https://github.com/everyware-ie/run-mechuri/pull/160)
 - 구현 상태: 구현 완료 (2026-12-10). FRD는 2026-12-10 현수 확인으로 `approved`
 
 ## 구현 노트

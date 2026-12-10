@@ -33,4 +33,4 @@ date: 2026-12-10
 - 0.9.0으로 바꿔 덮어 깔면 "나중에" 기록이 있어도 필수 업데이트가 떴다. 바깥을 눌러도 닫히지 않고, "업데이트"로 나갔다 돌아와도 남았다
 - 러닝 중 대기와 영상 인코딩 중 대기는 테스트로 확인했다
 
-근거: [앱 업데이트 안내 FRD](../specs/frd/app-update.md) · 구현 노트: [앱 업데이트 안내](../product/features/app-update.md) · PR: 올린 뒤 채움
+근거: [앱 업데이트 안내 FRD](../specs/frd/app-update.md) · 구현 노트: [앱 업데이트 안내](../product/features/app-update.md) · PR: [#160](https://github.com/everyware-ie/run-mechuri/pull/160)
