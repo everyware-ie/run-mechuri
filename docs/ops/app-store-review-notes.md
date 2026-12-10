@@ -66,6 +66,8 @@ Runary는 러닝을 직접 기록하거나 Apple 건강 앱의 기록을 불러�
 
 ## 빌드와 제출 시 확인
 
+2026-12-10에 위 내용을 1.0.2 초안 버전의 심사 메모에 넣고 저장했다. 지난 버전처럼 "제출 버전" 줄은 빼고 넣었다. "로그인 필요"는 꺼 둔 채다.
+
 현재 앱 버전은 `frontend/app.json`의 `1.0.2`입니다. 빌드 번호는 EAS가 올리며(`appVersionSource: remote`, `autoIncrement`) 49번이 될 예정입니다. 실제 번호가 다르면 위 "제출 버전"을 고칩니다.
 
 - **`internal-tracking` 프로필로 빌드합니다.** `production`을 상속하고 `RUNARY_INTERNAL_TRACKING=1`을 더합니다. 기본 `production`에는 측정 플래그가 없어 그 프로필만으로 빌드하면 측정이 빠집니다
