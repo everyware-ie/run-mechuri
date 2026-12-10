@@ -1,4 +1,4 @@
-import { compareVersions, decideUpdate, deviceSupports, fetchStoreInfo, LATER_MS, lookupUrl, parseVersion, readStoreInfo, updateKind, type StoreInfo } from './app-update';
+import { compareVersions, decideUpdate, deviceSupports, fetchStoreInfo, keepRequired, LATER_MS, lookupUrl, parseVersion, PAUSE_GRACE_S, readStoreInfo, runBlocksPrompt, updateKind, type StoreInfo } from './app-update';
 
 const store = (version: string, minimumOsVersion: string | null = '17.0'): StoreInfo => ({ version, url: 'https://apps.apple.com/kr/app/runary/id1', minimumOsVersion });
 
@@ -75,4 +75,25 @@ test('a failed, empty or slow lookup gives nothing', async () => {
   jest.advanceTimersByTime(5000);
   await expect(pending).resolves.toBeNull();
   jest.useRealTimers();
+});
+
+test('a required prompt stays until the app catches up, even if the store answers an older version', () => {
+  const required = { kind: 'required' as const, version: '1.1.0', url: 'https://apps.apple.com/x' };
+  expect(keepRequired(required, null, '1.0.2')).toBe(required);
+  expect(keepRequired(required, { kind: 'optional', version: '1.0.3', url: 'u' }, '1.0.2')).toBe(required);
+  expect(keepRequired(required, null, '1.1.0')).toBeNull();
+  const newer = { kind: 'required' as const, version: '1.2.0', url: 'u' };
+  expect(keepRequired(required, newer, '1.0.2')).toBe(newer);
+  expect(keepRequired(null, null, '1.0.2')).toBeNull();
+  expect(keepRequired({ kind: 'optional', version: '1.0.3', url: 'u' }, null, '1.0.2')).toBeNull();
+});
+
+test('only a live or saving run and a recent pause hold the prompt, not a run left behind', () => {
+  const now = 1_800_000_000;
+  expect(runBlocksPrompt(null, now)).toBe(false);
+  expect(runBlocksPrompt({ status: 'running', started: now - 3 * PAUSE_GRACE_S }, now)).toBe(true);
+  expect(runBlocksPrompt({ status: 'saving', started: now - 60 }, now)).toBe(true);
+  expect(runBlocksPrompt({ status: 'paused', started: now - 60 * 60 }, now)).toBe(true);
+  expect(runBlocksPrompt({ status: 'paused', started: now - PAUSE_GRACE_S }, now)).toBe(false);
+  expect(runBlocksPrompt({ status: 'interrupted', started: now - 60 }, now)).toBe(false);
 });

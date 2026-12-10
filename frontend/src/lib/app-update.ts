@@ -5,8 +5,10 @@
 export const BUNDLE_ID = 'com.mechuri.runmechuri';
 /** "나중에"를 누르면 이만큼 다시 띄우지 않는다 (§5 선택 업데이트) */
 export const LATER_MS = 72 * 60 * 60 * 1000;
-/** App Store 응답을 기다리는 시간. FRD §2의 출발점 값 */
+/** App Store 응답을 기다리는 시간. FRD §2 App Store 조회의 출발점 값 */
 export const LOOKUP_TIMEOUT_MS = 5000;
+/** 일시정지한 러닝은 시작하고 이만큼 지나면 남겨진 러닝으로 본다 (§4 띄우지 않을 때) */
+export const PAUSE_GRACE_S = 6 * 60 * 60;
 
 export type UpdateKind = 'optional' | 'required';
 export type StoreInfo = { version: string; url: string; minimumOsVersion: string | null };
@@ -51,6 +53,27 @@ export function decideUpdate({ current, store, deviceOs, laterAt, now }: {
   // 필수는 "나중에"와 상관없이 띄운다 (§5 선택 업데이트)
   if (kind === 'optional' && laterAt != null && now - laterAt < LATER_MS) return null;
   return { kind, version: store.version, url: store.url };
+}
+
+/**
+ * 한 번 필수로 정해진 안내는 지금 앱이 그 버전 이상이 되기 전에는 더 낮은 조회 결과로 풀지 않는다.
+ * 출시 직후 App Store가 새 버전과 예전 버전을 섞어 돌려줄 때 필수 안내가 사라지지 않게 하려는 것 (§6 필수 업데이트)
+ */
+export function keepRequired(previous: UpdateDecision | null, next: UpdateDecision | null, current: string | null | undefined): UpdateDecision | null {
+  if (previous?.kind !== 'required' || next?.kind === 'required') return next;
+  const now = parseVersion(current), needed = parseVersion(previous.version);
+  return now && needed && compareVersions(now, needed) < 0 ? previous : next;
+}
+
+/**
+ * 러닝 때문에 안내를 미룰지 (§4 띄우지 않을 때). 측정 중과 저장 중은 미룬다. 일시정지는 시작하고 6시간 안이면 미룬다.
+ * 앱이 꺼져 중단된 채 남은 러닝은 미루지 않는다. 앱을 켤 때마다 되살아나서, 미루면 필수 안내가 끝없이 뜨지 않는다
+ */
+export function runBlocksPrompt(summary: { status: string; started: number } | null | undefined, nowSeconds: number): boolean {
+  if (!summary) return false;
+  if (summary.status === 'running' || summary.status === 'saving') return true;
+  if (summary.status === 'paused') return nowSeconds - summary.started < PAUSE_GRACE_S;
+  return false;
 }
 
 /** 매번 시각을 붙여 기기 캐시가 예전 응답을 돌려주지 않게 한다 (§2 App Store 조회) */

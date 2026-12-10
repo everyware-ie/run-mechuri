@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, createElement } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppState, Linking, Text } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Text } from 'react-native';
 import { Tracking } from '../../modules/run-tracking/src/RunTracking';
 import { holdUpdatePrompt } from '@/state/update-prompt-hold';
 import { AppUpdatePrompt } from './app-update-prompt';
@@ -31,6 +31,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   state.mockReset().mockResolvedValue({ summary: null });
   jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
 });
 afterEach(async () => { await act(async () => renderer?.unmount()); jest.useRealTimers(); jest.restoreAllMocks(); });
 
@@ -57,7 +58,7 @@ test('a new middle number blocks the app with one update button that keeps the p
 
 test('a run in progress waits until the run is finished and saved', async () => {
   global.fetch = jest.fn().mockResolvedValue(answer('1.1.0')) as unknown as typeof fetch;
-  state.mockResolvedValue({ summary: { id: 'run', status: 'running' } });
+  state.mockResolvedValue({ summary: { id: 'run', status: 'running', started: Date.now() / 1000 } });
   await mount();
   expect(text()).not.toContain('업데이트가 필요해요');
   state.mockResolvedValue({ summary: null });
@@ -84,4 +85,50 @@ test('nothing shows when the store is not newer or cannot be reached', async () 
   global.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed')) as unknown as typeof fetch;
   await mount();
   expect(text()).toBe('');
+});
+
+const comeBack = async () => {
+  await act(async () => { (AppState.addEventListener as unknown as jest.Mock).mock.calls.forEach(([, listener]) => listener('active')); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+};
+
+test('VoiceOver starts at the title when the prompt appears', async () => {
+  global.fetch = jest.fn().mockResolvedValue(answer('1.1.0')) as unknown as typeof fetch;
+  await mount();
+  const title = renderer.root.findAll(node => node.props.accessibilityRole === 'header')[0];
+  expect(AccessibilityInfo.sendAccessibilityEvent).toHaveBeenCalledWith(expect.anything(), 'focus');
+  expect(title.props.children).toBe('업데이트가 필요해요');
+});
+
+test('later pressed while a check is on its way keeps the prompt closed', async () => {
+  jest.spyOn(AppState, 'addEventListener');
+  global.fetch = jest.fn().mockResolvedValue(answer('1.0.3')) as unknown as typeof fetch;
+  await mount();
+  let respond!: (value: unknown) => void;
+  global.fetch = jest.fn(() => new Promise(resolve => { respond = resolve; })) as unknown as typeof fetch;
+  await act(async () => { (AppState.addEventListener as unknown as jest.Mock).mock.calls.forEach(([, listener]) => listener('active')); });
+  await act(async () => { button('나중에').props.onPress(); });
+  await act(async () => { respond(answer('1.0.3')); await Promise.resolve(); await Promise.resolve(); });
+  expect(text()).not.toContain('새 버전이 나왔어요');
+});
+
+test('an older answer right after release does not lift the required prompt', async () => {
+  jest.spyOn(AppState, 'addEventListener');
+  global.fetch = jest.fn().mockResolvedValue(answer('1.1.0')) as unknown as typeof fetch;
+  await mount();
+  expect(text()).toContain('업데이트가 필요해요');
+  global.fetch = jest.fn().mockResolvedValue(answer('1.0.2')) as unknown as typeof fetch;
+  await comeBack();
+  expect(text()).toContain('업데이트가 필요해요');
+});
+
+test('a run left behind does not hold the required prompt, a recent pause does', async () => {
+  global.fetch = jest.fn().mockResolvedValue(answer('1.1.0')) as unknown as typeof fetch;
+  state.mockResolvedValue({ summary: { id: 'old', status: 'interrupted', started: Date.now() / 1000 - 60 } });
+  await mount();
+  expect(text()).toContain('업데이트가 필요해요');
+  await act(async () => renderer.unmount());
+  state.mockResolvedValue({ summary: { id: 'now', status: 'paused', started: Date.now() / 1000 - 600 } });
+  await mount();
+  expect(text()).not.toContain('업데이트가 필요해요');
 });
