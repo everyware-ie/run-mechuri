@@ -22,6 +22,7 @@ import { addResult } from '@/lib/results-store';
 import { goBackOrHome } from '@/lib/navigation';
 import { saveNoticeToast } from '@/lib/save-notice';
 import { useCreationFlow } from '@/state/creation-flow';
+import { holdUpdatePrompt } from '@/state/update-prompt-hold';
 import { useSaveToPhotos } from '@/hooks/use-save-to-photos';
 import { useInstagramShare } from '@/hooks/use-instagram-share';
 import { useStillImage, type ExportFormat } from '@/hooks/use-still-image';
@@ -84,6 +85,9 @@ export default function ShareScreen() {
   const shownAtRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const renderFileRef = useRef<string | null>(null);
+  // FRD: app-update §4 띄우지 않을 때. 영상을 만드는 동안(결과 파일이 나오기 전)은 업데이트 안내를 미룬다.
+  // 실패하거나 취소하면 이 화면이 닫히며 놓는다.
+  useEffect(() => (outputPath ? undefined : holdUpdatePrompt()), [outputPath]);
 
   // common-rules §6 타이밍: 0.3초에 표시, 2초에 진행률·취소로 전환.
   useEffect(() => {
