@@ -3,7 +3,7 @@ title: 러닝 드로잉 MVP 제품 요구 문서 (PRD)
 product: running
 type: prd
 status: draft
-updated: 2026-12-05
+updated: 2026-12-11
 related: [../../decisions/2026-08-18-native-ios-and-mvp-scope.md, ../../decisions/2026-08-25-react-native-expo-stack.md, ../../decisions/2026-09-01-frd-over-mockup.md]
 code_repo: https://github.com/everyware-ie/run-mechuri
 ---
@@ -652,3 +652,7 @@ MVP에서는 프리셋마다 어울리는 3~5가지를 미리 골라 준다. 옵
 편집 안에서 경로 → 러닝 데이터 순서를 이전·다음 버튼으로 안내한다. 같은 전체 결과물을 보며 단계 탭으로 자유롭게 왕복할 수 있고, 상단 완료를 통해 어느 단계에서든 공유로 이동한다. 순서는 안내이며 필수 통과 절차가 아니다. 편집값은 전환 시 유지한다. 구체 동작은 [결과물 편집 FRD §1 화면 구조·§4 조작](../frd/result-editing.md)에 둔다.
 
 > **2026-10-04: 이 방식은 스토리형 편집으로 바뀐다.** 단계를 밟지 않고, 오른쪽 도구를 눌러 필요한 것만 연다([결정문](../../decisions/2026-10-04-story-style-editor.md)). 위 문단은 그때의 기록이다.
+
+## 2026-12-11 러닝 데이터 표현 확장 (사용자 승인)
+
+볼트 프리셋으로 평균 페이스·시간·심박과 칼로리·케이던스·상승 고도를 3열 2행으로 공유한다. 없는 건강 값은 채워 넣지 않고 누락 표시를 사용한다. 기존 러너리 색과 편집 방식을 유지하며, 둥근 선과 출발점으로 표현하는 트레이스 경로 옵션을 추가한다. 세부 규칙은 [경로 렌더링 FRD](../frd/route-rendering.md)와 [결과물 편집 FRD](../frd/result-editing.md)를 따른다.

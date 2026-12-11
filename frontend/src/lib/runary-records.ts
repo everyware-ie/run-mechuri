@@ -10,6 +10,7 @@ export function runaryRecord(summary: RunSummary): RunRecord {
     date: new Date(summary.started * 1000).toISOString(), distanceMeters: summary.distance,
     durationSeconds: summary.duration, averagePaceSecPerKm: summary.averagePace ?? null,
     ...(summary.averageHeartRate != null && summary.averageHeartRate > 0 ? { averageHeartRate: summary.averageHeartRate } : {}),
+    ...(summary.averageCadence != null && Number.isFinite(summary.averageCadence) && summary.averageCadence >= 0 ? { averageCadence: summary.averageCadence } : {}),
     hasRoute: summary.status === 'completed' && summary.hasDrawableRoute === true };
 }
 export function runaryTrack(detail: { summary: RunSummary; points: RunPoint[] }): { run: RunRecord; track: Track } {

@@ -9,7 +9,7 @@ export type RoutePoint = {
 };
 
 /** 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상도 후보 그대로 그린다(CandidateDrawing.swift). */
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
+export type RoutePreset = 'trace' | 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 /** result-editing FRD §4: 렌더러 초기값(회전0·화면맞춤·가운데)을 사용자가 바꾼 값. */
 export type RouteTransform = {
@@ -20,7 +20,7 @@ export type RouteTransform = {
 };
 
 export type StampMode = 'always' | 'after' | 'hidden';
-export type StampLayout = 'row' | 'stack' | 'bar' | 'corner' | 'glass' | 'rail' | 'line';
+export type StampLayout = 'volt' | 'row' | 'stack' | 'bar' | 'corner' | 'glass' | 'rail' | 'line';
 
 /** 배경 선택 FRD §5. 영상 방향을 반영한 화면 기준 픽셀 좌표의 9:16 영역. */
 export type VideoCrop = { originX: number; originY: number; width: number; height: number };
@@ -63,6 +63,9 @@ export type RenderClipOptions = {
   /** 각인 배치 프리셋 (시안 S6). */
   stampLayout: StampLayout;
   stampItems: {
+    calories?: boolean;
+    cadence?: boolean;
+    elevation?: boolean;
     distance: boolean;
     time: boolean;
     pace: boolean;
@@ -98,6 +101,9 @@ export type RenderClipOptions = {
   paceSamples?: number[];
   /** 데이터가 없으면 null(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다). */
   averageHeartRate: number | null;
+  activeCalories?: number | null;
+  averageCadence?: number | null;
+  elevationAscendedMeters?: number | null;
 };
 
 /** export-and-share FRD §2-3. progress는 0~1. */
