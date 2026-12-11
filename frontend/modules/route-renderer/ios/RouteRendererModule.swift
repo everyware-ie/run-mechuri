@@ -1469,9 +1469,12 @@ public class RouteRendererModule: Module {
         guard let value, value.isFinite, value >= 0 else { return "—" }
         return String(format: "%.0f", value.rounded()) + unit
       }
-      let pace = stamp.averagePaceSecPerKm
+      let paceText: String
+      if let pace = stamp.averagePaceSecPerKm, pace.isFinite, pace > 0 {
+        paceText = formatPace(pace)
+      } else { paceText = "—" }
       let metrics: [(String, String, Bool)] = [
-        ("평균 페이스", pace != nil && pace!.isFinite && pace! > 0 ? formatPace(pace) : "—", stamp.stampItems.pace),
+        ("평균 페이스", paceText, stamp.stampItems.pace),
         ("러닝 시간", stamp.durationSeconds.isFinite && stamp.durationSeconds >= 0 ? formatDuration(stamp.durationSeconds) : "—", stamp.stampItems.time),
         ("평균 심박수", metric(stamp.averageHeartRate, "bpm"), stamp.stampItems.heartRate),
         ("칼로리", metric(stamp.activeCalories, "kcal"), stamp.stampItems.calories),
@@ -1480,6 +1483,12 @@ public class RouteRendererModule: Module {
       ]
       let left = canvasSize.width / 2 - 420 * s + ox
       let top = canvasSize.height * (1 - safeAreaBottomRatio) - 300 * s + oy
+      if metrics.contains(where: { $0.2 }) {
+        for offset in [CGFloat(-55), CGFloat(255)] {
+          fillRect(CGRect(x: left, y: top + offset * s, width: 840 * s, height: 2 * s),
+            radius: 0, color: textColor.withAlphaComponent(56.0 / 255))
+        }
+      }
       for (index, metric) in metrics.enumerated() where metric.2 {
         let x = left + CGFloat(index % 3) * 290 * s
         let y = top + CGFloat(index / 3) * 150 * s

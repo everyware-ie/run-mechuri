@@ -16,7 +16,8 @@ it('코너 바로 다음에 볼트를 제공하고 샘플 여섯 항목을 3열 
   expect(nodes.map(n => n.text)).toEqual(['5\'42"/km', '29:52', '148bpm', '312kcal', '172spm', '24m']);
   expect(new Set(nodes.map(n => n.x)).size).toBe(3);
   expect(new Set(nodes.map(n => n.y)).size).toBe(2);
-  expect(computeStampHitRects(run, config)).toHaveLength(6);
+  expect(computeStampHitRects(run, config)).toHaveLength(8); // 여섯 항목과 위아래 구분선
+  expect(stampLayoutDescriptors(run, config, 1).rects).toHaveLength(2);
   expect(nodes.slice(0, 3).map(n => n.x)).toEqual(nodes.slice(3).map(n => n.x));
 });
 it('선택 지표가 없어도 여섯 칸을 유지하고 실제 0과 누락을 구분한다', () => {

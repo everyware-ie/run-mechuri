@@ -1370,7 +1370,11 @@ function stampLayoutPass(
       texts.push({ key: `volt-label-${id}`, x, y, size: 29 * s, family: 'NotoSansKR_500Medium', text: label, anchor: 'start', muted: true });
       texts.push({ key: `volt-value-${id}`, x, y: y + 70 * s, size, family: 'SpaceGrotesk_700Bold', text, parts: splitHeroValue(text, size), anchor: 'start' });
     });
-    return { texts, rects: [] };
+    const fill = `${resolveStampColor(config.textColor)}38`;
+    const rects: StampRectDescriptor[] = texts.length ? [-55, 255].map((offset, index) => ({
+      key: `volt-divider-${index}`, x: left, y: top + offset * s, width: 840 * s, height: 2 * s, rx: 0, fill,
+    })) : [];
+    return { texts, rects };
   }
 
   const enabled = config.enabled ?? ({} as StampConfig['enabled']);
