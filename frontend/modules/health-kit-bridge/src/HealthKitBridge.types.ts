@@ -12,6 +12,9 @@ export type RunRecord = {
   averagePaceSecPerKm: number | null;
   /** §2-3: 데이터가 있을 때만. 없으면 undefined — 빈 자리를 남기지 않는다. */
   averageHeartRate?: number;
+  activeCalories?: number;
+  averageCadence?: number;
+  elevationAscendedMeters?: number;
   /** §2-2: 워크아웃은 있어도 좌표가 없을 수 있다. false면 목록에서 제외하고 건수를 알린다. */
   hasRoute: boolean;
 };
@@ -25,5 +28,7 @@ export type Coordinate = {
 
 /** §5: 고른 기록의 트랙. 앱이 복사해 보관한다. */
 export type Track = {
+  /** 선택한 운동에서만 추가 조회하는 볼트 지표. */
+  metrics?: Pick<RunRecord, 'activeCalories' | 'averageCadence' | 'elevationAscendedMeters'>;
   coordinates: Coordinate[];
 };

@@ -5,7 +5,7 @@ import type { StampLayout } from '@/components/route-preview';
 // FRD: result-editing §7 각인과 문구. 기존 초안/결과물과 분리된 기기 내 선택 이력.
 const STORAGE_KEY = 'mechuri.stamp-layout.v1';
 export const FIRST_STAMP_LAYOUT: StampLayout = 'corner';
-const VALID_LAYOUTS: readonly StampLayout[] = ['corner', 'glass', 'rail', 'stack', 'bar', 'line', 'row'];
+const VALID_LAYOUTS: readonly StampLayout[] = ['corner', 'volt', 'glass', 'rail', 'stack', 'bar', 'line', 'row'];
 let selectedLayout: StampLayout | undefined;
 let pendingRead: Promise<StampLayout> | undefined;
 let pendingWrite: Promise<void> = Promise.resolve();

@@ -23,7 +23,14 @@ struct CoordinatePayload: Record {
   @Field var segment: Int = 0
 }
 
+struct WorkoutMetricsPayload: Record {
+  @Field var activeCalories: Double?
+  @Field var averageCadence: Double?
+  @Field var elevationAscendedMeters: Double?
+}
+
 struct TrackPayload: Record {
+  @Field var metrics: WorkoutMetricsPayload?
   @Field var coordinates: [CoordinatePayload] = []
 }
 
@@ -126,6 +133,8 @@ public class HealthKitBridgeModule: Module {
         throw HealthKitBridgeError.workoutNotFound
       }
 
+      async let energy = self.workoutSum(.activeEnergyBurned, unit: .kilocalorie(), workout: workout)
+      async let steps = self.workoutSum(.stepCount, unit: .count(), workout: workout)
       let routes = try await self.fetchRoutes(for: workout)
       var payload = TrackPayload()
       for (segment, route) in routes.sorted(by: { $0.startDate < $1.startDate }).enumerated() {
@@ -139,6 +148,16 @@ public class HealthKitBridgeModule: Module {
           return coord
         }
       }
+      var metrics = WorkoutMetricsPayload()
+      metrics.activeCalories = await energy
+      if let count = await steps, workout.duration > 0 {
+        metrics.averageCadence = count / (workout.duration / 60)
+      }
+      if let elevation = workout.metadata?[HKMetadataKeyElevationAscended] as? HKQuantity {
+        let meters = elevation.doubleValue(for: .meter())
+        if meters.isFinite && meters >= 0 { metrics.elevationAscendedMeters = meters }
+      }
+      payload.metrics = metrics
       return payload
     }
   }
@@ -154,6 +173,8 @@ public class HealthKitBridgeModule: Module {
       let readTypes: Set<HKObjectType> = [
         HKObjectType.workoutType(),
         HKSeriesType.workoutRoute(),
+        HKObjectType.quantityType(forIdentifier: .activeEnergyBurned)!,
+        HKObjectType.quantityType(forIdentifier: .stepCount)!,
         HKObjectType.quantityType(forIdentifier: .heartRate)!
       ]
 
@@ -280,6 +301,19 @@ public class HealthKitBridgeModule: Module {
         continuation.resume(returning: statistics?.averageQuantity()?.doubleValue(for: unit))
       }
       self.healthStore.execute(query)
+    }
+  }
+
+  // Optional metrics never prevent selecting a workout, including denied read access.
+  private func workoutSum(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit, workout: HKWorkout) async -> Double? {
+    guard let type = HKObjectType.quantityType(forIdentifier: identifier) else { return nil }
+    return await withCheckedContinuation { continuation in
+      let query = HKStatisticsQuery(quantityType: type,
+        quantitySamplePredicate: HKQuery.predicateForObjects(from: workout), options: .cumulativeSum) { _, statistics, _ in
+        let value = statistics?.sumQuantity()?.doubleValue(for: unit)
+        continuation.resume(returning: value.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil })
+      }
+      healthStore.execute(query)
     }
   }
 

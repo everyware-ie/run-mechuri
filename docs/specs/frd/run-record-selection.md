@@ -3,7 +3,7 @@ title: 러닝 기록 선택 기능정의서 (FRD)
 product: running
 type: frd
 status: approved
-updated: 2026-10-25
+updated: 2026-12-11
 derives_from: ../prd/running-drawing-mvp.md
 prd_sections: "§5 포함 1번, §6 첫 진입, §6 데이터 진입"
 related:
@@ -175,3 +175,9 @@ HealthKit의 실외 달리기 워크아웃만 보여준다. 걷기, 자전거, �
 | 항목 | FRD가 건 제약 |
 |---|---|
 | 심박이 있는 줄과 없는 줄이 섞였을 때의 레이아웃 | 빈 자리를 남기지 않고 나머지가 채운다(§2-3) |
+
+## 2026-12-11 볼트 선택 지표 (사용자 승인)
+
+활동 에너지와 걸음 수 읽기 권한을 기존 건강 데이터 요청에 추가한다. 목록 전체가 아닌 선택한 운동 한 건에서 운동에 연결된 활동 에너지 합계(kcal), 걸음 수 합계 / 운동 시간(분)의 평균 케이던스(spm), 운동 메타데이터의 누적 상승 고도(m)를 읽는다. 없거나 읽기 권한이 없으면 선택값을 비워 두며 기록 선택은 계속 가능하다. 자체 측정 기록의 평균 케이던스도 전달한다. 추가 권한은 기록이 없는 샘플 체험에는 요청하지 않는다.
+
+근거: [Apple 건강 데이터 권한](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data), [상승 고도 메타데이터](https://developer.apple.com/documentation/healthkit/hkmetadatakeyelevationascended).

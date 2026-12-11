@@ -42,13 +42,14 @@ async function read(): Promise<MyStyle[]> {
   const value: unknown = JSON.parse(raw);
   if (!Array.isArray(value)) throw new Error('style-data');
   return value.filter((style: MyStyle) => style && typeof style.id === 'string' && typeof style.name === 'string'
-    && (['default-drawing', 'light-runner', 'segment-lighting'].includes(style.preset) || isCandidatePreset(style.preset)) && style.stampStyle?.enabled && style.smoothOptions)
+    && (['trace', 'default-drawing', 'light-runner', 'segment-lighting'].includes(style.preset) || isCandidatePreset(style.preset)) && style.stampStyle?.enabled && style.smoothOptions)
     .slice(0, MAX_MY_STYLES).map((s: MyStyle) => ({ id: s.id, name: s.name.slice(0, 20), createdAt: s.createdAt,
       backgroundId: findDefaultBackground(s.backgroundId)?.id ?? null,
       preset: s.preset, routeStyle: normalizeRouteStyle(s.routeStyle), smoothOptions: {
         smooth: finitePercent(s.smoothOptions.smooth), corner: finitePercent(s.smoothOptions.corner),
-      }, stampStyle: { layout: ['corner', 'glass', 'rail', 'stack', 'bar', 'line', 'row'].includes(s.stampStyle.layout) ? s.stampStyle.layout : 'corner',
-        enabled: Object.fromEntries(['distance', 'time', 'pace', 'heartRate', 'date', 'place'].map(k => [k, !!s.stampStyle.enabled[k as keyof StampConfig['enabled']]])) as StampConfig['enabled'],
+      }, stampStyle: { layout: ['corner', 'volt', 'glass', 'rail', 'stack', 'bar', 'line', 'row'].includes(s.stampStyle.layout) ? s.stampStyle.layout : 'corner',
+        enabled: { ...Object.fromEntries(['distance', 'time', 'pace', 'heartRate', 'date', 'place'].map(k => [k, !!s.stampStyle.enabled[k as keyof StampConfig['enabled']]])),
+          ...Object.fromEntries(['calories', 'cadence', 'elevation'].filter(k => typeof s.stampStyle.enabled[k as keyof StampConfig['enabled']] === 'boolean').map(k => [k, s.stampStyle.enabled[k as keyof StampConfig['enabled']]])) } as StampConfig['enabled'],
         font: ['preset', 'pretendard', 'noto'].includes(s.stampStyle.font ?? '') ? s.stampStyle.font : undefined,
         textColor: ['white', 'black'].includes(s.stampStyle.textColor ?? '') ? s.stampStyle.textColor : undefined },
     }));

@@ -1,3 +1,4 @@
+import { VOLT_METRICS, voltMetricValue } from '@/lib/volt-metrics';
 import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from './hand-drawing-layer';
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { SegmentGlowMarker } from './segment-glow-marker';
@@ -52,15 +53,17 @@ export const IDENTITY_SMOOTH: SmoothOptions = { smooth: 0, corner: 0 };
 
 // result-editing FRD §7 · route-rendering FRD §7. '날짜'·'장소'는 시안 S6(2026-09-01)에서
 // 추가 — route-rendering §7은 원래 넷이었다(확인 노트 기록).
+export type VoltExtra = 'calories' | 'cadence' | 'elevation';
 export type StampItem = 'distance' | 'time' | 'pace' | 'heartRate' | 'date' | 'place';
 export type StampMode = 'always' | 'after' | 'hidden';
 /** 각인 배치 프리셋. row/hero는 자체 제작, 나머지 6개(stack~line)는 디자인
  * 프로젝트("런 기록 카드 프리셋" 2a~2f, 2026-09-02) 그대로 포팅했다. 각각
  * 어떻게 생겼는지는 stampLayoutDescriptors 함수 본문의 분기 주석 참고. */
-export type StampLayout = 'row' | 'stack' | 'bar' | 'corner' | 'glass' | 'rail' | 'line';
+export type StampLayout = 'volt' | 'row' | 'stack' | 'bar' | 'corner' | 'glass' | 'rail' | 'line';
 
 export const STAMP_LAYOUTS: { id: StampLayout; label: string }[] = [
   { id: 'corner', label: '코너' }, // 2c 코너 분산
+  { id: 'volt', label: '볼트' },
   { id: 'glass', label: '글래스' }, // 2d 글래스 플레이트
   { id: 'rail', label: '레일' }, // 2e 사이드 레일
   { id: 'stack', label: '스택' }, // 2a 좌하단 스택
@@ -80,7 +83,7 @@ export type StampConfig = TextStyleChoice & {
   mode: StampMode;
   /** 배치 프리셋. 기존 저장분엔 없어 렌더 시 'row'로 방어. */
   layout: StampLayout;
-  enabled: Record<StampItem, boolean>;
+  enabled: Record<StampItem, boolean> & Partial<Record<VoltExtra, boolean>>;
   /** 시안 S6 "한 줄 문구" — 결과물에 얹는 자유 텍스트. 직접 개행만 저장하고 자동 개행은 렌더 시 계산한다. 빈 문자열이면 안 그린다. */
   caption: string;
   /** '장소' 각인 값 — 트랙 좌표를 역지오코딩해 채운다(edit.tsx). 비면 장소 항목은 안 나온다. */
@@ -172,7 +175,7 @@ export function computeFitTransform(
 // §2-2 "모든 조작은 즉시 미리보기에 반영된다"를 매번 재인코딩 없이 만족하기 위한 경로.
 
 // 새 프리셋 후보(CandidatePreset)는 탐색용이다(2026-12-02). 영상과 썸네일도 같은 그림을 그린다.
-export type RoutePreset = 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
+export type RoutePreset = 'trace' | 'default-drawing' | 'light-runner' | 'segment-lighting' | CandidatePreset;
 
 const DRAW_SECONDS = 9;
 const HOLD_SECONDS = 3;
@@ -604,8 +607,9 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             lineStyle={lineStyle}
           />
         )}
-        {preset === 'default-drawing' && (
+        {(preset === 'default-drawing' || preset === 'trace') && (
           <DefaultDrawingLayer
+            startPoint={preset === 'trace' ? projected[0] : undefined}
             fullPath={fullPath}
             isInteracting={pauseAnimation}
             playing={playing}
@@ -640,12 +644,14 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
 // 몰리면 살짝씩 멎어 보인다. props(fullPath 등)가 실제로 안 바뀌었을 땐 이 비용
 // 자체가 불필요하므로 memo로 건너뛰게 한다.
 const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
+  startPoint,
   fullPath,
   isInteracting,
   playing,
   onProgressSample,
   lineStyle,
 }: {
+  startPoint?: CanvasPoint;
   fullPath: ReturnType<typeof skPath>;
   isInteracting: boolean;
   playing: boolean;
@@ -654,16 +660,22 @@ const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
 }) {
   const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
   return (
-    <Path
-      path={fullPath}
-      start={0}
-      end={progress}
-      style="stroke"
-      strokeWidth={9 * lineStyle.widthScale}
-      strokeCap="round"
-      strokeJoin="round"
-      color={lineStyle.color}
-    />
+    <Group>
+      <Path
+        path={fullPath}
+        start={0}
+        end={progress}
+        style="stroke"
+        strokeWidth={9 * lineStyle.widthScale}
+        strokeCap="round"
+        strokeJoin="round"
+        color={lineStyle.color}
+      />
+      {startPoint && <>
+        <Circle cx={startPoint.x} cy={startPoint.y} r={15 * lineStyle.widthScale} color="#0B0D10" />
+        <Circle cx={startPoint.x} cy={startPoint.y} r={11 * lineStyle.widthScale} color={lineStyle.color} />
+      </>}
+    </Group>
   );
 });
 
@@ -1343,6 +1355,23 @@ function stampLayoutPass(
   const isComplete = progressFraction >= 1;
   if (config.mode === 'hidden') return { texts: [], rects: [] };
   if (config.mode === 'after' && !isComplete) return { texts: [], rects: [] };
+
+  if (config.layout === 'volt') {
+    const s = config.scale ?? 1;
+    const left = CANVAS_WIDTH / 2 - 420 * s + config.position.x;
+    const top = CANVAS_HEIGHT * (1 - SAFE_AREA_BOTTOM_RATIO) - 300 * s + config.position.y;
+    const texts: StampTextDescriptor[] = [];
+    VOLT_METRICS.forEach(({ id, label }, index) => {
+      if (config.enabled?.[id] === false) return;
+      const x = left + (index % 3) * 290 * s;
+      const y = top + Math.floor(index / 3) * 150 * s;
+      const text = voltMetricValue(run, id);
+      const size = Math.min(62, 260 / Math.max(1, estimateStampTextWidth(text, 1))) * s;
+      texts.push({ key: `volt-label-${id}`, x, y, size: 29 * s, family: 'NotoSansKR_500Medium', text: label, anchor: 'start', muted: true });
+      texts.push({ key: `volt-value-${id}`, x, y: y + 70 * s, size, family: 'SpaceGrotesk_700Bold', text, parts: splitHeroValue(text, size), anchor: 'start' });
+    });
+    return { texts, rects: [] };
+  }
 
   const enabled = config.enabled ?? ({} as StampConfig['enabled']);
   const has = (k: StampItem) => {
@@ -2115,7 +2144,7 @@ export function computeStampHitRects(run: RunRecord, config: StampConfig, zeroOf
   texts.forEach((text) => {
     // 같은 항목의 이름과 값만 묶고 강조값·날짜·문구는 독립적으로 둔다.
     const key = text.key.startsWith('caption-') ? 'caption'
-      : text.key.replace(/^(?:(stat|rail)-)?(?:label|value)-/, (_, prefix) => `${prefix ?? 'stat'}-field-`);
+      : text.key.replace(/^(?:(stat|rail|volt)-)?(?:label|value)-/, (_, prefix) => `${prefix ?? 'stat'}-field-`);
     const boxes = groups.get(key) ?? [];
     boxes.push(...stampNodeBoxes([text], [], false));
     groups.set(key, boxes);
