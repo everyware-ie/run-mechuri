@@ -32,6 +32,8 @@ npx eas-cli submit --platform ios --profile production --id de46798e-ea4c-4234-b
 
 **IPA에서 확인한 것.** 버전 `1.0.2(51)`, 언어 폴더는 `ko.lproj` 하나, `RunaryInternalTracking=true`. 권한은 HealthKit과 배포용 `get-task-allow=false`이고 Apple 로그인 권한은 없다. 워치 앱과 잠금화면 확장이 들어 있고 `codesign --verify --deep --strict`를 통과했다.
 
+**심사 제출.** 2026-12-12 13:22 KST, Apple 처리가 끝난 51번을 1.0.2 버전에 붙이고 심사에 제출했다. 상태는 "심사 대기 중"이다. 설명·새로운 기능·심사 메모·스크린샷 9장은 [스토어 등록 자료](../marketing/app-store/listing.md)와 [심사 메모](app-store-review-notes.md)에 적은 그대로다. 출시는 승인 후 자동, 전체 사용자 대상이다. 12/18~25 Apple 연휴 기간에는 심사가 늦어질 수 있다.
+
 ## 2026-12-12: 로그인 없는 빌드에서 Apple 로그인 권한 빼기
 
 1.0.2를 로그인 없이 먼저 정식 제출하기로 했다. 로그인은 12/15 1.1.0에 넣는다. 그런데 main은 계정 입구가 안 나오는 빌드에도 Apple 로그인 권한(`com.apple.developer.applesignin`)을 넣고 있었다. 기존 배포 프로파일에는 이 권한이 없어서, 47·48번처럼 빌드하면 서명 단계에서 막힌다. 프로파일을 새로 만들려면 Runary 팀의 서명 자산을 다룰 수 있어야 하는데, 현수의 Apple 계정에는 그 권한이 없다.
