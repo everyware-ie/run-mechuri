@@ -48,7 +48,7 @@ FRD 승인, FRD §10 함께 개정하는 문서, PRD의 서버 선정은 [#142](
 
 ### 네이티브 설정
 
-- `app.json`: `ios.usesAppleSignIn: true`와 `expo-apple-authentication` 플러그인. Apple 로그인 entitlement가 추가된다
+- `app.json`: `ios.usesAppleSignIn: true`와 `expo-apple-authentication` 플러그인. Apple 로그인 entitlement가 추가된다. 서버 주소가 없는 빌드에서는 `plugins/without-apple-sign-in.cjs`가 이 권한을 뺀다(2026-12-12, [빌드 기록](../../ops/build-and-dev-commands.md))
 - `app.config.js`: `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`가 있을 때만 카카오 플러그인을 넣는다. 키를 저장소에 남기지 않기 위해서다
   - 플러그인이 `kakao<앱 키>` URL 스킴과 `kakaokompassauth`, `kakaolink`, `kakaoplus` 쿼리 스킴을 추가한다. 기존 instagram 항목과 합쳐지는 것을 `expo config --type introspect`로 확인했다
   - `handleKakaoOpenUrl: true`로 카카오톡에서 돌아오는 URL을 AppDelegate에서 처리한다
