@@ -31,3 +31,32 @@ describe('App Store 제공 언어', () => {
     expect(Object.keys(koStrings.ios).filter(key => key.startsWith('NS'))).toEqual([]);
   });
 });
+
+// 계정 입구(src/lib/account.ts)와 Apple 로그인 권한은 서버 주소가 있는 빌드에만 들어간다.
+// 권한이 들어간 앱은 Sign in with Apple을 포함한 배포 프로파일이 있어야 서명된다. docs/ops/build-and-dev-commands.md 2026-12-12 기록
+describe('Apple 로그인 권한', () => {
+  const { getPrebuildConfigAsync } = require('@expo/prebuild-config');
+  const { compileModsAsync } = require('@expo/config-plugins');
+  const projectRoot = require('node:path').dirname(require.resolve('./app.config'));
+  const prior = process.env.EXPO_PUBLIC_API_URL;
+  afterEach(() => {
+    if (prior === undefined) delete process.env.EXPO_PUBLIC_API_URL;
+    else process.env.EXPO_PUBLIC_API_URL = prior;
+  });
+  // expo prebuild와 같은 순서로 플러그인을 적용한 뒤의 권한 목록. expo-apple-authentication이 넣는 권한까지 포함한다.
+  const entitlements = async () => {
+    const { exp } = await getPrebuildConfigAsync(projectRoot, { platforms: ['ios'] });
+    const result = await compileModsAsync(exp, { projectRoot, platforms: ['ios'], introspect: true, assertMissingModProviders: false });
+    return result._internal.modResults.ios.entitlements;
+  };
+
+  test('서버 주소가 없는 빌드에는 넣지 않는다', async () => {
+    delete process.env.EXPO_PUBLIC_API_URL;
+    expect(await entitlements()).not.toHaveProperty(['com.apple.developer.applesignin']);
+  }, 30000);
+
+  test('서버 주소가 있는 빌드에는 넣는다', async () => {
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
+    expect(await entitlements()).toHaveProperty(['com.apple.developer.applesignin'], ['Default']);
+  }, 30000);
+});
