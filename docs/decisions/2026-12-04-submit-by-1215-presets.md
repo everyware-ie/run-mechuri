@@ -4,7 +4,7 @@ product: running
 type: decision
 status: decided
 date: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-10
 related_meeting: ../meetings/2026-12-04/synthesis.md
 tags: [running, sprint, release, presets, group-drawing, login, server, roles]
 ---
@@ -63,7 +63,7 @@ tags: [running, sprint, release, presets, group-drawing, login, server, roles]
 - 메추리를 여는 조건
 - 남은 프리셋 후보 셋(활주로 불빛, 이음 마디, 번갈아 밝기), 낮 배경, 경로를 돌릴 때 글자 방향, #151 머지
 - 합동 그리기 FRD §12 열린 항목
-- 1.0.2만 먼저 낼지
+- ~~1.0.2만 먼저 낼지~~ 12/10에 정함(아래)
 
 ## 2026-12-05 추가 결정
 
@@ -75,3 +75,12 @@ tags: [running, sprint, release, presets, group-drawing, login, server, roles]
 정식 심사에는 메추리 해금 기능을 기획하고 구현한 뒤, 다이어리 개선까지 반영한 버전을 올릴 예정이다.
 
 다이어리의 달력 아이콘 미리보기와 기본 배경 ‘메추리 언덕’의 미리보기에서 각각 메추리 한 마리를 찾으면 프리셋이 열린다. 찾는 순서는 자유다. [경로 렌더링 FRD §6 프리셋](../specs/frd/route-rendering.md#6-프리셋)
+
+## 2026-12-10 추가 결정 (현수)
+
+12/15 전에 **1.0.2를 먼저 정식 심사에 낸다.** 다이어리, 러닝 탭 기록과 측정 상세, 정지 이미지 저장, 새 프리셋과 숨은 메추리, 앱 업데이트 안내가 들어간다.
+로그인은 서버를 띄우기 전이라 이 빌드에서 꺼져 있다(서버 주소가 없는 빌드).
+
+**12/15에는 버전을 1.1.0으로 올린다.** 가운데 숫자가 오르므로 1.0.2 사용자는 필수 업데이트 안내를 받는다([앱 업데이트 안내 FRD](../specs/frd/app-update.md) §3 버전 비교). 1.0.1에는 안내 기능이 없어서 1.0.1 사용자는 안내를 받지 않는다.
+
+App Store는 한 번에 한 버전만 심사한다. 1.0.2 심사가 12/15까지 끝나지 않으면 1.1.0을 넣을 때 1.0.2를 심사에서 빼야 한다.
