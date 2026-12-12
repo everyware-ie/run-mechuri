@@ -1,10 +1,10 @@
 # 심사 메모
 
-현재 제출용 초안은 **1.0.2(49 예정)** 기준입니다(2026-12-10). 1.0.1(47)용 메모는 git 기록(커밋 `214bdf6`)에, 1.0.0(39)용 메모는 [변경 전 사본](public-docs-2026-11-03/app-store-review-notes-before.md)에 있습니다. 아래 초안은 실제 빌드 동작과 공개 방침을 대조했으며 App Store Connect에 자동 입력한 기록은 아닙니다.
+현재 제출용 초안은 **1.0.2(51)** 기준입니다(2026-12-10 작성, 12-12 빌드). 1.0.1(47)용 메모는 git 기록(커밋 `214bdf6`)에, 1.0.0(39)용 메모는 [변경 전 사본](public-docs-2026-11-03/app-store-review-notes-before.md)에 있습니다. 아래 초안은 실제 빌드 동작과 공개 방침을 대조했으며 App Store Connect에 자동 입력한 기록은 아닙니다.
 
 ## 붙여 넣을 내용
 
-제출 버전: 1.0.2(49)
+제출 버전: 1.0.2(51)
 
 Runary는 러닝을 직접 기록하거나 Apple 건강 앱의 기록을 불러와 경로를 짧은 영상으로 만드는 앱입니다. 회원가입이나 로그인은 필요하지 않습니다. Apple Watch는 선택 사항이며 아이폰만으로 영상 제작과 GPS 측정을 확인할 수 있습니다.
 
@@ -68,7 +68,7 @@ Runary는 러닝을 직접 기록하거나 Apple 건강 앱의 기록을 불러�
 
 2026-12-10에 위 내용을 1.0.2 초안 버전의 심사 메모에 넣고 저장했다. 지난 버전처럼 "제출 버전" 줄은 빼고 넣었다. "로그인 필요"는 꺼 둔 채다.
 
-현재 앱 버전은 `frontend/app.json`의 `1.0.2`입니다. 빌드 번호는 EAS가 올리며(`appVersionSource: remote`, `autoIncrement`) 49번이 될 예정입니다. 실제 번호가 다르면 위 "제출 버전"을 고칩니다.
+현재 앱 버전은 `frontend/app.json`의 `1.0.2`입니다. 빌드 번호는 EAS가 올립니다(`appVersionSource: remote`, `autoIncrement`). 49·50번은 서명 준비에서 멈춘 시도가 소모했고, 실제 제출 빌드는 51번입니다([빌드 기록](build-and-dev-commands.md)).
 
 - **`internal-tracking` 프로필로 빌드합니다.** `production`을 상속하고 `RUNARY_INTERNAL_TRACKING=1`을 더합니다. 기본 `production`에는 측정 플래그가 없어 그 프로필만으로 빌드하면 측정이 빠집니다
 - **EAS의 production 환경에 `EXPO_PUBLIC_API_URL`을 넣지 않습니다.** 이 값이 있으면 로그인이 필수로 켜집니다. 서버를 배포하기 전이라 이번 제출은 로그인 없이 나가며, 위 "회원가입이나 로그인은 필요하지 않습니다"도 그래서 맞습니다([로그인 구현 노트](../product/features/account-login.md))

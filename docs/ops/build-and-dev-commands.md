@@ -2,15 +2,35 @@
 
 실기기/시뮬레이터 확인부터 TestFlight 배포까지, 이 프로젝트에서 실제로 쓰는 명령어를 상황별로 정리한다. `frontend/` 안에서 실행하는 게 기본.
 
-> **⚠️ 서버 주소를 넣는 첫 배포 빌드 전에 꼭 읽기 (2026-11-24, 12-12 고침)**
+> **⚠️ 배포 빌드 전에 읽기: Sign in with Apple과 프로파일 (2026-11-24, 12-12 고침)**
 >
 > App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** Apple 로그인 권한이 들어간 앱은 이 권한을 포함한 프로파일을 새로 만들어야 서명된다.
 >
-> - **서버 주소(`EXPO_PUBLIC_API_URL`)가 없는 빌드에는 Apple 로그인 권한이 들어가지 않는다(12/12).** 계정 입구가 나오지 않는 빌드라서 권한도 뺐다. 그래서 1.0.2처럼 로그인 없이 내는 빌드는 지금까지처럼 `--non-interactive --freeze-credentials`로 돌린다
-> - **서버 주소를 넣는 첫 배포 빌드(1.1.0 예정)는 프로파일을 새로 만든다.** `--freeze-credentials`와 `--non-interactive`를 빼고 터미널에서 직접 돌려, 프로파일을 새로 만들지 묻는 질문에 Yes로 답한다. Runary 팀의 서명 자산을 다룰 수 있는 Apple 계정이나 팀 API 키가 필요하다
-> - 한 번 새로 만든 뒤부터는 다시 `--freeze-credentials`를 써도 된다
+> - **서버 주소(`EXPO_PUBLIC_API_URL`)가 없는 빌드에는 Apple 로그인 권한이 들어가지 않는다(12/12).** 계정 입구가 나오지 않는 빌드라서 권한도 뺐다
+> - **앱 프로파일은 12/12에 새로 만들었다(`5DBYMA4Q88`).** Apple 로그인 권한을 포함하므로 서버 주소를 넣는 1.1.0도 이 프로파일로 서명된다. 다시 `--non-interactive --freeze-credentials`로 돌려도 된다
+> - 프로파일이 또 무효가 되면 `--freeze-credentials`만 빼고 `--non-interactive`로 돌린다. EAS가 저장된 팀 API 키로 새로 만든다. Apple 계정 로그인은 필요 없다
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
-> - 자세한 내용: 아래 2026-12-12, 2026-11-24, 2026-11-21 기록
+> - 자세한 내용: 아래 2026-12-12 두 기록, 2026-11-24, 2026-11-21 기록
+
+## 2026-12-12: 정식 제출용 1.0.2(51)
+
+12/15 1.1.0(로그인) 전에 로그인 없이 먼저 정식 제출하는 빌드다. 다이어리, 러닝 기록 상세, 사진 저장, 다듬은 프리셋, 새 버전 안내가 들어 있다.
+
+- 소스: main `ab1b862`([PR #163](https://github.com/everyware-ie/run-mechuri/pull/163) 머지). 깨끗한 체크아웃에서 `npm ci` 후 `internal-tracking` 프로필로 빌드했다.
+- EAS 빌드: `de46798e-ea4c-4234-b28c-404b3169547b`, `FINISHED`. 약 8분 48초.
+- EAS 제출: `b6fd9837-6c20-4835-afe6-903b82a67515`. 2026-12-12 Apple 업로드 완료.
+- IPA SHA-256: `c46faaedab3d6f00f13800c71c843d2dbbd58fb0aece4d1bf9c0e52200d9db09`.
+
+**번호 49·50은 빌드 없이 소모됐다.** 49는 11/21 이후 현수 Apple 계정으로 돌린 시도다. 이 계정에는 Runary 팀이 보이지 않아 서명 준비에서 멈췄다. 50은 `--freeze-credentials`로 돌린 시도다. EAS가 기존 배포 프로파일(`75BCDDD3BP`)이 무효라며 멈췄다. 업로드 단계까지 가지 않았다.
+
+**프로파일은 EAS의 팀 API 키로 새로 만들었다.** `--freeze-credentials`를 빼고 `--non-interactive`로 돌리자 EAS가 저장된 App Store Connect API 키로 Apple에 접속해, 기존 배포 인증서(`65A755FK39`)로 앱 프로파일을 `5DBYMA4Q88`로 다시 만들었다. Apple 계정 로그인은 필요 없었다. 워치(`P2XA62Z56X`)와 잠금화면(`LUV99367XT`) 프로파일은 유효해서 그대로 썼다. 인증서를 새로 만들거나 폐기하지 않았다. 새 프로파일에는 Apple 로그인 권한이 들어 있어(IPA에 담긴 프로파일로 확인) 1.1.0에서도 쓸 수 있다. 만료는 2027-09-01이다.
+
+```bash
+npx eas-cli build --platform ios --profile internal-tracking --non-interactive --no-wait
+npx eas-cli submit --platform ios --profile production --id de46798e-ea4c-4234-b28c-404b3169547b --non-interactive
+```
+
+**IPA에서 확인한 것.** 버전 `1.0.2(51)`, 언어 폴더는 `ko.lproj` 하나, `RunaryInternalTracking=true`. 권한은 HealthKit과 배포용 `get-task-allow=false`이고 Apple 로그인 권한은 없다. 워치 앱과 잠금화면 확장이 들어 있고 `codesign --verify --deep --strict`를 통과했다.
 
 ## 2026-12-12: 로그인 없는 빌드에서 Apple 로그인 권한 빼기
 
@@ -22,7 +42,7 @@
 - 이 플러그인은 `app.config.js`에서 목록 **맨 앞**에 둔다. 먼저 등록한 플러그인의 수정이 가장 나중에 실행되므로, 그래야 `expo-apple-authentication`이 넣은 권한을 지운다. 뒤에 두면 지워지지 않는다(테스트로 확인)
 - `app.config.test.js`가 `expo prebuild`와 같은 순서로 권한 목록을 계산해 두 경우를 검사한다
 
-**확인한 것.** `npx expo config --type introspect`로 일반·내부 측정 빌드 각각 서버 주소가 없을 때는 HealthKit만, 있을 때는 Apple 로그인 권한까지 들어가는 것을 확인했다. 기존 프로파일은 Apple 사이트에서 무효로 표시돼 있다. 같은 파일로 서명한 새 빌드가 업로드를 통과하는지는 1.0.2 업로드 결과로 아래에 이어 적는다.
+**확인한 것.** `npx expo config --type introspect`로 일반·내부 측정 빌드 각각 서버 주소가 없을 때는 HealthKit만, 있을 때는 Apple 로그인 권한까지 들어가는 것을 확인했다. 권한을 뺀 뒤에도 기존 프로파일은 쓰지 못했다. EAS가 무효인 프로파일을 받지 않아서 결국 새로 만들었다(위 1.0.2(51) 기록). 권한을 빼는 처리는 서버 주소가 없는 빌드를 계정 입구와 맞추는 의미로 남겨 둔다.
 
 ## 2026-12-03: App Store 제공 언어가 English로 뜨던 문제
 
