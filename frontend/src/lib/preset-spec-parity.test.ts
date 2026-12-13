@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { TRACE } from './trace-style';
 import { LIGHT_RUNNER } from './light-runner';
 import { SEGMENT_LIGHT } from './segment-lighting';
 
@@ -21,6 +22,7 @@ function swiftConstants(enumName: string): Record<string, number | string> {
 }
 
 describe.each([
+  ['TraceSpec', TRACE],
   ['LightRunnerSpec', LIGHT_RUNNER],
   ['SegmentLightSpec', SEGMENT_LIGHT],
 ] as const)('%s', (enumName, ts) => {

@@ -23,3 +23,8 @@ xcrun swiftc -module-cache-path "$task_tmp/cache" \
   "$root/modules/route-renderer/ios/CandidateDrawing.swift" \
   "$root/modules/route-renderer/tests/CandidateDrawingChecks.swift" -o "$task_tmp/candidates"
 "$task_tmp/candidates"
+
+xcrun swiftc -module-cache-path "$task_tmp/cache" \
+  "$root/modules/route-renderer/ios/PresetSpecs.swift" \
+  "$root/modules/route-renderer/tests/TraceDrawingChecks.swift" -o "$task_tmp/trace"
+"$task_tmp/trace"

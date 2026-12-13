@@ -1,3 +1,4 @@
+import { TraceRouteLayer } from './trace-route-layer';
 import { VOLT_METRICS, voltMetricValue } from '@/lib/volt-metrics';
 import { HandDrawingLayer, type ActiveHandStroke, type HandStrokeEditing } from './hand-drawing-layer';
 import { EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
@@ -659,6 +660,8 @@ const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
   const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
+  if (startPoint) return <TraceRouteLayer path={fullPath} startPoint={startPoint} color={lineStyle.color}
+    widthScale={lineStyle.widthScale} end={progress} />;
   return (
     <Group>
       <Path
@@ -671,10 +674,6 @@ const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
         strokeJoin="round"
         color={lineStyle.color}
       />
-      {startPoint && <>
-        <Circle cx={startPoint.x} cy={startPoint.y} r={15 * lineStyle.widthScale} color="#0B0D10" />
-        <Circle cx={startPoint.x} cy={startPoint.y} r={11 * lineStyle.widthScale} color={lineStyle.color} />
-      </>}
     </Group>
   );
 });
