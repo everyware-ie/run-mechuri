@@ -12,6 +12,26 @@
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
 > - 자세한 내용: 아래 2026-12-12, 2026-11-24, 2026-11-21 기록
 
+## 2026-12-13: 볼트·트레이스 TestFlight 검증 준비
+
+사용자 요청으로 [PR #162](https://github.com/everyware-ie/run-mechuri/pull/162)를 main에 머지한 뒤 내부 테스트 빌드를 시작했다.
+
+- 소스: `2f6bf8fbbe26f68835b15ebde3fda75caa7a5c86`. 서버 주소가 없는 빌드의 Apple 로그인 권한을 제거하는 #163도 포함한다.
+- 버전: `1.0.2(53)`. 프로필과 채널은 `internal-tracking`이다. 운영 서버 주소가 없어 계정 로그인은 제공하지 않는다.
+- [EAS 빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/9b598493-ec20-4a53-819d-e9fc24a228e3): `FINISHED`, 13:30 KST 완료.
+- [TestFlight 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/1c2bba7b-ad78-4b08-8466-c330e680a5c0): 전송은 성공했지만 Apple 검증에서 90062·90186으로 거절됐다. 이미 승인된 1.0.2의 새 빌드 접수가 닫혀 있어 설치할 수 없다. App Store 출시 심사는 요청하지 않았다.
+- 머지 전 임시 브랜치 빌드 `1.0.2(52)`는 취소했다. 제출하지 않았다.
+- 확인: PR의 프런트·백엔드·문서 CI 통과, 배포 설정 테스트 6개 통과. 별도 작업 폴더에서 빌드해 로컬 환경변수와 개인 GPX 파일은 포함하지 않았다.
+- 남은 검증: TestFlight 설치, 볼트의 코너 다음 순서와 3열 2행 배치, 추가 건강 권한과 실제 지표, 트레이스 경로, 저장 이미지·영상 비교. 실제 앱의 전후 화면을 담은 개선 기록도 아직 없다.
+
+### 1.0.3으로 재제출
+
+빌드 번호만 올린 1.0.2(53)은 거절됐다. `frontend/app.json`의 앱 버전을 1.0.3으로 올려 다시 빌드한다. `runtimeVersion`도 `appVersion` 정책에 따라 1.0.3으로 분리된다. 로그인 포함 예정인 1.1.0과는 별개다.
+
+다음 제출 전에는 `eas submit:status`로 승인된 버전을 확인하고, 새 빌드의 `appVersion`과 비교한다. EAS의 제출 `FINISHED`는 바이너리 전송 완료이며 Apple 검증 통과를 뜻하지 않는다. TestFlight에서 해당 빌드가 `VALID`와 `IN_BETA_TESTING`인지 확인한 뒤 설치 가능하다고 안내한다.
+
+근거: 사용자에게 전달된 Apple 오류 90062·90186, [Apple 앱 버전 정의](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring).
+
 ## 2026-12-12: 로그인 없는 빌드에서 Apple 로그인 권한 빼기
 
 1.0.2를 로그인 없이 먼저 정식 제출하기로 했다. 로그인은 12/15 1.1.0에 넣는다. 그런데 main은 계정 입구가 안 나오는 빌드에도 Apple 로그인 권한(`com.apple.developer.applesignin`)을 넣고 있었다. 기존 배포 프로파일에는 이 권한이 없어서, 47·48번처럼 빌드하면 서명 단계에서 막힌다. 프로파일을 새로 만들려면 Runary 팀의 서명 자산을 다룰 수 있어야 하는데, 현수의 Apple 계정에는 그 권한이 없다.
