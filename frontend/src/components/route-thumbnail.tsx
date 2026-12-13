@@ -143,12 +143,16 @@ export const RouteThumbnail = memo(function RouteThumbnail({
           </> : <Path
             path={path}
             style="stroke"
-            strokeWidth={10 * lineStyle.widthScale}
+            strokeWidth={(preset === 'trace' ? 9 : 10) * lineStyle.widthScale}
             strokeCap="round"
             strokeJoin="round"
             color={lineStyle.color}>
-            <Shadow dx={0} dy={0} blur={60} color={lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />
+            {preset !== 'trace' && <Shadow dx={0} dy={0} blur={60} color={lineStyle.color === '#FFF3EC' ? GLOW : lineStyle.color} />}
           </Path>}
+          {preset === 'trace' && projected[0] && <>
+            <Circle cx={projected[0].x} cy={projected[0].y} r={15 * lineStyle.widthScale} color="#0B0D10" />
+            <Circle cx={projected[0].x} cy={projected[0].y} r={11 * lineStyle.widthScale} color={lineStyle.color} />
+          </>}
           {/* §6-2 마무리 뒤 끝점에 남는 작은 점(미리보기·영상과 같은 크기). */}
           {preset === 'light-runner' && projected.length > 0 && <Circle cx={projected[projected.length - 1].x}
             cy={projected[projected.length - 1].y} r={LIGHT_RUNNER.endDotRadius * lineStyle.widthScale}

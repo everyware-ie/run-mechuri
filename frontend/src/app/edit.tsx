@@ -1,3 +1,4 @@
+import { VOLT_METRICS, voltMetricValue } from '@/lib/volt-metrics';
 import { BottomToast } from '@/components/toast';
 import { RoutePresetStrip } from '@/components/route-preset-strip';
 import { useQuailToast } from '@/hooks/use-quail-toast';
@@ -53,6 +54,7 @@ import {
   type RouteTransform,
   type StampConfig,
   type StampItem,
+  type VoltExtra,
   type StampLayout,
 } from '@/components/route-preview';
 import { ScreenHeader } from '@/components/screen-header';
@@ -96,6 +98,7 @@ const STAMP_ITEMS: StampItem[] = ['distance', 'time', 'pace', 'date', 'place', '
 const PRESETS: { id: RoutePreset; label: string; shortLabel: string; symbol: SymbolViewProps['name'] }[] = [
   { id: 'default-drawing', label: '기본 경로 그림', shortLabel: '기본', symbol: ROUTE_SYMBOL },
   { id: 'light-runner', label: '불빛 러너', shortLabel: '불빛', symbol: 'sparkles' },
+  { id: 'trace', label: '트레이스', shortLabel: '트레이스', symbol: 'point.topleft.down.to.point.bottomright.curvepath' },
   { id: 'segment-lighting', label: '구간 점등', shortLabel: '구간', symbol: 'point.3.connected.trianglepath.dotted' },
 ];
 
@@ -284,9 +287,9 @@ export default function EditScreen() {
     updateStampConfig(next);
     commitStampConfig(next);
   };
-  const handleStampItemToggle = (item: StampItem) => {
+  const handleStampItemToggle = (item: StampItem | VoltExtra) => {
     const current = stampConfigRef.current;
-    commitStamp({ ...current, enabled: { ...current.enabled, [item]: !current.enabled[item] } });
+    commitStamp({ ...current, enabled: { ...current.enabled, [item]: !(current.enabled[item] ?? (current.layout === 'volt')) } });
   };
   // §7 문구: 인스타처럼 화면에서 바로 쓰고 여러 개다(components/caption-editor.tsx). 새 문구는 화면
   // 가운데에 놓인다. 다 지우고 마치면 그 문구는 빠진다.
@@ -943,8 +946,11 @@ export default function EditScreen() {
   }
 
   const run = draft.selectedRun;
-  const stampItems = STAMP_ITEMS.filter((item) => item !== 'heartRate' || run.averageHeartRate !== undefined);
-  const stampChipLabel = (item: StampItem): string => {
+  const stampItems = stampConfig.layout === 'volt' ? VOLT_METRICS.map(item => item.id) : STAMP_ITEMS.filter((item) => item !== 'heartRate' || run.averageHeartRate !== undefined);
+  const stampChipLabel = (item: StampItem | VoltExtra): string => {
+    const metric = VOLT_METRICS.find(metric => metric.id === item);
+    if (stampConfig.layout === 'volt' && metric) return `${metric.label} ${voltMetricValue(run, metric.id)}`;
+    if (item === 'calories' || item === 'cadence' || item === 'elevation') return '';
     switch (item) {
       case 'distance':
         return `거리 ${formatDistanceKm(run.distanceMeters)}`;
@@ -1219,7 +1225,7 @@ export default function EditScreen() {
             onChange={value => commitStamp({ ...stampConfigRef.current, font: value.font, textColor: value.textColor })} /> : (
             <View style={styles.chipRowWrap}>
               {stampItems.map((item) => {
-                const on = stampConfig.enabled?.[item] ?? false;
+                const on = stampConfig.enabled?.[item] ?? (stampConfig.layout === 'volt');
                 return (
                   <Pressable key={item} onPress={() => handleStampItemToggle(item)}
                     accessibilityRole="button" accessibilityState={{ selected: on }}

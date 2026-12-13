@@ -74,3 +74,15 @@ it('자유 색상을 내 스타일 저장·읽기·적용에서도 유지한다'
   expect(style.routeStyle).toEqual({ color: '#13AC72', widthScale: 1.4 });
   expect(applyMyStyle(snapshot, style).routeStyle).toEqual(style.routeStyle);
 });
+
+it('볼트와 트레이스 및 추가 항목 선택을 저장하고 다시 적용한다', async () => {
+  const changed: EditSnapshot = { ...snapshot, preset: 'trace', stampConfig: { ...snapshot.stampConfig,
+    layout: 'volt', enabled: { ...snapshot.stampConfig.enabled, calories: false, cadence: true } } };
+  await saveMyStyle(captureMyStyle(changed, '볼트'));
+  const saved = (await listMyStyles())[0];
+  const restored = applyMyStyle(snapshot, saved);
+  expect(restored.preset).toBe('trace');
+  expect(restored.stampConfig.layout).toBe('volt');
+  expect(restored.stampConfig.enabled.calories).toBe(false);
+  expect(restored.stampConfig.enabled.cadence).toBe(true);
+});

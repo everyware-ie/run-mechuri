@@ -16,7 +16,7 @@
       "usesAppleSignIn": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "ko",
-        "NSHealthShareUsageDescription": "러닝 기록과 경로를 읽어와 결과물을 만드는 데 사용합니다.",
+        "NSHealthShareUsageDescription": "러닝 기록, 경로, 심박, 활동 에너지와 걸음 수를 읽어 러닝 지표와 경로를 결과물로 만듭니다.",
         "NSHealthUpdateUsageDescription": "러너리는 건강 데이터를 읽기만 하며 새로 쓰거나 수정하지 않습니다.",
         "NSLocationWhenInUseUsageDescription": "러닝 경로가 어느 지역인지 알아내 '장소' 각인에 넣는 데만 씁니다. 위치를 추적하거나 저장하지 않습니다.",
         "ITSAppUsesNonExemptEncryption": false,
