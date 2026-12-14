@@ -127,8 +127,8 @@ export type BoardClipCell = {
   cropX: number;
   cropY: number;
   side: number;
-  /** 경로 선 스타일: plain, neon, bold, dash */
-  style: 'plain' | 'neon' | 'bold' | 'dash';
+  /** 경로 선 스타일: plain, neon, dash */
+  style: 'plain' | 'neon' | 'dash';
   /** x0, y0, x1, y1 ... */
   points: number[];
   name: string;

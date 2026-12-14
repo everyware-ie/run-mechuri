@@ -18,9 +18,9 @@ export const MAX_CAPTION = 20;
 export const ROUTE_SCALE_MIN = 0.5;
 export const ROUTE_SCALE_MAX = 1;
 /** 경로 선 스타일(FRD §5). 서버가 받는 값이다. */
-export type RouteStyle = 'plain' | 'neon' | 'bold' | 'dash';
+export type RouteStyle = 'plain' | 'neon' | 'dash';
 export const ROUTE_STYLES: { id: RouteStyle; label: string }[] = [
-  { id: 'plain', label: '기본' }, { id: 'neon', label: '네온' }, { id: 'bold', label: '굵게' }, { id: 'dash', label: '점선' },
+  { id: 'plain', label: '기본' }, { id: 'neon', label: '네온' }, { id: 'dash', label: '점선' },
 ];
 /** 옛 칸이나 모르는 값은 기본으로 본다. */
 export const routeStyleOf = (value: string | null | undefined): RouteStyle =>

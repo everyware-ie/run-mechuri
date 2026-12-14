@@ -41,9 +41,9 @@ class DrawingService {
     static final double MIN_ROUTE_SCALE = 0.5;
     static final double MAX_ROUTE_SCALE = 1.0;
     static final double DEFAULT_ROUTE_SCALE = 0.8;
-    // FRD §5 경로 선 스타일: 기본, 네온, 굵은 선, 점선
+    // FRD §5 경로 선 스타일: 기본, 네온, 점선
     static final String DEFAULT_ROUTE_STYLE = "plain";
-    private static final Set<String> ROUTE_STYLES = Set.of("plain", "neon", "bold", "dash");
+    private static final Set<String> ROUTE_STYLES = Set.of("plain", "neon", "dash");
     private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "PRIVACY", "OTHER");
 
     record Point(double latitude, double longitude) {}

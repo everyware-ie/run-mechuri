@@ -22,7 +22,7 @@ struct BoardClipCellInput: Record {
   @Field var cropY: Double = 0.5
   /// 경로 상자 한 변. 칸 한가운데에 놓인다
   @Field var side: Double = 0
-  /// 경로 선 스타일: plain, neon, bold, dash (앱의 RouteStroke와 같은 모양)
+  /// 경로 선 스타일: plain, neon, dash (앱의 RouteStroke와 같은 모양)
   @Field var style: String = "plain"
   /// x0, y0, x1, y1 ... (상자 안 좌표)
   @Field var points: [Double] = []
@@ -334,8 +334,6 @@ enum BoardClip {
       stroke(accent.withAlphaComponent(0.22), line * 5)
       stroke(accent.withAlphaComponent(0.5), line * 2.6)
       stroke(.white, line)
-    case "bold":
-      stroke(.white, line * 2.4)
     case "dash":
       stroke(.white, line * 1.2, dash: [line * 0.1, line * 2.4])
     default:

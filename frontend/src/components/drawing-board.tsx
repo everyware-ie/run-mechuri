@@ -219,8 +219,6 @@ export function RouteStroke({ d, width, routeStyle }: { d: string; width: number
           <Path d={d} stroke="#fff" strokeWidth={width} {...round} />
         </>
       );
-    case 'bold':
-      return <Path d={d} stroke="#fff" strokeWidth={width * 2.4} {...round} />;
     case 'dash':
       return <Path d={d} stroke="#fff" strokeWidth={width * 1.2} strokeDasharray={`${width * 0.1} ${width * 2.4}`} {...round} />;
     default:
