@@ -1,4 +1,4 @@
-import { cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
+import { nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -236,7 +236,7 @@ describe('칸에 보이는 것', () => {
   const record = { startedAt: 0, durationSeconds: 1700, distanceMeters: 5230, points: [] };
 
   test('기본은 글 없음, 경로 크기 0.8, 시간만 켠다', () => {
-    expect(DEFAULT_STAT).toEqual({ caption: '', routeScale: 0.8, showTime: true, showPace: false });
+    expect(DEFAULT_STAT).toEqual({ caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'plain' });
   });
 
   test('경로 크기는 0.5에서 1 사이로 맞춘다', () => {
@@ -299,5 +299,18 @@ describe('영상에서 경로가 그려지는 방식', () => {
     const path = routePath(run, 200, 200);
     expect(path.startsWith(`M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`)).toBe(true);
     expect(routePoints([run[0]], 100, 100)).toEqual([]);
+  });
+});
+
+describe('새로 채우는 칸', () => {
+  const filled = (...slots: number[]) => board({ cells: slots.map((slot) => ({ slot }) as never) });
+
+  it('가장 위의 빈 칸에 들어간다', () => {
+    expect(nextSlot(filled())).toBe(0);
+    expect(nextSlot(filled(0, 1, 2))).toBe(3);
+  });
+
+  it('빈자리가 있으면 그 자리가 먼저다', () => {
+    expect(nextSlot(filled(0, 2))).toBe(1);
   });
 });

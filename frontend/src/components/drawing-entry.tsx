@@ -36,7 +36,7 @@ export function DrawingEntry() {
       ) : boards.map((b) => (
         <Pressable key={b.id} onPress={() => router.push(`/drawing/${b.id}`)} accessibilityRole="button" style={styles.row}>
           <Text style={styles.rowTitle}>이번 주 · {b.members}명</Text>
-          <Text style={styles.rowMeta}>{b.closed ? '마감' : `${b.filled} / ${b.slots}칸`}</Text>
+          <Text style={styles.rowMeta}>{b.closed ? '마감' : `${b.filled}칸`}</Text>
         </Pressable>
       ))}
     </View>

@@ -7,7 +7,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
-  DEFAULT_STAT, DIVIDER, FRAME, MAX_CAPTION, MAX_NAME, cardRects, cellRects, defaultBackgroundIndex, pathEnds, routePath, statTexts,
+  DEFAULT_STAT, DIVIDER, routeStyleOf, type RouteStyle, FRAME, MAX_CAPTION, MAX_NAME, cardRects, cellRects, defaultBackgroundIndex, pathEnds, routePath, statTexts,
   visibleRegion, type BoardView, type CellRecord, type CellView,
 } from '@/lib/drawing';
 
@@ -21,7 +21,7 @@ const CARD_RADIUS = 18;
 const RUNNER_ICON = 'M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z';
 
 type Props = {
-  /** 보이는 칸 수(2~10). 배치는 이 수로 정해진다 */
+  /** 판 화면에 그릴 칸 수: 채운 칸 + 새로 채울 빈 칸 하나(최대 10). 이미지·영상은 채운 칸 수로 배치한다 */
   slots: number;
   cells: CellView[];
   /** 화면에 그릴 틀의 너비(dp). 높이는 9:16이다. */
@@ -42,28 +42,29 @@ type Props = {
 /** 판 전체. 판 화면은 칸을 한 줄로 쌓고, 이미지와 영상 미리보기는 칸 수에 맞는 9:16 배치로 놓는다. */
 export function DrawingBoard({ slots, cells, width, token, boardId, onCell, progress, card, onImageLoad, cellProgressOf }: Props) {
   const scale = width / FRAME.width;
-  // 판 화면(card)은 항상 한 줄 9:4로 쌓고 스크롤한다. 이미지와 영상 미리보기는 9:16 틀 안의 배치다(FRD §4, §9)
-  const rects = card ? cardRects(slots, CARD_GAP) : cellRects(slots, FRAME, DIVIDER);
+  // 이미지와 영상에는 채운 칸만 순서대로 들어간다(숨긴 칸 제외). 판 화면(card)은 채운 칸 아래에 새로 채울 빈 칸 하나가 붙는다
+  const shown = cells.filter((c) => !!c.record && !c.hidden).sort((a, b) => a.slot - b.slot);
+  const rects = card ? cardRects(slots, CARD_GAP) : cellRects(Math.max(1, shown.length), FRAME, DIVIDER);
   const last = rects[rects.length - 1];
-  const order = cells.filter((c) => !!c.record && !c.hidden).map((c) => c.slot).sort((a, b) => a - b);
   const height = (card ? last.y + last.height : FRAME.height) * scale;
+  const items: { slot: number; cell: CellView | undefined }[] = card
+    ? rects.map((_, slot) => ({ slot, cell: cells.find((c) => c.slot === slot) }))
+    : shown.map((cell) => ({ slot: cell.slot, cell }));
   return (
     <View style={{ width, height, backgroundColor: card ? 'transparent' : Colors.bgCard }}>
-      {rects.map((r, slot) => {
-        const cell = cells.find((c) => c.slot === slot);
-        // 이미지와 영상에는 채워진 칸만 들어간다. 빈 칸의 +는 판 화면에서만 보인다
-        if (!card && !cell) return null;
+      {items.map(({ slot, cell }, order) => {
+        const r = rects[order];
         return (
           <Pressable key={slot} disabled={!onCell} onPress={() => onCell?.(slot, cell)}
             accessibilityRole="button"
-            accessibilityLabel={cell ? (cell.hidden ? '숨긴 칸' : `${cell.name} 칸`) : `${slot + 1}번 빈 칸`}
+            accessibilityLabel={cell ? (cell.hidden ? '숨긴 칸' : `${cell.name} 칸`) : '새로 채울 칸'}
             style={{
               position: 'absolute', left: r.x * scale, top: r.y * scale, width: r.width * scale, height: r.height * scale,
               overflow: 'hidden', borderRadius: card ? CARD_RADIUS : 0,
             }}>
             <CellContent cell={cell} boardId={boardId} token={token} width={r.width * scale} height={r.height * scale}
               frameScale={scale} rect={r} onImageLoad={onImageLoad} cardLook={card}
-              progress={cellProgressOf && order.includes(slot) ? cellProgressOf(order.indexOf(slot)) : progress} />
+              progress={cellProgressOf && !card ? cellProgressOf(order) : progress} />
           </Pressable>
         );
       })}
@@ -110,7 +111,7 @@ function CellContent({ cell, token, width, height, frameScale, rect, progress, o
   return (
     <CellFace width={width} height={height} name={cell.name ?? ''} caption={cell.caption ?? ''}
       routeScale={cell.routeScale ?? DEFAULT_STAT.routeScale} showTime={cell.showTime ?? DEFAULT_STAT.showTime}
-      showPace={cell.showPace ?? DEFAULT_STAT.showPace} record={cell.record} background={background}
+      showPace={cell.showPace ?? DEFAULT_STAT.showPace} routeStyle={routeStyleOf(cell.routeStyle)} record={cell.record} background={background}
       mine={cardLook ? cell.mine : false} progress={progress} />
   );
 }
@@ -123,6 +124,7 @@ type FaceProps = {
   routeScale: number;
   showTime: boolean;
   showPace: boolean;
+  routeStyle?: RouteStyle;
   record: CellRecord;
   background: ReactNode;
   mine?: boolean;
@@ -137,7 +139,7 @@ type FaceProps = {
  * 판 화면, 영상 미리보기, 내 칸 채우기의 미리보기가 모두 이 컴포넌트를 쓴다.
  */
 export function CellFace({
-  width, height, name, caption, routeScale, showTime, showPace, record, background, mine, progress, onName, onCaption,
+  width, height, name, caption, routeScale, showTime, showPace, routeStyle = 'plain', record, background, mine, progress, onName, onCaption,
 }: FaceProps) {
   const u = width / 24;
   const side = height * routeScale;
@@ -159,7 +161,7 @@ export function CellFace({
       <View style={[styles.fill, { backgroundColor: 'rgba(11,13,16,0.30)' }]} />
       <View pointerEvents="none" style={{ position: 'absolute', left: (width - side) / 2, top: (height - side) / 2, width: side, height: side }}>
         <Svg width={side} height={side}>
-          <Path d={path} stroke="#fff" strokeWidth={lineWidth} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <RouteStroke d={path} width={lineWidth} routeStyle={routeStyle} />
           {ends && <Circle cx={ends.start.x} cy={ends.start.y} r={lineWidth * 1.6} fill="#fff" />}
           {ends && !partial && <Flag x={ends.end.x} y={ends.end.y} size={lineWidth * 5} />}
         </Svg>
@@ -205,6 +207,27 @@ export function CellFace({
   );
 }
 
+/** 경로선 하나. 스타일마다 굵기, 빛, 점선이 다르다. 네이티브 영상(BoardClip.swift)이 같은 모양으로 그린다. */
+export function RouteStroke({ d, width, routeStyle }: { d: string; width: number; routeStyle: RouteStyle }) {
+  const round = { fill: 'none' as const, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (routeStyle) {
+    case 'neon':
+      return (
+        <>
+          <Path d={d} stroke="#FF5A2B" strokeOpacity={0.22} strokeWidth={width * 5} {...round} />
+          <Path d={d} stroke="#FF5A2B" strokeOpacity={0.5} strokeWidth={width * 2.6} {...round} />
+          <Path d={d} stroke="#fff" strokeWidth={width} {...round} />
+        </>
+      );
+    case 'bold':
+      return <Path d={d} stroke="#fff" strokeWidth={width * 2.4} {...round} />;
+    case 'dash':
+      return <Path d={d} stroke="#fff" strokeWidth={width * 1.2} strokeDasharray={`${width * 0.1} ${width * 2.4}`} {...round} />;
+    default:
+      return <Path d={d} stroke="#fff" strokeWidth={width} {...round} />;
+  }
+}
+
 /** 도착 깃발. 점 (x, y)에서 위로 선 깃대를 세우고 체크무늬 깃발을 단다. */
 function Flag({ x, y, size }: { x: number; y: number; size: number }) {
   const c = size / 4;
@@ -228,7 +251,7 @@ export function partialPath(path: string, progress: number): string {
 }
 
 /** 칸 수 요약(채운 칸 / 보이는 칸). */
-export const filledText = (board: BoardView) => `${board.filled} / ${board.slots}칸 채움`;
+export const filledText = (board: BoardView) => `${board.filled}칸 채움`;
 
 const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },

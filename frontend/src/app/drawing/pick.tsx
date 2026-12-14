@@ -9,14 +9,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CellFace } from '@/components/drawing-board';
+import Svg from 'react-native-svg';
+
+import { CellFace, RouteStroke } from '@/components/drawing-board';
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { fetchMe, getSavedToken } from '@/lib/account';
 import {
   CARD_RECT, DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, clampRouteScale, defaultBackgroundIndex,
-  drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type DrawingPoint,
+  DrawingError, ROUTE_STYLES, drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type BoardView, type DrawingPoint,
 } from '@/lib/drawing';
 import { mergeRunRecords, runaryRecord, runaryRecordID, runaryTrack } from '@/lib/runary-records';
 import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
@@ -44,7 +46,7 @@ export default function PickScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // 칸은 올렸는데 사진만 실패했을 때 다시 시도하면 사진만 올린다
-  const [cellSaved, setCellSaved] = useState(false);
+  const [savedSlot, setSavedSlot] = useState<number | null>(null);
 
   useFocusEffect(useCallback(() => {
     let alive = true;
@@ -101,22 +103,31 @@ export default function PickScreen() {
     if (background === PHOTO_BACKGROUND && !photo) { setError('사진을 골라 주세요'); return; }
     setBusy(true); setError('');
     try {
-      if (!cellSaved) {
+      let slot = savedSlot ?? slotNo;
+      if (savedSlot === null) {
         const route = points && points.length > 1 ? points : thinPoints(drawingPointsOf((await track(selected)).coordinates));
-        await fillCell(id, slotNo, {
+        const body = {
           name: trimmed, background, ...stat, caption: stat.caption.trim(),
           ...(background === PHOTO_BACKGROUND ? { cropX: crop.x, cropY: crop.y } : {}),
           record: {
             startedAt: Math.floor(Date.parse(selected.date) / 1000), durationSeconds: selected.durationSeconds,
             distanceMeters: selected.distanceMeters, points: route,
           },
-        });
-        setCellSaved(true);
+        };
+        // 칸은 서버가 올린 순서대로 배정한다. 동시에 올려 겹치면 한 번 더 보낸다(FRD §5)
+        let saved: BoardView;
+        try { saved = await fillCell(id, slotNo, body); } catch (e) {
+          if (!(e instanceof DrawingError) || e.code !== 'SLOT_TAKEN') throw e;
+          saved = await fillCell(id, slotNo, body);
+        }
+        // 사진은 서버가 배정한 내 칸 번호로 올린다
+        slot = saved.cells.find((c) => c.mine)?.slot ?? slotNo;
+        setSavedSlot(slot);
       }
-      if (background === PHOTO_BACKGROUND && photo) await uploadCellPhoto(id, slotNo, photo.uri);
+      if (background === PHOTO_BACKGROUND && photo) await uploadCellPhoto(id, slot, photo.uri);
       router.back();
     } catch (e) {
-      setError(cellSaved || background === PHOTO_BACKGROUND ? `올리지 못했어요. ${errorText(e)}` : errorText(e));
+      setError(savedSlot !== null || background === PHOTO_BACKGROUND ? `올리지 못했어요. ${errorText(e)}` : errorText(e));
       setBusy(false);
     }
   };
@@ -146,7 +157,7 @@ export default function PickScreen() {
         {selected && points && points.length > 1 ? (
           <View style={{ width: previewWidth, height: previewHeight, borderRadius: 18, overflow: 'hidden' }}>
             <CellFace width={previewWidth} height={previewHeight} name={name} caption={stat.caption} routeScale={stat.routeScale}
-              showTime={stat.showTime} showPace={stat.showPace}
+              showTime={stat.showTime} showPace={stat.showPace} routeStyle={stat.routeStyle}
               record={{ startedAt: 0, durationSeconds: selected.durationSeconds, distanceMeters: selected.distanceMeters, points }}
               background={previewBackground}
               onName={setName} onCaption={(v) => setStat((s) => ({ ...s, caption: v }))} />
@@ -176,6 +187,19 @@ export default function PickScreen() {
 
         <Text style={styles.label}>경로 크기</Text>
         <RouteSizeSlider value={stat.routeScale} onChange={(v) => setStat((s) => ({ ...s, routeScale: v }))} />
+        <Text style={styles.label}>경로 스타일</Text>
+        <View style={styles.styleRow}>
+          {ROUTE_STYLES.map((rs) => (
+            <Pressable key={rs.id} onPress={() => setStat((s) => ({ ...s, routeStyle: rs.id }))} accessibilityRole="button"
+              accessibilityState={{ selected: stat.routeStyle === rs.id }} accessibilityLabel={`경로 스타일 ${rs.label}`}
+              style={[styles.styleTile, stat.routeStyle === rs.id && styles.tileOn]}>
+              <Svg width={56} height={22} viewBox="0 0 56 22">
+                <RouteStroke d="M4 16 L18 6 L32 15 L52 5" width={2.2} routeStyle={rs.id} />
+              </Svg>
+              <Text style={styles.styleLabel}>{rs.label}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={styles.note}>이름과 거리는 항상 보여요. 시간과 페이스는 켜고 끌 수 있어요.</Text>
         <View style={styles.switchRow}>
           <Text style={styles.switchLabel}>시간</Text>
@@ -227,10 +251,11 @@ export default function PickScreen() {
             <Text style={styles.note}>{FRAME.width}×{FRAME.height} 틀에서 이 칸이 보이는 범위가 주황 테두리예요.</Text>
           </>
         )}
-        {!!error && <Text style={styles.error}>{error}</Text>}
         <Text style={styles.note}>마감(토요일 자정) 전까지는 기록과 배경을 바꿀 수 있어요. 갤러리 사진은 서버에 올라가고 같은 판에 참여한 사람의 폰에서 보여요.</Text>
       </ScrollView>
       <View style={styles.footer}>
+        {/* 오류는 올리기 버튼 위에 둔다. 스크롤 안에 두면 위쪽을 보고 있을 때 반응이 없는 것처럼 보인다 */}
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
         <Pressable disabled={!selected || busy} onPress={submit} accessibilityRole="button"
           style={[styles.cta, (!selected || busy) && { opacity: 0.4 }]}>
           {busy ? <ActivityIndicator color={Colors.accentText} /> : <Text style={styles.ctaText}>이 기록 올리기</Text>}
@@ -282,6 +307,9 @@ const styles = StyleSheet.create({
   runOn: { borderColor: Colors.accent },
   runTitle: { fontFamily: Fonts.sansBold, fontSize: 15, color: Colors.text },
   runMeta: { fontFamily: Fonts.mono, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
+  styleRow: { flexDirection: 'row', gap: Spacing.sm },
+  styleTile: { flex: 1, height: 58, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  styleLabel: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.text },
   chip: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted, borderWidth: 1, borderColor: Colors.border, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
   tile: { width: 96, height: 43, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center' },
   tileOn: { borderColor: Colors.accent },
@@ -291,7 +319,7 @@ const styles = StyleSheet.create({
   switchLabel: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.text },
   note: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted, lineHeight: 18 },
   dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.accent, borderWidth: 2, borderColor: Colors.text },
-  error: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.danger },
+  error: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.danger, textAlign: 'center' },
   footer: { padding: Spacing.md },
   cta: { height: 56, borderRadius: Radius.pill + 2, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.accentText },

@@ -53,6 +53,9 @@ class BoardCell {
     // 시간과 페이스 표시(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
     private Boolean showTime;
     private Boolean showPace;
+    // 경로 선 스타일(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
+    @Column(length = 10)
+    private String routeStyle;
 
     @Lob
     @Column(nullable = false)
@@ -71,8 +74,9 @@ class BoardCell {
     }
 
     void fill(String displayName, String background, Double cropX, Double cropY, String record,
-              String caption, double routeScale, boolean showTime, boolean showPace) {
+              String caption, double routeScale, boolean showTime, boolean showPace, String routeStyle) {
         this.caption = caption;
+        this.routeStyle = routeStyle;
         this.routeScale = routeScale;
         this.showTime = showTime;
         this.showPace = showPace;
@@ -98,4 +102,5 @@ class BoardCell {
     double getRouteScale() { return routeScale == null ? DrawingService.DEFAULT_ROUTE_SCALE : routeScale; }
     boolean isShowTime() { return showTime == null || showTime; }
     boolean isShowPace() { return showPace != null && showPace; }
+    String getRouteStyle() { return routeStyle == null ? DrawingService.DEFAULT_ROUTE_STYLE : routeStyle; }
 }

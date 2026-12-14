@@ -80,7 +80,7 @@ class DrawingControllerTest {
     }
 
     @Test
-    void 만들면_네_칸이_모두_비어_있고_만든_사람이_참여한다() throws Exception {
+    void 만들면_칸은_비어_있고_새로_채울_칸_하나만_보이며_만든_사람이_참여한다() throws Exception {
         String a = login("d-create");
         String board = newBoard(a, "ROWS_4");
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
@@ -88,7 +88,7 @@ class DrawingControllerTest {
                 .andExpect(jsonPath("$.layout").value("ROWS_4"))
                 .andExpect(jsonPath("$.filled").value(0))
                 .andExpect(jsonPath("$.members").value(1))
-                .andExpect(jsonPath("$.slots").value(2))
+                .andExpect(jsonPath("$.slots").value(1))
                 .andExpect(jsonPath("$.closed").value(false))
                 .andExpect(jsonPath("$.cells.length()").value(0));
         mvc.perform(get("/boards/current").header("Authorization", bearer(a)))
@@ -120,9 +120,43 @@ class DrawingControllerTest {
                 .andExpect(jsonPath("$.filled").value(1));
         fill(a, board, 1, cell("지응", "default-1")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value("ALREADY_HAS_CELL"));
-        fill(b, board, 0, cell("민", "default-2")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("SLOT_TAKEN"));
-        fill(b, board, 1, cell("민", "default-2")).andExpect(status().isOk());
+        // 칸은 고르지 않는다. 같은 번호를 보내도 다음 칸(1)이 배정된다
+        fill(b, board, 0, cell("민", "default-2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[1].slot").value(1)).andExpect(jsonPath("$.cells[1].mine").value(true));
+    }
+
+    @Test
+    void 새로_채우는_칸은_올린_순서대로_위에서부터_배정되고_그_아래에_빈_칸_하나가_보인다() throws Exception {
+        String a = login("d-next-a");
+        String b = login("d-next-b");
+        String c = login("d-next-c");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        join(c, board);
+        // 먼저 올린 사람이 위다. 보낸 칸 번호(5, 7)와 상관없이 0, 1이 배정된다
+        fill(b, board, 5, cell("민", "default-2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].slot").value(0)).andExpect(jsonPath("$.cells[0].mine").value(true))
+                .andExpect(jsonPath("$.slots").value(2));
+        fill(c, board, 7, cell("서", "default-3")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[1].slot").value(1)).andExpect(jsonPath("$.cells[1].mine").value(true))
+                .andExpect(jsonPath("$.slots").value(3));
+        // 이미 채운 내 칸은 번호 그대로 바꿀 수 있다
+        fill(b, board, 0, cell("민바뀜", "default-4")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 경로_스타일은_저장되고_생략하면_기본이며_모르는_값은_받지_않는다() throws Exception {
+        String a = login("d-style-a");
+        String b = login("d-style-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].routeStyle").value("plain"));
+        String neon = cell("민", "default-2").replaceFirst("\\{", "{\"routeStyle\":\"neon\",");
+        fill(b, board, 1, neon).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[1].routeStyle").value("neon"));
+        String bad = cell("민", "default-2").replaceFirst("\\{", "{\"routeStyle\":\"rainbow\",");
+        fill(b, board, 1, bad).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_ROUTE_STYLE"));
     }
 
     @Test
@@ -179,7 +213,6 @@ class DrawingControllerTest {
                 .andExpect(jsonPath("$.error").value("INVALID_NAME"));
         fill(a, board, 0, cell("지응", "default-9")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("INVALID_BACKGROUND"));
-        fill(a, board, 4, cell("지응", "default-1")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -206,12 +239,12 @@ class DrawingControllerTest {
     }
 
     @Test
-    void 칸은_참여한_사람만큼_늘어나고_2칸에서_10칸_사이다() throws Exception {
+    void 칸은_채울_때마다_하나씩_늘고_10칸까지다() throws Exception {
         String owner = login("d-slots-0");
         String board = newBoard(owner, "ROWS_4");
-        // 혼자여도 2칸이 보인다
+        // 아무도 안 채웠으면 새로 채울 빈 칸 하나만 보인다
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(owner)))
-                .andExpect(jsonPath("$.members").value(1)).andExpect(jsonPath("$.slots").value(2));
+                .andExpect(jsonPath("$.members").value(1)).andExpect(jsonPath("$.slots").value(1));
         String[] t = new String[10];
         t[0] = owner;
         for (int i = 1; i < 10; i++) {
@@ -219,28 +252,19 @@ class DrawingControllerTest {
             join(t[i], board);
         }
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(owner)))
-                .andExpect(jsonPath("$.members").value(10)).andExpect(jsonPath("$.slots").value(10));
+                .andExpect(jsonPath("$.members").value(10)).andExpect(jsonPath("$.slots").value(1));
         // 10명이 다 차면 더 들어올 수 없다
         String late = login("d-slots-late");
         mvc.perform(post("/boards/" + board + "/join").header("Authorization", bearer(late)))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("FULL"));
         mvc.perform(get("/boards/" + board + "/preview").header("Authorization", bearer(late)))
                 .andExpect(jsonPath("$.full").value(true)).andExpect(jsonPath("$.members").value(10));
-        // 마지막 칸(9)까지 채울 수 있고, 10번 칸은 없다
-        fill(t[9], board, 9, cell("열째", "default-1")).andExpect(status().isOk());
+        // 채울 때마다 칸이 하나씩 늘고, 10칸이 다 차면 빈 칸은 더 보이지 않는다
+        for (int i = 0; i < 10; i++) {
+            fill(t[i], board, i, cell("러너" + i, "default-1")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.slots").value(Math.min(10, i + 2)));
+        }
         fill(t[1], board, 10, cell("범위밖", "default-1")).andExpect(status().isBadRequest());
-    }
-
-    @Test
-    void 보이지_않는_칸에는_올릴_수_없다() throws Exception {
-        String a = login("d-hidden-slot-a");
-        String b = login("d-hidden-slot-b");
-        String board = newBoard(a, "ROWS_4");
-        join(b, board);
-        // 2명이면 칸은 2개(0, 1)다
-        fill(b, board, 2, cell("셋째", "default-1")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error").value("INVALID_CELL"));
-        fill(b, board, 1, cell("둘째", "default-1")).andExpect(status().isOk());
     }
 
     @Test

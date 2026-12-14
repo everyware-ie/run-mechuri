@@ -10,7 +10,7 @@ const run = [{ latitude: 37.5, longitude: 127 }, { latitude: 37.51, longitude: 1
 const cell = (slot: number, over: Partial<CellView> = {}): CellView => ({
   slot, mine: false, hidden: false, name: `러너${slot}`, background: 'default-1', cropX: null, cropY: null, photoUrl: null,
   record: { startedAt: 0, durationSeconds: 1800, distanceMeters: 5000, points: run },
-  caption: '', routeScale: 0.8, showTime: true, showPace: false, ...over,
+  caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: null, ...over,
 });
 const board = (cells: CellView[], slots = cells.length): BoardView => ({
   id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
@@ -37,6 +37,12 @@ describe('영상 합성에 넘기는 칸', () => {
     expect(c.points.every((v) => v >= 0 && v <= c.side)).toBe(true);
     expect(c).toMatchObject({ name: '러너0', caption: '오늘도', distance: '5.00', kind: 'default' });
     expect(c.sub).toContain('·');
+  });
+
+  it('경로 스타일을 넘기고 옛 칸이나 모르는 값은 기본으로 본다', () => {
+    const b = board([cell(0, { routeStyle: 'neon' }), cell(1, { routeStyle: null }), cell(2, { routeStyle: 'rainbow' })]);
+    const out = boardClipCells(b, { 0: '/a', 1: '/b', 2: '/c' });
+    expect(out.map((c) => c.style)).toEqual(['neon', 'plain', 'plain']);
   });
 
   it('사진 배경은 photo로, 배경 파일이 없는 칸은 뺀다', () => {

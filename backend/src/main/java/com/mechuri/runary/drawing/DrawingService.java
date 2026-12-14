@@ -41,16 +41,19 @@ class DrawingService {
     static final double MIN_ROUTE_SCALE = 0.5;
     static final double MAX_ROUTE_SCALE = 1.0;
     static final double DEFAULT_ROUTE_SCALE = 0.8;
+    // FRD §5 경로 선 스타일: 기본, 네온, 굵은 선, 점선
+    static final String DEFAULT_ROUTE_STYLE = "plain";
+    private static final Set<String> ROUTE_STYLES = Set.of("plain", "neon", "bold", "dash");
     private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "PRIVACY", "OTHER");
 
     record Point(double latitude, double longitude) {}
     record CellRecord(double startedAt, double durationSeconds, double distanceMeters, List<Point> points) {}
     /** 한 줄 글, 경로 크기, 시간·페이스 표시는 생략하면 기본값(글 없음, 0.8, 시간만 켬)이다. */
     record CellRequest(String name, String background, Double cropX, Double cropY, CellRecord record,
-                       String caption, Double routeScale, Boolean showTime, Boolean showPace) {}
+                       String caption, Double routeScale, Boolean showTime, Boolean showPace, String routeStyle) {}
     record CellView(int slot, boolean mine, boolean hidden, String name, String background, Double cropX, Double cropY,
                     String photoUrl, CellRecord record, String caption, Double routeScale, Boolean showTime,
-                    Boolean showPace) {}
+                    Boolean showPace, String routeStyle) {}
     record BoardView(String id, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
                      int filled, int members, int slots, List<CellView> cells) {}
     record Preview(String inviter, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
@@ -150,14 +153,9 @@ class DrawingService {
         if (mine.isPresent() && mine.get().getSlot() != slot) {
             throw new DrawingException(HttpStatus.CONFLICT, "ALREADY_HAS_CELL");
         }
-        // FRD §5 내 칸의 기록과 배경은 마감 전까지 언제든 바꿀 수 있다(2026-12-14 결정)
-        if (slot >= slotCount(boardId)) {
-            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CELL");
-        }
-        BoardCell cell = mine.orElseGet(() -> new BoardCell(boardId, slot, me));
-        if (mine.isEmpty() && cells.findByBoardIdAndSlot(boardId, slot).isPresent()) {
-            throw new DrawingException(HttpStatus.CONFLICT, "SLOT_TAKEN");
-        }
+        // FRD §5 칸은 고르지 않는다. 처음 채우는 사람은 올린 순서대로 가장 위의 빈 칸이 배정된다(2026-12-14).
+        // 내 칸의 기록과 배경은 마감 전까지 언제든 바꿀 수 있다(2026-12-14 결정)
+        BoardCell cell = mine.orElseGet(() -> new BoardCell(boardId, nextSlot(boardId), me));
         boolean photo = req.background().equals("photo");
         if (!photo) {
             deletePhoto(cell);
@@ -167,7 +165,8 @@ class DrawingService {
                 json.writeValueAsString(req.record()),
                 caption(req.caption()),
                 req.routeScale() == null ? DEFAULT_ROUTE_SCALE : req.routeScale(),
-                req.showTime() == null || req.showTime(), req.showPace() != null && req.showPace());
+                req.showTime() == null || req.showTime(), req.showPace() != null && req.showPace(),
+                req.routeStyle() == null ? DEFAULT_ROUTE_STYLE : req.routeStyle());
         try {
             cells.saveAndFlush(cell);
         } catch (DataIntegrityViolationException e) {
@@ -329,6 +328,9 @@ class DrawingService {
         if (req.routeScale() != null && !(req.routeScale() >= MIN_ROUTE_SCALE && req.routeScale() <= MAX_ROUTE_SCALE)) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_ROUTE_SCALE");
         }
+        if (req.routeStyle() != null && !ROUTE_STYLES.contains(req.routeStyle())) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_ROUTE_STYLE");
+        }
         boolean photo = req.background().equals("photo");
         if (!photo && !DEFAULT_BACKGROUND.matcher(req.background()).matches()) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_BACKGROUND");
@@ -368,29 +370,39 @@ class DrawingService {
             boolean mine = c.getAccountId().equals(me);
             if (!mine && hidden.contains(c.getAccountId())) {
                 // 숨긴 사람의 칸은 내용 없이 내려간다(FRD §10)
-                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null));
+                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null, null));
                 continue;
             }
             String photoUrl = c.getPhotoFile() == null ? null
                     : "/boards/" + board.getId() + "/cells/" + c.getSlot() + "/photo";
             views.add(new CellView(c.getSlot(), mine, false, c.getDisplayName(), c.getBackground(), c.getCropX(),
                     c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class), c.getCaption(),
-                    c.getRouteScale(), c.isShowTime(), c.isShowPace()));
+                    c.getRouteScale(), c.isShowTime(), c.isShowPace(), c.getRouteStyle()));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),
                 board.isClosed(Instant.now()), filled.size(), (int) members.countByBoardId(board.getId()),
-                slotCount(board.getId()), views);
+                slotCount(board.getId(), board.isClosed(Instant.now())), views);
     }
 
     /**
-     * 보여 줄 칸 수. 참여한 사람 수만큼이고 2칸에서 10칸 사이다.
-     * 참여자가 빠져도 이미 채워진 칸은 사라지지 않게 가장 큰 칸 번호까지는 보인다.
+     * 판에 그릴 칸 수: 채워진 칸들과, 열려 있으면 그 바로 아래 새로 채울 빈 칸 하나. 최대 10칸이다.
+     * 사람이 빠져도 이미 채워진 칸은 사라지지 않게 가장 큰 칸 번호까지는 보인다.
      */
-    private int slotCount(String boardId) {
+    private int slotCount(String boardId, boolean closed) {
         int highest = cells.findByBoardIdOrderBySlot(boardId).stream().mapToInt(BoardCell::getSlot).max().orElse(-1);
-        int wanted = Math.max((int) members.countByBoardId(boardId), highest + 1);
-        return Math.min(Board.MAX_CELLS, Math.max(Board.MIN_CELLS, wanted));
+        return Math.min(Board.MAX_CELLS, highest + 1 + (closed ? 0 : 1));
+    }
+
+    /** 가장 위의 빈 칸 번호. 칸을 빼서 생긴 빈자리도 여기서 다시 채워진다. */
+    private int nextSlot(String boardId) {
+        java.util.Set<Integer> used = new java.util.HashSet<>();
+        cells.findByBoardIdOrderBySlot(boardId).forEach(c -> used.add(c.getSlot()));
+        int slot = 0;
+        while (used.contains(slot)) {
+            slot++;
+        }
+        return slot;
     }
 
     private void deletePhoto(BoardCell cell) {

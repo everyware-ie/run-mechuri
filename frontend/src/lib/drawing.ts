@@ -17,8 +17,16 @@ export const PHOTO_BACKGROUND = 'photo';
 export const MAX_CAPTION = 20;
 export const ROUTE_SCALE_MIN = 0.5;
 export const ROUTE_SCALE_MAX = 1;
-export type StatOptions = { caption: string; routeScale: number; showTime: boolean; showPace: boolean };
-export const DEFAULT_STAT: StatOptions = { caption: '', routeScale: 0.8, showTime: true, showPace: false };
+/** 경로 선 스타일(FRD §5). 서버가 받는 값이다. */
+export type RouteStyle = 'plain' | 'neon' | 'bold' | 'dash';
+export const ROUTE_STYLES: { id: RouteStyle; label: string }[] = [
+  { id: 'plain', label: '기본' }, { id: 'neon', label: '네온' }, { id: 'bold', label: '굵게' }, { id: 'dash', label: '점선' },
+];
+/** 옛 칸이나 모르는 값은 기본으로 본다. */
+export const routeStyleOf = (value: string | null | undefined): RouteStyle =>
+  ROUTE_STYLES.find((s) => s.id === value)?.id ?? 'plain';
+export type StatOptions = { caption: string; routeScale: number; showTime: boolean; showPace: boolean; routeStyle: RouteStyle };
+export const DEFAULT_STAT: StatOptions = { caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'plain' };
 
 export type DrawingPoint = { latitude: number; longitude: number };
 export type CellRecord = { startedAt: number; durationSeconds: number; distanceMeters: number; points: DrawingPoint[] };
@@ -36,6 +44,7 @@ export type CellView = {
   routeScale: number | null;
   showTime: boolean | null;
   showPace: boolean | null;
+  routeStyle: string | null;
 };
 export type BoardView = {
   id: string;
@@ -87,7 +96,7 @@ export class DrawingError extends Error {
 const ERROR_TEXT: Record<string, string> = {
   CLOSED: '마감돼서 더 올릴 수 없어요',
   FULL: '이미 10명이 다 찼어요',
-  SLOT_TAKEN: '방금 다른 사람이 이 칸을 채웠어요',
+  SLOT_TAKEN: '다른 사람과 동시에 올렸어요. 다시 올려 주세요',
   ALREADY_HAS_CELL: '이 판에는 이미 내 칸이 있어요',
   OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
@@ -147,6 +156,14 @@ export const myCell = (board: BoardView) => board.cells.find((c) => c.mine) ?? n
 export const canShare = (board: BoardView) => board.filled >= MIN_CELLS;
 
 /** FRD §4 초대 링크는 마감 전이고 10명이 안 찼을 때만 보낸다. */
+/** 새로 채울 칸 번호(채운 칸 바로 아래). 서버가 올린 순서대로 배정하므로 보내는 번호는 참고용이다(FRD §5). */
+export const nextSlot = (board: BoardView) => {
+  const used = new Set(board.cells.map((c) => c.slot));
+  let slot = 0;
+  while (used.has(slot)) slot++;
+  return slot;
+};
+
 export const canInvite = (board: BoardView) => !board.closed && board.members < MAX_CELLS;
 
 /** 마감까지 남은 시간 문구. */

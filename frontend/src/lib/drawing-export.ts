@@ -4,7 +4,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
-  DEFAULT_STAT, DIVIDER, FRAME, cellRects, defaultBackgroundIndex, routePoints, statTexts, type BoardView, type CellView, type ClipMode,
+  DEFAULT_STAT, DIVIDER, FRAME, cellRects, defaultBackgroundIndex, routePoints, routeStyleOf, statTexts, type BoardView, type CellView, type ClipMode,
 } from '@/lib/drawing';
 import RouteRenderer from '../../modules/route-renderer/src/RouteRendererModule';
 import type { BoardClipCell } from '../../modules/route-renderer/src/RouteRenderer.types';
@@ -18,10 +18,11 @@ export const exportableCells = (board: BoardView): CellView[] =>
 
 /** 네이티브 영상 합성에 넘길 칸들. paths는 칸 번호별 배경 파일(로컬 경로). 배경이 없는 칸은 뺀다. */
 export function boardClipCells(board: BoardView, paths: Record<number, string>): BoardClipCell[] {
-  const rects = cellRects(board.slots, FRAME, DIVIDER);
+  const shown = exportableCells(board);
+  const rects = cellRects(Math.max(1, shown.length), FRAME, DIVIDER);
   const out: BoardClipCell[] = [];
-  for (const cell of exportableCells(board)) {
-    const rect = rects[cell.slot];
+  for (const [order, cell] of shown.entries()) {
+    const rect = rects[order];
     const record = cell.record;
     const backgroundPath = paths[cell.slot];
     if (!rect || !record || !backgroundPath) continue;
@@ -32,7 +33,7 @@ export function boardClipCells(board: BoardView, paths: Record<number, string>):
       kind: defaultBackgroundIndex(cell.background) >= 0 ? 'default' : 'photo',
       backgroundPath,
       cropX: cell.cropX ?? 0.5, cropY: cell.cropY ?? 0.5,
-      side,
+      side, style: routeStyleOf(cell.routeStyle),
       points: routePoints(record.points, side, side).flatMap((p) => [p.x, p.y]),
       name: t.name, caption: cell.caption ?? '',
       distance: (record.distanceMeters / 1000).toFixed(2),

@@ -22,6 +22,8 @@ struct BoardClipCellInput: Record {
   @Field var cropY: Double = 0.5
   /// 경로 상자 한 변. 칸 한가운데에 놓인다
   @Field var side: Double = 0
+  /// 경로 선 스타일: plain, neon, bold, dash (앱의 RouteStroke와 같은 모양)
+  @Field var style: String = "plain"
   /// x0, y0, x1, y1 ... (상자 안 좌표)
   @Field var points: [Double] = []
   @Field var name: String = ""
@@ -307,18 +309,39 @@ enum BoardClip {
     }
     ctx.saveGState()
     ctx.clip(to: CGRect(x: cell.x, y: cell.y, width: cell.width, height: cell.height))
-    ctx.setStrokeColor(UIColor.white.cgColor)
-    ctx.setLineWidth(line)
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
-    ctx.addPath(path)
-    ctx.strokePath()
+    strokeRoute(path, line: line, style: cell.style, in: ctx)
     let start = point(0)
     let r = line * 1.6
     ctx.setFillColor(UIColor.white.cgColor)
     ctx.fillEllipse(in: CGRect(x: start.x - r, y: start.y - r, width: r * 2, height: r * 2))
     if progress >= 1 { drawFlag(at: point(count - 1), size: line * 5, in: ctx) }
     ctx.restoreGState()
+  }
+
+  /// 스타일별 선. drawing-board.tsx RouteStroke와 같은 굵기와 색이다.
+  private static func strokeRoute(_ path: CGPath, line: CGFloat, style: String, in ctx: CGContext) {
+    func stroke(_ color: UIColor, _ width: CGFloat, dash: [CGFloat] = []) {
+      ctx.setStrokeColor(color.cgColor)
+      ctx.setLineWidth(width)
+      ctx.setLineDash(phase: 0, lengths: dash)
+      ctx.addPath(path)
+      ctx.strokePath()
+    }
+    switch style {
+    case "neon":
+      stroke(accent.withAlphaComponent(0.22), line * 5)
+      stroke(accent.withAlphaComponent(0.5), line * 2.6)
+      stroke(.white, line)
+    case "bold":
+      stroke(.white, line * 2.4)
+    case "dash":
+      stroke(.white, line * 1.2, dash: [line * 0.1, line * 2.4])
+    default:
+      stroke(.white, line)
+    }
+    ctx.setLineDash(phase: 0, lengths: [])
   }
 
   /// 도착 깃발. drawing-board.tsx Flag와 같은 모양이다.

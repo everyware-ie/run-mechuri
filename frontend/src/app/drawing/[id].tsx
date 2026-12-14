@@ -8,7 +8,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { getSavedToken } from '@/lib/account';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
-  REPORT_REASONS, canInvite, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
+  REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
   removeCell, reportCell, type BoardView, type CellView,
 } from '@/lib/drawing';
 
@@ -75,7 +75,8 @@ export default function DrawingBoardScreen() {
     if (!cell) {
       if (board.closed) return Alert.alert('마감됐어요', '마감돼서 더 올릴 수 없어요');
       if (mine) return Alert.alert('이미 내 칸이 있어요', '한 판에는 한 칸만 채울 수 있어요.');
-      return openPick(slot);
+      // 어느 빈 칸을 눌러도 가장 위의 빈 칸에 들어간다(FRD §5)
+      return openPick(nextSlot(board));
     }
     if (cell.mine) {
       return Alert.alert('내 칸', undefined, [
