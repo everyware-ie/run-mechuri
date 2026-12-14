@@ -64,4 +64,4 @@
 
 - **칸은 올린 순서대로 서버가 배정한다(2026-12-14).** 새 칸은 가장 위의 빈 칸 번호가 배정되고 요청의 번호는 무시한다(내 칸을 바꿀 때만 번호가 일치해야 한다). `slots`는 채운 칸 + 열려 있으면 새로 채울 빈 칸 하나(최대 10)다. 판 화면(`card`)은 `slots`만큼 그리고 이미지·영상은 채운 칸 수로 배치한다. 동시에 올려 같은 번호가 겹치면 `SLOT_TAKEN`(409)이고 앱이 한 번 더 보낸다. 사진은 응답으로 받은 내 칸 번호로 올린다. `이 기록 올리기`의 오류 문구는 스크롤 안이라 안 보여서 올리기 버튼 위로 옮겼다(실기기에서 이름이 비어 있을 때 아무 반응 없어 보였다)
 
-- **경로 선 스타일(2026-12-14).** 서버 `BoardCell.routeStyle`(plain, neon, bold, dash, 옛 행은 plain)와 `INVALID_ROUTE_STYLE` 검사. 앱은 `RouteStroke`(`drawing-board.tsx`)가 스타일별 SVG 선을 그리고 칸 채우기 시트에서 고른다. 영상은 `BoardClipCell.style`을 받아 `BoardClip.swift strokeRoute`가 같은 굵기·색으로 그린다. 기존 프리셋(불빛 러너 등)은 쓰지 않는다
+- **경로 선 스타일(2026-12-14).** 서버 `BoardCell.routeStyle`(plain, neon, dash, 옛 행은 plain)와 `INVALID_ROUTE_STYLE` 검사. 앱은 `RouteStroke`(`drawing-board.tsx`)가 스타일별 SVG 선을 그리고 칸 채우기 시트에서 고른다. 영상은 `BoardClipCell.style`을 받아 `BoardClip.swift strokeRoute`가 같은 굵기·색으로 그린다. 기존 프리셋(불빛 러너 등)은 쓰지 않는다
