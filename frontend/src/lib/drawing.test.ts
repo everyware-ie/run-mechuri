@@ -1,4 +1,4 @@
-import { DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, primaryAction, remainingText, thinPoints, visibleRegion,
+import { DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -7,7 +7,7 @@ jest.mock('@/lib/account', () => ({ getSavedToken: () => mockToken(), request: (
 
 const board = (over: Partial<BoardView>): BoardView => ({
   id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
-  filled: 0, locked: false, cells: [], ...over,
+  filled: 0, members: 1, slots: 2, cells: [], ...over,
 });
 
 describe('주 계산', () => {
@@ -28,21 +28,94 @@ describe('주 계산', () => {
 });
 
 describe('칸 위치', () => {
-  test('세로 4행은 1열 4행이고 틀을 벗어나지 않는다', () => {
-    const rects = cellRects('ROWS_4');
-    expect(rects).toHaveLength(4);
-    expect(new Set(rects.map((r) => r.x)).size).toBe(1);
-    expect(new Set(rects.map((r) => r.y)).size).toBe(4);
+  const bottom = (rects: ReturnType<typeof cellRects>) => Math.max(...rects.map((r) => r.y + r.height));
+  const inFrame = (rects: ReturnType<typeof cellRects>) => {
     for (const r of rects) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
       expect(r.x + r.width).toBeLessThanOrEqual(1080 + 1e-6);
       expect(r.y + r.height).toBeLessThanOrEqual(1920 + 1e-6);
     }
+  };
+
+  test('5칸까지는 한 줄 9:4이고 틀을 넘으면 높이를 줄인다', () => {
+    for (const n of [1, 2, 3, 4, 5]) {
+      const rects = cellRects(n);
+      expect(rects).toHaveLength(n);
+      expect(new Set(rects.map((r) => r.x)).size).toBe(1);
+      expect(new Set(rects.map((r) => r.y)).size).toBe(n);
+      inFrame(rects);
+    }
+    expect(cellRects(3)[0].height).toBeCloseTo(480, 6);
+    expect(cellRects(3)[0].width / cellRects(3)[0].height).toBeCloseTo(9 / 4, 6);
+    expect(cellRects(4)[0].height).toBeLessThan(480);
+    expect(cellRects(5)[0].height).toBeCloseTo((1920 - 6 * 4) / 5, 6);
+  });
+
+  test('칸이 적어도 가운데로 모으지 않고 위에서부터 채운다', () => {
+    for (const n of [1, 2, 3, 6, 8]) expect(cellRects(n)[0].y).toBe(0);
+    // 2칸은 틀의 절반쯤만 쓰고 나머지는 비어 있다
+    expect(bottom(cellRects(2))).toBeLessThan(1920 / 2 + 20);
+  });
+
+  test('6칸부터는 두 줄이고 칸 크기가 같고 겹치지 않는다', () => {
+    for (const n of [6, 7, 8, 9, 10]) {
+      const rects = cellRects(n);
+      expect(rects).toHaveLength(n);
+      expect(new Set(rects.map((r) => r.x)).size).toBe(2);
+      expect(new Set(rects.map((r) => r.y)).size).toBe(Math.ceil(n / 2));
+      for (const r of rects) {
+        expect(r.width).toBeCloseTo(537, 6);
+        expect(r.height).toBeCloseTo(379.2, 6);
+        expect(r.width / r.height).toBeCloseTo(1.416, 2);
+      }
+      inFrame(rects);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        const a = rects[i], b = rects[j];
+        const apart = a.x + a.width <= b.x + 1e-6 || b.x + b.width <= a.x + 1e-6
+          || a.y + a.height <= b.y + 1e-6 || b.y + b.height <= a.y + 1e-6;
+        expect(apart).toBe(true);
+      }
+    }
+  });
+
+  test('10칸은 틀을 꽉 채운다', () => {
+    expect(bottom(cellRects(10))).toBeCloseTo(1920, 6);
+  });
+
+  test('홀수 칸이면 마지막 줄은 왼쪽 칸만 있다', () => {
+    const rects = cellRects(7);
+    expect(rects[6].x).toBe(0);
+    expect(rects[6].y).toBeGreaterThan(rects[4].y);
+  });
+
+  test('칸 수는 1에서 10 사이로 맞추고 열 수는 5칸에서 바뀐다', () => {
+    expect(cellRects(0)).toHaveLength(1);
+    expect(cellRects(99)).toHaveLength(10);
+    expect(columnsFor(5)).toBe(1);
+    expect(columnsFor(6)).toBe(2);
+  });
+});
+
+describe('판 화면의 칸', () => {
+  test('칸 수와 상관없이 항상 한 줄 9:4로 쌓는다', () => {
+    for (const n of [2, 6, 10]) {
+      const rects = cardRects(n, 24);
+      expect(rects).toHaveLength(n);
+      for (const [i, r] of rects.entries()) {
+        expect(r.x).toBe(0);
+        expect(r.width).toBe(1080);
+        expect(r.height).toBe(480);
+        expect(r.y).toBe(i * (480 + 24));
+      }
+    }
+    expect(CARD_RECT.width / CARD_RECT.height).toBeCloseTo(9 / 4, 6);
   });
 });
 
 describe('보일 부분', () => {
   const photo = { width: 4000, height: 3000 };
-  const strip = cellRects('ROWS_4')[0];
+  const strip = cellRects(4)[0];
 
   test('사진 밖으로 나가지 않는다', () => {
     const left = visibleRegion(photo, strip, 0, 0.5);
@@ -73,13 +146,15 @@ test('경로를 줄여도 처음과 끝은 남는다', () => {
 });
 
 describe('아래 버튼', () => {
-  test('다 차기 전에는 초대, 다 차면 영상 만들기', () => {
-    expect(primaryAction(board({ filled: 2 }))).toBe('invite');
-    expect(primaryAction(board({ filled: 4, locked: true }))).toBe('video');
+  test('2칸 이상 채워지면 이미지를 만들 수 있다', () => {
+    expect(canShare(board({ filled: 0 }))).toBe(false);
+    expect(canShare(board({ filled: 1 }))).toBe(false);
+    expect(canShare(board({ filled: 2 }))).toBe(true);
   });
-  test('마감된 판은 채워진 칸이 있어야 영상을 만든다', () => {
-    expect(primaryAction(board({ closed: true, filled: 2 }))).toBe('video');
-    expect(primaryAction(board({ closed: true, filled: 0 }))).toBe('none');
+  test('초대는 마감 전이고 10명이 안 찼을 때만 보낸다', () => {
+    expect(canInvite(board({ members: 3 }))).toBe(true);
+    expect(canInvite(board({ members: 10 }))).toBe(false);
+    expect(canInvite(board({ members: 3, closed: true }))).toBe(false);
   });
 });
 
@@ -109,11 +184,11 @@ describe('서버 호출', () => {
   });
 
   test('서버가 준 오류 코드를 문구로 바꾼다', async () => {
-    mockRequest.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'LOCKED' }) });
+    mockRequest.mockResolvedValue({ ok: false, status: 409, json: async () => ({ error: 'FULL' }) });
     const err = await fillCell('b1', 0, {} as never).catch((e) => e);
     expect(err).toBeInstanceOf(DrawingError);
-    expect(err.code).toBe('LOCKED');
-    expect(errorText(err)).toBe('4칸이 다 차서 기록을 바꿀 수 없어요');
+    expect(err.code).toBe('FULL');
+    expect(errorText(err)).toBe('이미 10명이 다 찼어요');
     expect(errorText(new Error('x'))).toBe('잠시 뒤에 다시 시도해 주세요');
   });
 

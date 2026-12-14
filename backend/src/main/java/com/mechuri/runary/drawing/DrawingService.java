@@ -52,9 +52,9 @@ class DrawingService {
                     String photoUrl, CellRecord record, String caption, Double routeScale, Boolean showTime,
                     Boolean showPace) {}
     record BoardView(String id, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
-                     int filled, boolean locked, List<CellView> cells) {}
+                     int filled, int members, int slots, List<CellView> cells) {}
     record Preview(String inviter, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
-                   int filled, boolean full, boolean member) {}
+                   int filled, int members, boolean full, boolean member) {}
 
     private final BoardRepository boards;
     private final BoardMemberRepository members;
@@ -93,9 +93,10 @@ class DrawingService {
     Preview preview(Long me, String boardId) {
         Board board = board(boardId);
         int filled = (int) cells.countByBoardId(boardId);
+        int memberCount = (int) members.countByBoardId(boardId);
         String inviter = accounts.findById(board.getCreatedBy()).map(Account::getNickname).orElse("");
         return new Preview(inviter, board.getLayout(), board.getWeekStart(), board.closesAt(),
-                board.isClosed(Instant.now()), filled, filled >= Board.CELLS,
+                board.isClosed(Instant.now()), filled, memberCount, memberCount >= Board.MAX_CELLS,
                 members.existsByBoardIdAndAccountId(boardId, me));
     }
 
@@ -108,7 +109,7 @@ class DrawingService {
         if (board.isClosed(Instant.now())) {
             throw new DrawingException(HttpStatus.CONFLICT, "CLOSED");
         }
-        if (cells.countByBoardId(boardId) >= Board.CELLS) {
+        if (members.countByBoardId(boardId) >= Board.MAX_CELLS) {
             throw new DrawingException(HttpStatus.CONFLICT, "FULL");
         }
         try {
@@ -149,9 +150,9 @@ class DrawingService {
         if (mine.isPresent() && mine.get().getSlot() != slot) {
             throw new DrawingException(HttpStatus.CONFLICT, "ALREADY_HAS_CELL");
         }
-        // FRD §5 4칸이 다 차면 기록과 배경을 바꿀 수 없다
-        if (mine.isPresent() && cells.countByBoardId(boardId) >= Board.CELLS) {
-            throw new DrawingException(HttpStatus.CONFLICT, "LOCKED");
+        // FRD §5 내 칸의 기록과 배경은 마감 전까지 언제든 바꿀 수 있다(2026-12-14 결정)
+        if (slot >= slotCount(boardId)) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CELL");
         }
         BoardCell cell = mine.orElseGet(() -> new BoardCell(boardId, slot, me));
         if (mine.isEmpty() && cells.findByBoardIdAndSlot(boardId, slot).isPresent()) {
@@ -313,7 +314,7 @@ class DrawingService {
     }
 
     private void validate(Board board, int slot, CellRequest req) {
-        if (slot < 0 || slot >= Board.CELLS || req == null || req.name() == null || req.background() == null
+        if (slot < 0 || slot >= Board.MAX_CELLS || req == null || req.name() == null || req.background() == null
                 || req.record() == null || req.record().points() == null) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CELL");
         }
@@ -378,7 +379,18 @@ class DrawingService {
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),
-                board.isClosed(Instant.now()), filled.size(), filled.size() >= Board.CELLS, views);
+                board.isClosed(Instant.now()), filled.size(), (int) members.countByBoardId(board.getId()),
+                slotCount(board.getId()), views);
+    }
+
+    /**
+     * 보여 줄 칸 수. 참여한 사람 수만큼이고 2칸에서 10칸 사이다.
+     * 참여자가 빠져도 이미 채워진 칸은 사라지지 않게 가장 큰 칸 번호까지는 보인다.
+     */
+    private int slotCount(String boardId) {
+        int highest = cells.findByBoardIdOrderBySlot(boardId).stream().mapToInt(BoardCell::getSlot).max().orElse(-1);
+        int wanted = Math.max((int) members.countByBoardId(boardId), highest + 1);
+        return Math.min(Board.MAX_CELLS, Math.max(Board.MIN_CELLS, wanted));
     }
 
     private void deletePhoto(BoardCell cell) {

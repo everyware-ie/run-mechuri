@@ -8,7 +8,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { getSavedToken } from '@/lib/account';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
-  REPORT_REASONS, errorText, getBoard, hideCell, inviteLink, myCell, primaryAction, remainingText,
+  REPORT_REASONS, canInvite, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
   removeCell, reportCell, type BoardView, type CellView,
 } from '@/lib/drawing';
 
@@ -53,10 +53,9 @@ export default function DrawingBoardScreen() {
   }
 
   const mine = myCell(board);
-  const action = primaryAction(board);
-  const canEdit = !board.closed && !board.locked;
+  const canEdit = !board.closed;
 
-  const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot), layout: board.layout } });
+  const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot) } });
   const confirmRemove = (slot: number) =>
     Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 판에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
       { text: '돌아가기', style: 'cancel' },
@@ -107,34 +106,34 @@ export default function DrawingBoardScreen() {
         <Text style={styles.title}>이번 주 함께 그리기</Text>
         <Text style={styles.sub}>{period}</Text>
         <View style={styles.status}>
-          <Text style={styles.statusText}>{board.closed ? `마감 · ${board.filled} / 4칸` : `${board.filled} / 4칸 채움`}</Text>
+          <Text style={styles.statusText}>{board.closed ? `마감 · ${board.members}명 · ${board.filled}칸 채움` : `${board.members}명 참여 · ${board.filled}칸 채움`}</Text>
           {!board.closed && <Text style={styles.statusText}>{remainingText(board.closesAt)}</Text>}
         </View>
         <View style={{ alignSelf: 'center' }}>
-          <DrawingBoard layout={board.layout} cells={board.cells} width={boardWidth} token={token} boardId={board.id}
+          <DrawingBoard slots={board.slots} cells={board.cells} width={boardWidth} token={token} boardId={board.id}
             onCell={onCell} card />
         </View>
         <Text style={styles.hint}>
           {board.closed ? '마감돼서 더 올릴 수 없어요'
-            : board.locked ? '이제 기록을 바꿀 수 없어요'
-            : mine ? '4칸이 다 차면 기록과 배경을 바꿀 수 없어요' : '빈 칸의 +를 눌러 이번 주 기록을 올려요'}
+            : mine ? '마감 전까지 내 기록과 배경을 바꿀 수 있어요'
+            : '빈 칸의 +를 눌러 이번 주 기록을 올려요'}
         </Text>
         <Text style={styles.retention}>올린 사진과 경로는 마감 후 30일이 지나면 서버에서 지워져요.</Text>
       </ScrollView>
       <View style={styles.footer}>
-        {action === 'invite' && (
-          <Pressable style={styles.cta} accessibilityRole="button"
+        {canInvite(board) && (
+          <Pressable style={canShare(board) ? styles.secondary : styles.cta} accessibilityRole="button"
             onPress={() => void Share.share({ message: `Runary 함께 그리기에 참여해 주세요\n${inviteLink(board.id)}` })}>
-            <Text style={styles.ctaText}>초대 링크 보내기</Text>
+            <Text style={canShare(board) ? styles.secondaryText : styles.ctaText}>초대 링크 보내기</Text>
           </Pressable>
         )}
-        {action === 'video' && (
+        {canShare(board) && (
           <Pressable style={styles.cta} accessibilityRole="button"
             onPress={() => router.push({ pathname: '/drawing/video', params: { id: board.id } })}>
-            <Text style={styles.ctaText}>영상 만들기</Text>
+            <Text style={styles.ctaText}>영상 미리보기</Text>
           </Pressable>
         )}
-        {mine && (board.locked || board.closed) && (
+        {mine && board.closed && (
           <Pressable style={styles.secondary} onPress={() => confirmRemove(mine.slot)}>
             <Text style={styles.secondaryText}>내 칸 빼기</Text>
           </Pressable>

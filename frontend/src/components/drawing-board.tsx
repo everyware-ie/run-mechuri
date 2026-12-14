@@ -7,8 +7,8 @@ import { Colors, Fonts } from '@/constants/theme';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
-  DEFAULT_STAT, DIVIDER, FRAME, MAX_CAPTION, MAX_NAME, cellRects, defaultBackgroundIndex, pathEnds, routePath, statTexts,
-  visibleRegion, type BoardView, type CellRecord, type CellView, type Layout,
+  DEFAULT_STAT, DIVIDER, FRAME, MAX_CAPTION, MAX_NAME, cardRects, cellRects, defaultBackgroundIndex, pathEnds, routePath, statTexts,
+  visibleRegion, type BoardView, type CellRecord, type CellView,
 } from '@/lib/drawing';
 
 // FRD: docs/specs/frd/group-drawing.md §4 판 화면, §5 칸에 보이는 것, §6 칸보다 큰 사진의 보일 부분
@@ -21,7 +21,8 @@ const CARD_RADIUS = 18;
 const RUNNER_ICON = 'M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z';
 
 type Props = {
-  layout: Layout;
+  /** 보이는 칸 수(2~10). 배치는 이 수로 정해진다 */
+  slots: number;
   cells: CellView[];
   /** 화면에 그릴 틀의 너비(dp). 높이는 9:16이다. */
   width: number;
@@ -34,15 +35,19 @@ type Props = {
   card?: boolean;
 };
 
-/** 판 전체. 칸 네 개를 배치대로 놓는다. 영상 미리보기도 같은 모양을 쓴다. */
-export function DrawingBoard({ layout, cells, width, token, boardId, onCell, progress, card }: Props) {
+/** 판 전체. 판 화면은 칸을 한 줄로 쌓고, 이미지와 영상 미리보기는 칸 수에 맞는 9:16 배치로 놓는다. */
+export function DrawingBoard({ slots, cells, width, token, boardId, onCell, progress, card }: Props) {
   const scale = width / FRAME.width;
-  const height = FRAME.height * scale;
-  const rects = cellRects(layout, FRAME, card ? CARD_GAP : DIVIDER);
+  // 판 화면(card)은 항상 한 줄 9:4로 쌓고 스크롤한다. 이미지와 영상 미리보기는 9:16 틀 안의 배치다(FRD §4, §9)
+  const rects = card ? cardRects(slots, CARD_GAP) : cellRects(slots, FRAME, DIVIDER);
+  const last = rects[rects.length - 1];
+  const height = (card ? last.y + last.height : FRAME.height) * scale;
   return (
-    <View style={{ width, height, backgroundColor: card ? 'transparent' : Colors.border }}>
+    <View style={{ width, height, backgroundColor: card ? 'transparent' : Colors.bgCard }}>
       {rects.map((r, slot) => {
         const cell = cells.find((c) => c.slot === slot);
+        // 이미지와 영상에는 채워진 칸만 들어간다. 빈 칸의 +는 판 화면에서만 보인다
+        if (!card && !cell) return null;
         return (
           <Pressable key={slot} disabled={!onCell} onPress={() => onCell?.(slot, cell)}
             accessibilityRole="button"
@@ -214,8 +219,8 @@ export function partialPath(path: string, progress: number): string {
   return parts.length < 2 ? path : parts.slice(0, keep).join(' L');
 }
 
-/** 칸 수 요약(채운 칸 / 4칸). */
-export const filledText = (board: BoardView) => `${board.filled} / 4칸 채움`;
+/** 칸 수 요약(채운 칸 / 보이는 칸). */
+export const filledText = (board: BoardView) => `${board.filled} / ${board.slots}칸 채움`;
 
 const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },

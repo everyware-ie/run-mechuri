@@ -12,6 +12,7 @@ interface BoardRepository extends JpaRepository<Board, String> {
 
 interface BoardMemberRepository extends JpaRepository<BoardMember, Long> {
     boolean existsByBoardIdAndAccountId(String boardId, Long accountId);
+    long countByBoardId(String boardId);
     List<BoardMember> findByAccountId(Long accountId);
     void deleteByBoardId(String boardId);
     void deleteByAccountId(Long accountId);

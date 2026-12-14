@@ -15,8 +15,8 @@ import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { fetchMe, getSavedToken } from '@/lib/account';
 import {
-  DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, cellRects, clampRouteScale, defaultBackgroundIndex,
-  drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type DrawingPoint, type Layout,
+  CARD_RECT, DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, clampRouteScale, defaultBackgroundIndex,
+  drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type DrawingPoint,
 } from '@/lib/drawing';
 import { mergeRunRecords, runaryRecord, runaryRecordID, runaryTrack } from '@/lib/runary-records';
 import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
@@ -29,7 +29,7 @@ import type { RunRecord, Track } from '../../../modules/health-kit-bridge/src/He
 type Photo = { uri: string; width: number; height: number };
 
 export default function PickScreen() {
-  const { id, slot } = useLocalSearchParams<{ id: string; slot: string; layout?: Layout }>();
+  const { id, slot } = useLocalSearchParams<{ id: string; slot: string }>();
   const slotNo = Number(slot);
   const { width: screenWidth } = useWindowDimensions();
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
@@ -123,12 +123,13 @@ export default function PickScreen() {
 
   const confirmCancel = () => router.back();
   const previewWidth = screenWidth - Spacing.md * 2;
-  const previewHeight = previewWidth * cellRects('ROWS_4')[0].height / FRAME.width;
-  const rect = cellRects('ROWS_4')[slotNo] ?? cellRects('ROWS_4')[0];
+  // 미리보기는 판 화면의 칸과 같다. 항상 한 줄 9:4다
+  const rect = CARD_RECT;
+  const previewHeight = previewWidth * rect.height / rect.width;
   const window = photo ? visibleRegion(photo, rect, crop.x, crop.y) : null;
   // 미리보기 칸의 배경. 판 화면과 같은 방식으로 자른다
   const bgIndex = defaultBackgroundIndex(background);
-  const frameScale = previewWidth / FRAME.width;
+  const frameScale = previewWidth / rect.width;
   const photoScale = photo ? Math.max(FRAME.width / photo.width, FRAME.height / photo.height) * frameScale : 1;
   const previewBackground = bgIndex >= 0
     ? <Image source={DRAWING_BACKGROUNDS[bgIndex].image} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -227,7 +228,7 @@ export default function PickScreen() {
           </>
         )}
         {!!error && <Text style={styles.error}>{error}</Text>}
-        <Text style={styles.note}>4칸이 다 차면 기록과 배경을 바꿀 수 없어요. 갤러리 사진은 서버에 올라가고 같은 판에 참여한 사람의 폰에서 보여요.</Text>
+        <Text style={styles.note}>마감(토요일 자정) 전까지는 기록과 배경을 바꿀 수 있어요. 갤러리 사진은 서버에 올라가고 같은 판에 참여한 사람의 폰에서 보여요.</Text>
       </ScrollView>
       <View style={styles.footer}>
         <Pressable disabled={!selected || busy} onPress={submit} accessibilityRole="button"

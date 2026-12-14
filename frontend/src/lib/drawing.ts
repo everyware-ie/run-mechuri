@@ -5,12 +5,10 @@ import { getSavedToken, request } from '@/lib/account';
 
 // 2×2는 2026-12 회의에서 뺐다. 배치가 다시 늘 때를 위해 서버 필드는 남기고 값은 하나다
 export type Layout = 'ROWS_4';
-export const LAYOUTS: { id: Layout; name: string; hint: string }[] = [
-  { id: 'ROWS_4', name: '세로 4행', hint: '가로 띠 네 개' },
-];
-export const layoutName = (layout: Layout) => LAYOUTS.find((l) => l.id === layout)?.name ?? '';
 
-export const CELLS = 4;
+// 2026-12-14 결정: 한 판은 2명부터 10명까지. 칸은 참여한 사람만큼 늘어난다
+export const MIN_CELLS = 2;
+export const MAX_CELLS = 10;
 export const MAX_NAME = 10;
 export const DEFAULT_BACKGROUNDS = [1, 2, 3, 4, 5, 6].map((n) => `default-${n}`);
 export const PHOTO_BACKGROUND = 'photo';
@@ -46,7 +44,10 @@ export type BoardView = {
   closesAt: string;
   closed: boolean;
   filled: number;
-  locked: boolean;
+  /** 참여한 사람 수 */
+  members: number;
+  /** 보이는 칸 수. 참여한 사람 수만큼이고 2~10칸이다 */
+  slots: number;
   cells: CellView[];
 };
 export type Preview = {
@@ -56,6 +57,7 @@ export type Preview = {
   closesAt: string;
   closed: boolean;
   filled: number;
+  members: number;
   full: boolean;
   member: boolean;
 };
@@ -84,8 +86,7 @@ export class DrawingError extends Error {
 
 const ERROR_TEXT: Record<string, string> = {
   CLOSED: '마감돼서 더 올릴 수 없어요',
-  LOCKED: '4칸이 다 차서 기록을 바꿀 수 없어요',
-  FULL: '이미 4칸이 다 찼어요',
+  FULL: '이미 10명이 다 찼어요',
   SLOT_TAKEN: '방금 다른 사람이 이 칸을 채웠어요',
   ALREADY_HAS_CELL: '이 판에는 이미 내 칸이 있어요',
   OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
@@ -142,12 +143,11 @@ export async function uploadCellPhoto(id: string, slot: number, fileUri: string)
 /** 내 칸이 이 판에 있으면 그 칸. 없으면 null. */
 export const myCell = (board: BoardView) => board.cells.find((c) => c.mine) ?? null;
 
-/** FRD §4 아래 버튼: 다 차면 영상 만들기, 아니면 초대 링크 보내기. 마감된 판은 채워진 칸이 있으면 영상 만들기. */
-export function primaryAction(board: BoardView): 'invite' | 'video' | 'none' {
-  if (board.locked) return 'video';
-  if (board.closed) return board.filled > 0 ? 'video' : 'none';
-  return 'invite';
-}
+/** FRD §4 이미지는 2칸 이상 채워졌을 때 만들 수 있다. 마감 전에는 칸이 바뀔 수 있어 다시 만들면 된다. */
+export const canShare = (board: BoardView) => board.filled >= MIN_CELLS;
+
+/** FRD §4 초대 링크는 마감 전이고 10명이 안 찼을 때만 보낸다. */
+export const canInvite = (board: BoardView) => !board.closed && board.members < MAX_CELLS;
 
 /** 마감까지 남은 시간 문구. */
 export function remainingText(closesAt: string, now = Date.now()): string {
@@ -178,15 +178,40 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export const FRAME = { width: 1080, height: 1920 } as const;
 export const DIVIDER = 6;
 
-/** 9:16 틀 안의 네 칸 위치(위에서 아래로). 칸 사이는 DIVIDER만큼 비운다(FRD §9). */
-export function cellRects(_layout: Layout, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
-  const cols = 1;
-  const rows = 4;
+/** 칸 수에 따른 열 수. 5칸까지는 한 줄, 6칸부터는 두 줄로 칸이 너무 얇아지지 않게 한다(2026-12-14 결정). */
+export const columnsFor = (count: number) => (count <= 5 ? 1 : 2);
+
+/** 한 줄 칸의 비율은 9:4(가로 ÷ 세로 = 2.25)다. 기존 디자인의 칸이다. */
+export const ROW_ASPECT = 9 / 4;
+
+/** 앱 화면의 칸. 칸 수와 상관없이 항상 한 줄 9:4이고 틀 폭(1080)에 맞춘 값이다(FRD §4). */
+export const CARD_RECT: Rect = { x: 0, y: 0, width: FRAME.width, height: FRAME.width / ROW_ASPECT };
+
+/** 앱 화면(판 화면)의 칸 위치. 항상 세로 한 줄로 쌓고 화면은 스크롤한다. */
+export function cardRects(count: number, gap = DIVIDER): Rect[] {
+  const n = Math.min(MAX_CELLS, Math.max(1, Math.floor(count)));
+  return Array.from({ length: n }, (_, i) => ({ ...CARD_RECT, y: i * (CARD_RECT.height + gap) }));
+}
+
+/**
+ * 이미지와 영상의 9:16 틀 안의 칸 위치(위에서 아래로, 두 줄이면 왼쪽부터). 칸 사이는 gap만큼 비운다(FRD §9).
+ * 5칸까지는 한 줄 9:4이고 틀을 넘으면 높이를 줄인다. 6칸부터는 두 줄이고 5행이 틀에 꽉 차는 크기(1.42:1) 하나로 둔다.
+ * 칸이 적어도 가운데로 모으지 않고 위에서부터 채운다(2026-12-14 결정).
+ */
+export function cellRects(count: number, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
+  const n = Math.min(MAX_CELLS, Math.max(1, Math.floor(count)));
+  const cols = columnsFor(n);
+  const rows = Math.ceil(n / cols);
   const w = (frame.width - gap * (cols - 1)) / cols;
-  const h = (frame.height - gap * (rows - 1)) / rows;
+  const maxRows = MAX_CELLS / 2;
+  const h = cols === 1
+    ? Math.min(w / ROW_ASPECT, (frame.height - gap * (rows - 1)) / rows)
+    : (frame.height - gap * (maxRows - 1)) / maxRows;
   const rects: Rect[] = [];
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) rects.push({ x: c * (w + gap), y: r * (h + gap), width: w, height: h });
+    for (let c = 0; c < cols; c++) {
+      if (rects.length < n) rects.push({ x: c * (w + gap), y: r * (h + gap), width: w, height: h });
+    }
   }
   return rects;
 }

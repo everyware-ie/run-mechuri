@@ -15,7 +15,9 @@ import jakarta.persistence.Id;
 class Board {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    static final int CELLS = 4;
+    // 2026-12-14 결정: 한 판은 2명부터 10명까지. 칸은 참여한 사람만큼 늘어난다
+    static final int MIN_CELLS = 2;
+    static final int MAX_CELLS = 10;
 
     // 2×2는 2026-12 회의에서 뺐다. 배치가 다시 늘 때를 위해 필드는 남긴다
     enum Layout { ROWS_4 }

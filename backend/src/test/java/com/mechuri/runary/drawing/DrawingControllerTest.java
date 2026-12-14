@@ -87,7 +87,8 @@ class DrawingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.layout").value("ROWS_4"))
                 .andExpect(jsonPath("$.filled").value(0))
-                .andExpect(jsonPath("$.locked").value(false))
+                .andExpect(jsonPath("$.members").value(1))
+                .andExpect(jsonPath("$.slots").value(2))
                 .andExpect(jsonPath("$.closed").value(false))
                 .andExpect(jsonPath("$.cells.length()").value(0));
         mvc.perform(get("/boards/current").header("Authorization", bearer(a)))
@@ -182,7 +183,7 @@ class DrawingControllerTest {
     }
 
     @Test
-    void 네_칸이_다_차기_전에는_바꿀_수_있고_다_차면_바꿀_수_없다() throws Exception {
+    void 내_칸은_마감_전까지_언제든_바꿀_수_있다() throws Exception {
         String[] t = new String[4];
         for (int i = 0; i < 4; i++) {
             t[i] = login("d-lock-" + i);
@@ -192,23 +193,54 @@ class DrawingControllerTest {
             join(t[i], board);
         }
         fill(t[0], board, 0, cell("가", "default-1")).andExpect(status().isOk());
-        fill(t[0], board, 0, cell("바뀜", "default-2")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.cells[0].name").value("바뀜"));
         for (int i = 1; i < 4; i++) {
             fill(t[i], board, i, cell("사람" + i, "default-3")).andExpect(status().isOk());
         }
-        fill(t[0], board, 0, cell("또바뀜", "default-4")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error").value("LOCKED"));
-        mvc.perform(get("/boards/" + board).header("Authorization", bearer(t[2])))
-                .andExpect(jsonPath("$.locked").value(true));
-        // 다 찬 판에는 더 참여할 수 없다
-        String late = login("d-lock-late");
-        mvc.perform(post("/boards/" + board + "/join").header("Authorization", bearer(late)))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("FULL"));
-        // 빼면 다시 열린다
+        // 모두 채운 뒤에도 바꿀 수 있다
+        fill(t[0], board, 0, cell("바뀜", "default-2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cells[0].name").value("바뀜"));
+        // 빼면 그 칸이 비고, 다시 채울 수 있다
         mvc.perform(delete("/boards/" + board + "/cells/3").header("Authorization", bearer(t[3])))
                 .andExpect(status().isNoContent());
-        fill(t[0], board, 0, cell("열림", "default-5")).andExpect(status().isOk());
+        fill(t[3], board, 3, cell("다시", "default-5")).andExpect(status().isOk());
+    }
+
+    @Test
+    void 칸은_참여한_사람만큼_늘어나고_2칸에서_10칸_사이다() throws Exception {
+        String owner = login("d-slots-0");
+        String board = newBoard(owner, "ROWS_4");
+        // 혼자여도 2칸이 보인다
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(owner)))
+                .andExpect(jsonPath("$.members").value(1)).andExpect(jsonPath("$.slots").value(2));
+        String[] t = new String[10];
+        t[0] = owner;
+        for (int i = 1; i < 10; i++) {
+            t[i] = login("d-slots-" + i);
+            join(t[i], board);
+        }
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(owner)))
+                .andExpect(jsonPath("$.members").value(10)).andExpect(jsonPath("$.slots").value(10));
+        // 10명이 다 차면 더 들어올 수 없다
+        String late = login("d-slots-late");
+        mvc.perform(post("/boards/" + board + "/join").header("Authorization", bearer(late)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("FULL"));
+        mvc.perform(get("/boards/" + board + "/preview").header("Authorization", bearer(late)))
+                .andExpect(jsonPath("$.full").value(true)).andExpect(jsonPath("$.members").value(10));
+        // 마지막 칸(9)까지 채울 수 있고, 10번 칸은 없다
+        fill(t[9], board, 9, cell("열째", "default-1")).andExpect(status().isOk());
+        fill(t[1], board, 10, cell("범위밖", "default-1")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 보이지_않는_칸에는_올릴_수_없다() throws Exception {
+        String a = login("d-hidden-slot-a");
+        String b = login("d-hidden-slot-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        // 2명이면 칸은 2개(0, 1)다
+        fill(b, board, 2, cell("셋째", "default-1")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("INVALID_CELL"));
+        fill(b, board, 1, cell("둘째", "default-1")).andExpect(status().isOk());
     }
 
     @Test

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/screen-header';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { errorText, getPreview, joinBoard, layoutName, type Preview } from '@/lib/drawing';
+import { MAX_CELLS, errorText, getPreview, joinBoard, type Preview } from '@/lib/drawing';
 
 // FRD: docs/specs/frd/group-drawing.md §3 초대와 참여
 
@@ -38,9 +38,9 @@ export default function InviteScreen() {
         {!preview ? (error ? <Text style={styles.sub}>{error}</Text> : <ActivityIndicator color={Colors.text} />) : (
           <>
             <Text style={styles.title}>
-              {full ? '이미 4칸이 다 찼어요' : `${preview.inviter || '친구'}님이 함께 그리자고 해요`}
+              {full ? `이미 ${MAX_CELLS}명이 다 찼어요` : `${preview.inviter || '친구'}님이 함께 그리자고 해요`}
             </Text>
-            <Text style={styles.sub}>{layoutName(preview.layout)} · {preview.filled} / 4칸 채움{preview.closed ? ' · 마감' : ''}</Text>
+            <Text style={styles.sub}>{preview.members}명 참여 · {preview.filled}칸 채움{preview.closed ? ' · 마감' : ''}</Text>
             {!!error && <Text style={styles.error}>{error}</Text>}
           </>
         )}

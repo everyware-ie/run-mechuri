@@ -30,7 +30,7 @@ export default function NewDrawingScreen() {
       <ScreenHeader title="함께 그리기" />
       <View style={styles.body}>
         <Text style={styles.title}>이번 주 함께 그리기</Text>
-        <Text style={styles.sub}>일요일부터 토요일까지, 4칸을 친구들과 채워요. 만든 뒤에 내 칸도 채울 수 있어요.</Text>
+        <Text style={styles.sub}>일요일부터 토요일까지, 2명에서 10명까지 친구들과 칸을 채워요. 만든 뒤에 내 칸도 채울 수 있어요.</Text>
         {!!error && <Text style={styles.error}>{error}</Text>}
       </View>
       <View style={styles.footer}>

@@ -24,7 +24,7 @@ class BoardCell {
     @Column(nullable = false, length = 36)
     private String boardId;
 
-    // 0~3. 세로 4행은 위부터
+    // 0~9. 사람이 고른 칸 번호. 위에서부터 놓인다
     @Column(nullable = false)
     private int slot;
 

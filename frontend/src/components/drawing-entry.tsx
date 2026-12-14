@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { accountEnabled, isLoggedIn } from '@/lib/account';
-import { currentBoards, layoutName, type BoardView } from '@/lib/drawing';
+import { currentBoards, type BoardView } from '@/lib/drawing';
 
 // FRD: docs/specs/frd/group-drawing.md §1 진입
 // 서버 주소가 없는 빌드와 로그인하지 않은 상태에서는 아무것도 그리지 않는다.
@@ -32,11 +32,11 @@ export function DrawingEntry() {
         </Pressable>
       </View>
       {boards.length === 0 ? (
-        <Text style={styles.sub}>이번 주 4칸을 친구들과 나눠 채워 영상 한 편으로 만들어요</Text>
+        <Text style={styles.sub}>이번 주 칸을 친구들과 나눠 채워 한 장으로 만들어요</Text>
       ) : boards.map((b) => (
         <Pressable key={b.id} onPress={() => router.push(`/drawing/${b.id}`)} accessibilityRole="button" style={styles.row}>
-          <Text style={styles.rowTitle}>이번 주 · {layoutName(b.layout)}</Text>
-          <Text style={styles.rowMeta}>{b.closed ? '마감' : `${b.filled} / 4칸`}</Text>
+          <Text style={styles.rowTitle}>이번 주 · {b.members}명</Text>
+          <Text style={styles.rowMeta}>{b.closed ? '마감' : `${b.filled} / ${b.slots}칸`}</Text>
         </Pressable>
       ))}
     </View>

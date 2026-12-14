@@ -52,7 +52,7 @@ export default function DrawingVideoScreen() {
       <View style={styles.center}>
         {board ? (
           <>
-            <DrawingBoard layout={board.layout} cells={board.cells} width={width} token={token} boardId={board.id} progress={progress} />
+            <DrawingBoard slots={board.slots} cells={board.cells} width={width} token={token} boardId={board.id} progress={progress} />
             <Text style={styles.note}>네 경로가 같은 시간에 함께 그려져요</Text>
             <Text style={styles.pending}>영상 파일로 저장하고 스토리에 올리는 기능은 준비 중이에요</Text>
           </>
