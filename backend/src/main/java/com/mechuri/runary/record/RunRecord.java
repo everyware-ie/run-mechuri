@@ -2,11 +2,13 @@ package com.mechuri.runary.record;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -27,7 +29,7 @@ class RunRecord {
     private String recordId;
 
     // FRD §5-5 올리는 것만 담은 JSON(RecordUpload). 서버는 내용을 해석하지 않고 보관만 한다
-    @Lob
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
     @Column(nullable = false)
     private String payload;
 
