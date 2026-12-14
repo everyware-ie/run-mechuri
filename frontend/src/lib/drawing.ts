@@ -282,6 +282,16 @@ export function statTexts(record: CellRecord, name: string, opts: Pick<StatOptio
   return { name, distance, time: opts.showTime ? time : null, pace: opts.showPace ? paceText : null };
 }
 
+const BOARD_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/**
+ * 붙여 넣은 글에서 판 id를 찾는다. 공유 글 전체, 링크(`.../drawing/invite/<id>`), id만 있는 경우 모두 된다.
+ * 메신저가 앱 전용 주소를 눌러지는 링크로 바꿔 주지 않아도 복사한 글로 참여할 수 있게 한다(FRD §3).
+ */
+export function inviteIdFromText(text: string): string | null {
+  const found = text.match(BOARD_ID);
+  return found ? found[0].toLowerCase() : null;
+}
+
 /** 초대 링크. 스킴은 앱 설정(app.json scheme)을 따른다. 앱 미설치자 처리는 팀 확정 전이다(FRD §3). */
 export const inviteLink = (id: string) => `frontend://drawing/invite/${id}`;
 
@@ -344,4 +354,52 @@ export function cellProgress(mode: ClipMode, index: number, count: number, t: nu
   const clamped = Math.min(1, Math.max(0, t));
   if (mode === 'together' || count <= 1) return clamped;
   return Math.min(1, Math.max(0, clamped * count - index));
+}
+
+// FRD §1 진입: 보관함 카드와 전체 보기가 판을 보이는 방법
+
+/**
+ * 판을 보이는 순서. 내 칸을 아직 안 올린 열린 판이 먼저(지금 할 일), 그다음 내 칸을 올린 열린 판,
+ * 마감된 판은 맨 뒤다. 같은 묶음 안에서는 마감이 가까운 순이다.
+ */
+export function sortBoards(boards: BoardView[]): BoardView[] {
+  const rank = (b: BoardView) => (b.closed ? 2 : myCell(b) ? 1 : 0);
+  return [...boards].sort((a, b) => rank(a) - rank(b) || new Date(a.closesAt).getTime() - new Date(b.closesAt).getTime());
+}
+
+/** 판의 이름: 먼저 올린 두 사람과 나머지 인원(`서연, 민준 외 2명`). 아무도 안 올렸으면 인원만 보인다. */
+export function boardTitle(board: BoardView): string {
+  const names = board.cells
+    .filter((c) => !c.hidden && !!c.name)
+    .sort((a, b) => a.slot - b.slot)
+    .slice(0, 2)
+    .map((c) => c.name as string);
+  if (names.length === 0) return `새 판 · ${board.members}명`;
+  const rest = Math.max(0, board.members - names.length);
+  return rest > 0 ? `${names.join(', ')} 외 ${rest}명` : names.join(', ');
+}
+
+/** 채운 칸을 막대로 보이는 점들. 내 칸은 따로 칠하고, 열려 있으면 새로 채울 빈 칸이 끝에 붙는다. */
+export type BoardDot = 'filled' | 'mine' | 'add';
+export function boardDots(board: BoardView): BoardDot[] {
+  const dots: BoardDot[] = [...board.cells].sort((a, b) => a.slot - b.slot).map((c) => (c.mine ? 'mine' : 'filled'));
+  if (!board.closed && board.cells.length < MAX_CELLS) dots.push('add');
+  return dots;
+}
+
+/** 행의 상태 글: `3칸 채움`과 내 칸 상태. 마감이거나 10칸이 다 차면 내 칸 상태는 보이지 않는다. */
+export function boardSummary(board: BoardView): { count: string; mine: 'todo' | 'done' | null } {
+  const count = board.filled >= MAX_CELLS ? `${MAX_CELLS}칸 모두 채움` : `${board.filled}칸 채움`;
+  if (board.closed) return { count, mine: null };
+  return { count, mine: myCell(board) ? 'done' : 'todo' };
+}
+
+/**
+ * 행에 붙는 버튼. 내 칸을 아직 안 올린 열린 판은 `내 칸 채우기`, 마감됐거나 다 찬 판은
+ * 결과물을 만들 수 있을 때 `이미지·영상 만들기`다. 그 밖에는 버튼이 없다.
+ */
+export function boardAction(board: BoardView): 'fill' | 'make' | null {
+  if (!board.closed && !myCell(board)) return 'fill';
+  if ((board.closed || board.filled >= MAX_CELLS) && canShare(board)) return 'make';
+  return null;
 }
