@@ -28,5 +28,6 @@ updated: 2026-11-21
 | 2026-11-10 | [3차 스프린트는 크루 가입, 크루원 경로 보기, 다이어리. 로그인부터 만든다](2026-11-10-third-sprint-crew-diary.md) | decided | [2026-11-10](../meetings/2026-11-10/synthesis.md) |
 | 2026-11-20 | [크루는 보류하고 합동 그리기로, 로그인은 필수](2026-11-20-crew-hold-login-required.md) | decided | [2026-11-20](../meetings/2026-11-20/synthesis.md) |
 | 2026-12-07 | [합동 그리기는 세로 4행만, 칸은 셋로그처럼 단순하게](2026-12-07-group-drawing-setlog-style.md) | decided | 회의 종합 없음 `[확인 필요]` |
+| 2026-12-14 | [합동 그리기는 2명부터 10명까지, 이미지를 먼저 만들고 영상은 뒤에](2026-12-14-group-drawing-2to10-image-first.md) | decided | 12/4 회의 아이디어를 지응이 확정. 팀 확인은 12/15 `[확인 필요]` |
 
 상태: `proposed` / `decided` / `deferred` / `rejected` (decided 이후 변경은 개정 append)
