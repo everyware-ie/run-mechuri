@@ -1,4 +1,4 @@
-import { DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
+import { cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -269,5 +269,35 @@ describe('합동 그리기 기본 배경 에셋', () => {
     const { DRAWING_BACKGROUNDS } = require('@/constants/drawing-backgrounds');
     expect(DRAWING_BACKGROUNDS.map((b: { id: string }) => b.id)).toEqual([1, 2, 3, 4, 5, 6].map((n) => `default-${n}`));
     for (const bg of DRAWING_BACKGROUNDS) expect(bg.image).toBeDefined();
+  });
+});
+
+describe('영상에서 경로가 그려지는 방식', () => {
+  it('동시에는 모든 칸이 같은 비율로 그려진다', () => {
+    for (let i = 0; i < 4; i++) expect(cellProgress('together', i, 4, 0.5)).toBe(0.5);
+  });
+
+  it('차례로는 앞 칸이 끝나야 다음 칸이 시작한다', () => {
+    // 4칸이면 한 칸이 전체의 1/4을 쓴다
+    expect(cellProgress('sequence', 0, 4, 0.125)).toBeCloseTo(0.5);
+    expect(cellProgress('sequence', 1, 4, 0.125)).toBe(0);
+    expect(cellProgress('sequence', 0, 4, 0.25)).toBe(1);
+    expect(cellProgress('sequence', 1, 4, 0.375)).toBeCloseTo(0.5);
+    expect(cellProgress('sequence', 3, 4, 1)).toBe(1);
+  });
+
+  it('범위를 벗어난 시간과 한 칸짜리는 그대로 맞춘다', () => {
+    expect(cellProgress('sequence', 0, 1, 0.4)).toBe(0.4);
+    expect(cellProgress('together', 0, 3, -1)).toBe(0);
+    expect(cellProgress('together', 0, 3, 2)).toBe(1);
+  });
+
+  it('경로 좌표는 SVG 경로와 같은 점들이다', () => {
+    const run = [{ latitude: 37.5, longitude: 127 }, { latitude: 37.51, longitude: 127.01 }, { latitude: 37.52, longitude: 127 }];
+    const points = routePoints(run, 200, 200);
+    expect(points).toHaveLength(3);
+    const path = routePath(run, 200, 200);
+    expect(path.startsWith(`M${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`)).toBe(true);
+    expect(routePoints([run[0]], 100, 100)).toEqual([]);
   });
 });

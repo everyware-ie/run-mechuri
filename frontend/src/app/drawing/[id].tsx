@@ -129,8 +129,8 @@ export default function DrawingBoardScreen() {
         )}
         {canShare(board) && (
           <Pressable style={styles.cta} accessibilityRole="button"
-            onPress={() => router.push({ pathname: '/drawing/video', params: { id: board.id } })}>
-            <Text style={styles.ctaText}>영상 미리보기</Text>
+            onPress={() => router.push({ pathname: '/drawing/result', params: { id: board.id } })}>
+            <Text style={styles.ctaText}>이미지·영상 만들기</Text>
           </Pressable>
         )}
         {mine && board.closed && (

@@ -31,16 +31,21 @@ type Props = {
   onCell?: (slot: number, cell: CellView | undefined) => void;
   /** 0~1이면 경로를 그 만큼만 그린다(영상 미리보기). 생략하면 전체. */
   progress?: number;
+  /** 칸마다 다른 진행(차례로 그리기). 채워진 칸의 순서(0부터)를 받아 0~1을 돌려준다. 있으면 progress보다 먼저 쓴다. */
+  cellProgressOf?: (order: number) => number;
   /** 칸을 둥근 카드로 띄워 그린다(판 화면). 생략하면 영상처럼 가는 선으로 나눈다. */
   card?: boolean;
+  /** 칸의 배경 이미지가 하나 뜰 때마다 부른다. 이미지로 찍기 전에 다 떴는지 세는 데 쓴다. */
+  onImageLoad?: () => void;
 };
 
 /** 판 전체. 판 화면은 칸을 한 줄로 쌓고, 이미지와 영상 미리보기는 칸 수에 맞는 9:16 배치로 놓는다. */
-export function DrawingBoard({ slots, cells, width, token, boardId, onCell, progress, card }: Props) {
+export function DrawingBoard({ slots, cells, width, token, boardId, onCell, progress, card, onImageLoad, cellProgressOf }: Props) {
   const scale = width / FRAME.width;
   // 판 화면(card)은 항상 한 줄 9:4로 쌓고 스크롤한다. 이미지와 영상 미리보기는 9:16 틀 안의 배치다(FRD §4, §9)
   const rects = card ? cardRects(slots, CARD_GAP) : cellRects(slots, FRAME, DIVIDER);
   const last = rects[rects.length - 1];
+  const order = cells.filter((c) => !!c.record && !c.hidden).map((c) => c.slot).sort((a, b) => a - b);
   const height = (card ? last.y + last.height : FRAME.height) * scale;
   return (
     <View style={{ width, height, backgroundColor: card ? 'transparent' : Colors.bgCard }}>
@@ -57,7 +62,8 @@ export function DrawingBoard({ slots, cells, width, token, boardId, onCell, prog
               overflow: 'hidden', borderRadius: card ? CARD_RADIUS : 0,
             }}>
             <CellContent cell={cell} boardId={boardId} token={token} width={r.width * scale} height={r.height * scale}
-              frameScale={scale} rect={r} progress={progress} />
+              frameScale={scale} rect={r} onImageLoad={onImageLoad} cardLook={card}
+              progress={cellProgressOf && order.includes(slot) ? cellProgressOf(order.indexOf(slot)) : progress} />
           </Pressable>
         );
       })}
@@ -65,8 +71,10 @@ export function DrawingBoard({ slots, cells, width, token, boardId, onCell, prog
   );
 }
 
-function CellContent({ cell, token, width, height, frameScale, rect, progress }: {
-  cell: CellView | undefined; boardId: string; token: string | null; progress?: number;
+function CellContent({ cell, token, width, height, frameScale, rect, progress, onImageLoad, cardLook }: {
+  cell: CellView | undefined; boardId: string; token: string | null; progress?: number; onImageLoad?: () => void;
+  /** 판 화면의 칸이면 참. "내 칸" 표시는 보는 사람 전용이라 이미지와 영상에는 넣지 않는다. */
+  cardLook?: boolean;
   width: number; height: number; frameScale: number; rect: { x: number; y: number; width: number; height: number };
 }) {
   const [photo, setPhoto] = useState<{ width: number; height: number } | null>(null);
@@ -84,7 +92,7 @@ function CellContent({ cell, token, width, height, frameScale, rect, progress }:
   const index = defaultBackgroundIndex(cell.background);
   let background: ReactNode = null;
   if (index >= 0) {
-    background = <Image source={DRAWING_BACKGROUNDS[index].image} style={styles.fill} contentFit="cover" />;
+    background = <Image source={DRAWING_BACKGROUNDS[index].image} style={styles.fill} contentFit="cover" onLoad={onImageLoad} />;
   } else if (cell.photoUrl && apiBase && token) {
     // 사진은 9:16 틀을 덮게 맞춘 뒤 칸 크기만큼의 창만 보인다(FRD §6)
     const region = photo && visibleRegion(photo, rect, cell.cropX ?? 0.5, cell.cropY ?? 0.5);
@@ -92,7 +100,7 @@ function CellContent({ cell, token, width, height, frameScale, rect, progress }:
     background = (
       <Image
         source={{ uri: `${apiBase}${cell.photoUrl}`, headers: { Authorization: `Bearer ${token}` } }}
-        onLoad={(e) => setPhoto({ width: e.source.width, height: e.source.height })}
+        onLoad={(e) => { setPhoto({ width: e.source.width, height: e.source.height }); onImageLoad?.(); }}
         style={region && photo
           ? { position: 'absolute', left: -region.x * s, top: -region.y * s, width: photo.width * s, height: photo.height * s }
           : styles.fill}
@@ -103,7 +111,7 @@ function CellContent({ cell, token, width, height, frameScale, rect, progress }:
     <CellFace width={width} height={height} name={cell.name ?? ''} caption={cell.caption ?? ''}
       routeScale={cell.routeScale ?? DEFAULT_STAT.routeScale} showTime={cell.showTime ?? DEFAULT_STAT.showTime}
       showPace={cell.showPace ?? DEFAULT_STAT.showPace} record={cell.record} background={background}
-      mine={cell.mine} progress={progress} />
+      mine={cardLook ? cell.mine : false} progress={progress} />
   );
 }
 

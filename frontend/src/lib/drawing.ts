@@ -268,9 +268,9 @@ export function statTexts(record: CellRecord, name: string, opts: Pick<StatOptio
 /** 초대 링크. 스킴은 앱 설정(app.json scheme)을 따른다. 앱 미설치자 처리는 팀 확정 전이다(FRD §3). */
 export const inviteLink = (id: string) => `frontend://drawing/invite/${id}`;
 
-/** 경로를 칸 안에 맞춰 SVG path 문자열로 만든다. 비율은 유지하고 가운데에 둔다. */
-export function routePath(points: DrawingPoint[], width: number, height: number, pad = 0.12): string {
-  if (points.length < 2 || width <= 0 || height <= 0) return '';
+/** 경로를 칸 안에 맞춰 놓은 좌표들. 비율은 유지하고 가운데에 둔다. 영상 합성도 이 좌표를 그대로 쓴다. */
+export function routePoints(points: DrawingPoint[], width: number, height: number, pad = 0.12): { x: number; y: number }[] {
+  if (points.length < 2 || width <= 0 || height <= 0) return [];
   const lats = points.map((p) => p.latitude);
   const lons = points.map((p) => p.longitude);
   const minLat = Math.min(...lats), maxLat = Math.max(...lats);
@@ -282,12 +282,13 @@ export function routePath(points: DrawingPoint[], width: number, height: number,
   const boxW = width * (1 - pad * 2), boxH = height * (1 - pad * 2);
   const s = Math.min(boxW / spanX, boxH / spanY);
   const offX = (width - spanX * s) / 2, offY = (height - spanY * s) / 2;
-  return points
-    .map((p, i) => {
-      const x = offX + (p.longitude - minLon) * kx * s;
-      const y = offY + (maxLat - p.latitude) * s;
-      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
+  return points.map((p) => ({ x: offX + (p.longitude - minLon) * kx * s, y: offY + (maxLat - p.latitude) * s }));
+}
+
+/** 경로를 칸 안에 맞춰 SVG path 문자열로 만든다. */
+export function routePath(points: DrawingPoint[], width: number, height: number, pad = 0.12): string {
+  return routePoints(points, width, height, pad)
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
     .join(' ');
 }
 
@@ -311,3 +312,19 @@ export const clampRouteScale = (v: number) => Math.min(ROUTE_SCALE_MAX, Math.max
 /** 기록의 좌표에서 위도와 경도만 남긴다. */
 export const drawingPointsOf = (coordinates: { latitude: number; longitude: number }[]): DrawingPoint[] =>
   coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude }));
+
+/** 영상에서 경로가 그려지는 방식. 동시에: 모든 칸이 같은 시간에, 차례로: 한 칸씩 이어서(FRD §9). */
+export type ClipMode = 'together' | 'sequence';
+/** 영상 길이. 그리는 9초 뒤 완성된 장면을 3초 보여 준다(기존 영상과 같은 12초). */
+export const CLIP_DRAW_SECONDS = 9;
+export const CLIP_HOLD_SECONDS = 3;
+
+/**
+ * 영상의 칸 하나가 지금까지 그려진 비율(0~1). t는 그리는 구간 안의 진행(0~1).
+ * 차례로일 때 앞 칸이 끝나야 다음 칸이 시작한다. 네이티브(BoardClip.swift)가 같은 식을 쓴다.
+ */
+export function cellProgress(mode: ClipMode, index: number, count: number, t: number): number {
+  const clamped = Math.min(1, Math.max(0, t));
+  if (mode === 'together' || count <= 1) return clamped;
+  return Math.min(1, Math.max(0, clamped * count - index));
+}

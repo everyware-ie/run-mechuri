@@ -115,3 +115,30 @@ export type RenderClipResult = {
   /** 보관함 저장 후 백그라운드 작업을 종료하기 위한 네이티브 작업 ID. */
   jobId?: string;
 };
+
+/** 합동 그리기 영상(FRD group-drawing §9). 좌표는 1080x1920 틀 기준이고 경로 좌표는 경로 상자(side) 안이다. */
+export type BoardClipCell = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  kind: 'default' | 'photo';
+  backgroundPath: string;
+  cropX: number;
+  cropY: number;
+  side: number;
+  /** x0, y0, x1, y1 ... */
+  points: number[];
+  name: string;
+  caption: string;
+  distance: string;
+  sub: string;
+};
+
+export type RenderBoardClipOptions = {
+  cells: BoardClipCell[];
+  mode: 'together' | 'sequence';
+  outputFileName: string;
+};
+
+export type RenderBoardClipResult = { outputPath: string };
