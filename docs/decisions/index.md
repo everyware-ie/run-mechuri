@@ -31,6 +31,8 @@ updated: 2026-11-21
 | 2026-12-05 | [결과물을 사진으로도 보낸다, 보관함 결과물 버튼 정리](2026-12-05-photo-save-and-library-actions.md) | decided | 회의 없음. 현수가 [시안](https://claude.ai/artifact/VMPgLunjvrX1A19V7qhBc1)을 보고 정했다 |
 | 2026-12-05 | [러닝 지도는 장소 이름을 빼고, 상세 지도와 경로만을 고를 수 있게](2026-12-05-run-map-display.md) | decided | 회의 없음. 현수가 [시안](https://claude.ai/artifact/D1c1c3GvGdkhMtfiLwVePX)을 보고 정했다 |
 | 2026-12-07 | [러닝 탭 준비 화면 아래에 기록을 이어 붙인다](2026-12-07-run-tab-records.md) | decided | 회의 없음. 현수가 [시안](https://claude.ai/artifact/Jp9hydeW5rhZMNVjPhjb2i)을 보고 정했다 |
+| 2026-12-07 | [합동 그리기는 세로 4행만, 칸은 셋로그처럼 단순하게](2026-12-07-group-drawing-setlog-style.md) | decided | 회의 종합 없음 `[확인 필요]` |
 | 2026-12-08 | [앱이 App Store 버전을 보고 업데이트를 안내한다](2026-12-08-app-update-check.md) | decided | 회의 없음. 현수가 정했다 |
+| 2026-12-14 | [합동 그리기는 2명부터 10명까지, 이미지를 먼저 만들고 영상은 뒤에](2026-12-14-group-drawing-2to10-image-first.md) | decided | 12/4 회의 아이디어를 지응이 확정. 팀 확인은 12/15 `[확인 필요]` |
 
 상태: `proposed` / `decided` / `deferred` / `rejected` (decided 이후 변경은 개정 append)

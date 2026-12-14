@@ -408,6 +408,16 @@ public class RouteRendererModule: Module {
       try await StillFrame.extractLast(videoPath: videoPath)
     }
 
+    /// 합동 그리기 FRD §9: 판 전체를 9:16 mp4 하나로 만든다. 칸 배치와 경로 좌표는 JS가 정해 넘긴다.
+    AsyncFunction("renderBoardClip") { (options: BoardClipOptionsInput) throws -> BoardClipResultPayload in
+      let url = try BoardClip.render(options) { progress in
+        self.sendEvent("onRenderProgress", ["progress": progress, "outputFileName": options.outputFileName])
+      }
+      var payload = BoardClipResultPayload()
+      payload.outputPath = url.absoluteString
+      return payload
+    }
+
     AsyncFunction("renderClip") { (options: RenderClipOptionsInput) async throws -> RenderClipResultPayload in
       let job = self.replaceActiveJob(outputFileName: options.outputFileName)
       return try await withCheckedThrowingContinuation { continuation in

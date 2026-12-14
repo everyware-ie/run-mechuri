@@ -1,6 +1,6 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import type { PreparedVideo, RenderClipOptions, RenderClipResult, RenderProgressEvent } from './RouteRenderer.types';
+import type { PreparedVideo, RenderBoardClipOptions, RenderBoardClipResult, RenderClipOptions, RenderClipResult, RenderProgressEvent } from './RouteRenderer.types';
 
 type RouteRendererEvents = {
   /** export-and-share FRD §2-3 인코딩 진행률. */
@@ -13,6 +13,8 @@ declare class RouteRendererModule extends NativeModule<RouteRendererEvents> {
    * 12초(9s 그리기 + 3s 정지), 1080x1920, 30fps. 배경은 사진 또는 영상.
    */
   renderClip(options: RenderClipOptions): Promise<RenderClipResult>;
+  /** 합동 그리기 FRD §9. 판 전체를 1080x1920 mp4 하나로 만든다(9초 그리기 + 3초 정지). */
+  renderBoardClip(options: RenderBoardClipOptions): Promise<RenderBoardClipResult>;
   /** 배경 선택 FRD §5. 고른 영상의 앞 `maxSeconds`만 잘라 보관하고 첫 장면 이미지를 만든다. 소리는 뺀다. */
   prepareVideoBackground(inputUri: string, maxSeconds: number): Promise<PreparedVideo>;
   /** export-and-share FRD §1-1. 저장된 결과물 영상의 마지막 장면(완성 장면)을 jpg로 꺼내 file:// 주소를 돌려준다. */

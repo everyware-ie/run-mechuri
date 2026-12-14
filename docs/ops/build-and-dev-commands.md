@@ -2,6 +2,8 @@
 
 실기기/시뮬레이터 확인부터 TestFlight 배포까지, 이 프로젝트에서 실제로 쓰는 명령어를 상황별로 정리한다. `frontend/` 안에서 실행하는 게 기본.
 
+합동 그리기를 로컬 서버로 시뮬레이터나 실기기에서 확인하는 방법은 [합동 그리기 로컬 테스트 방법](group-drawing-local-test.md)에 있다.
+
 > **⚠️ 서버 주소를 넣는 첫 배포 빌드 전에 꼭 읽기 (2026-11-24, 12-12 고침)**
 >
 > App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** Apple 로그인 권한이 들어간 앱은 이 권한을 포함한 프로파일을 새로 만들어야 서명된다.
@@ -11,6 +13,15 @@
 > - 한 번 새로 만든 뒤부터는 다시 `--freeze-credentials`를 써도 된다
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
 > - 자세한 내용: 아래 2026-12-12, 2026-11-24, 2026-11-21 기록
+
+## 2026-12-14: 합동 그리기 이미지·영상 TestFlight 1.0.3(55)
+
+사용자 요청으로 [PR #150](https://github.com/everyware-ie/run-mechuri/pull/150)의 커밋 `c9d1562`(머지 전, 프런트·백엔드·문서 CI 통과)를 `internal-tracking` 프로필로 빌드해 제출했다.
+
+- [EAS 빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/4f9adb5c-d4fa-4d0c-b49f-a09f8c83a879): `FINISHED`, 버전 `1.0.3(55)`.
+- [TestFlight 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/f925f551-e459-4c0b-b67d-07e10fe7e0fb): 업로드 완료. **Apple 처리와 검증 통과는 아직 확인하지 않았다.** 이전 1.0.2(53)은 업로드 뒤 Apple이 거절했으므로 TestFlight에서 `VALID`인지 확인해야 한다.
+- 한계: 합동 그리기는 서버가 로컬 개발 전용이고 이 빌드에 운영 서버 주소가 없어 TestFlight에서는 판을 만들거나 불러올 수 없다. 이미지·영상 합성 화면은 서버 호스팅 뒤에야 실기기에서 쓸 수 있다.
+- 남은 확인: 사진 앱 저장, 인스타그램 스토리 열기(이미지·영상). App Store 출시 심사와 외부 테스트 배정은 하지 않았다.
 
 ## 2026-12-13: 트레이스 시작점 수정 배포 준비
 
