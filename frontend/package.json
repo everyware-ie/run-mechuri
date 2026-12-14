@@ -10,6 +10,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-kakao/core": "^3.2.0",
     "@react-native-kakao/user": "^3.2.0",
+    "@react-native-masked-view/masked-view": "0.3.2",
     "@shopify/react-native-skia": "2.6.2",
     "expo": "~57.0.17",
     "expo-apple-authentication": "~57.0.2",
@@ -76,6 +77,7 @@
       "/android/"
     ],
     "moduleNameMapper": {
+      "^@/assets/(.*)$": "<rootDir>/assets/$1",
       "^@/(.*)$": "<rootDir>/src/$1"
     }
   }

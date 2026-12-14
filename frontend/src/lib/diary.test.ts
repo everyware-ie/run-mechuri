@@ -1,4 +1,4 @@
-import { dayKey, formatClock, formatDuration, formatKm, groupRunsByDay, sundayOf, monthCells, monthStats, recentWeeks } from './diary';
+import { achievedRunWeeks, dayKey, formatClock, formatDuration, formatKm, groupRunsByDay, sundayOf, monthCells, monthStats, recentWeeks } from './diary';
 
 const at = (y: number, m: number, d: number, h = 7) => new Date(y, m - 1, d, h).getTime() / 1000;
 let seq = 0;
@@ -48,6 +48,32 @@ test('weeks start on Sunday and mark run, today, future and rest', () => {
   expect(weeks[0].distance).toBe(10300);
   expect(weeks[1].days[6].state).toBe('run');
   expect(weeks[1].distance).toBe(3000);
+});
+
+test('a weekly achievement counts each completed day once across a month boundary', () => {
+  const now = new Date(2026, 11, 6, 12);
+  const records = [
+    run(at(2026, 12, 5), 3000),
+    run(at(2026, 12, 1), 5000),
+    run(at(2026, 11, 29), 4000),
+    run(at(2026, 12, 1, 20), 3000),
+    run(at(2026, 12, 2), 3000, 'saving'),
+    run(at(2026, 11, 28), 3000),
+  ];
+  const firstThree = groupRunsByDay(records);
+  expect(achievedRunWeeks(firstThree, now).size).toBe(0);
+
+  const fourDays = groupRunsByDay([...records, run(at(2026, 12, 3), 3500)]);
+  expect([...achievedRunWeeks(fourDays, now)]).toEqual([
+    ['2026-11-29', ['2026-11-29', '2026-12-01', '2026-12-03', '2026-12-05']],
+  ]);
+  fourDays.delete('2026-12-01');
+  expect(achievedRunWeeks(fourDays, now).size).toBe(0);
+});
+
+test('a stored record dated after today does not complete this week early', () => {
+  const records = [6, 7, 8, 9].map(day => run(at(2026, 12, day), 4000));
+  expect(achievedRunWeeks(groupRunsByDay(records), new Date(2026, 11, 8, 12)).size).toBe(0);
 });
 
 test('distance is shown in km with one decimal', () => {

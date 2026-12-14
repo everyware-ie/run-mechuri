@@ -11,6 +11,7 @@
 | 문서를 쓰거나 고칠 때 | [문서 작성 컨벤션](.claude/conventions/writing.md) |
 | 브랜치를 만들거나 커밋·PR을 준비할 때 | [Git 컨벤션](.claude/conventions/git.md) |
 | 제품 용어를 쓰거나 새로 만들 때 | [용어집](.claude/domain/glossary.md) |
+| 화면·문구·동작이 바뀌는 작업을 할 때 | [개선 기록 컨벤션](.claude/conventions/change-history.md) |
 
 **무엇을 어떻게 할지 먼저 알리고 확인을 받은 뒤에 진행한다.** 임의로 앞서 나가지 않는다.
 
@@ -96,11 +97,13 @@ python3 scripts/check-docs.py
 │   ├── topics/                # 주제별 종합
 │   ├── ops/                   # 운영
 │   ├── marketing/
+│   ├── changes/               # 개선 기록 (as-is/to-be 패치 노트)
 │   └── product/features/      # 기능별 구현 노트 (코드 착수 후 생성)
 ├── scripts/hooks/              # git 훅 (아래 "강제 게이트" 참고)
 ├── AGENTS.md                        # AI 작업 규약 원문을 읽기 위한 체크리스트
 ├── .claude/conventions/git.md      # 브랜치·커밋 규칙
 ├── .claude/conventions/writing.md  # 문서 문체 규칙
+├── .claude/conventions/change-history.md  # 개선 기록(as-is/to-be) 규칙
 ├── backend/                     # Spring Boot 서버. 로그인·계정 (2026-11-20, 로컬 개발 전용)
 ├── frontend/                    # React Native + Expo 앱 (2026-08-25 스캐폴딩)
 │   └── src/{app,components,constants,hooks}  # Expo Router 기본 템플릿 구조
@@ -173,16 +176,18 @@ UI는 RN으로 짜고, Swift로만 되는 것은 브릿지로 연결한다. 브�
 ### 결정에서 구현까지
 
 ```
-브랜치 → 구현 노트 → 구현 → 문서 동기화 → PR → 머지
+브랜치 → 구현 노트 → as-is 찍기 → 구현 → 문서 동기화 → 개선 기록 → PR → 머지
 ```
 
 1. **브랜치를 판다.** `<작업자>/<작업 유형>/<기능>` 형식이다. 작업 유형은 `feature`, `fix`, `chore`, `docs`다
 2. **구현 노트를 만든다.** `docs/product/features/<기능>.md`에 FRD 링크를 넣는다. **이게 없으면 훅이 편집을 막는다**
 3. **근거가 되는 FRD를 사용자에게 보여주고 확인받는다.** 이 단계는 건너뛸 수 없다
-4. **구현한다**
-5. **어긋난 것을 고친다.** FRD와 다른 점을 발견하면 구현 노트의 "어긋남 기록"에 적고, FRD도 같은 PR에서 고친다
-6. **커밋 전에 확인한다**
-7. **PR을 만든다.** 참조하는 FRD가 `approved`가 아니면 훅이 막는다
+4. **as-is 화면을 찍는다.** 화면·문구·동작이 바뀌는 작업이면 고치기 전에 찍어 둔다([개선 기록 컨벤션](.claude/conventions/change-history.md))
+5. **구현한다**
+6. **어긋난 것을 고친다.** FRD와 다른 점을 발견하면 구현 노트의 "어긋남 기록"에 적고, FRD도 같은 PR에서 고친다
+7. **개선 기록을 남긴다.** `docs/changes/`에 as-is와 to-be 화면을 나란히 둔다
+8. **커밋 전에 확인한다**
+9. **PR을 만든다.** 참조하는 FRD가 `approved`가 아니면 훅이 막는다
 
 커밋 전 확인은 이 셋이다.
 
@@ -205,7 +210,7 @@ python3 scripts/check-docs.py           # 문서 (docs/를 건드렸을 때)
 내부 테스트에서 나온 것은 [QA 기록](docs/ops/qa-log.md)에 모은다. 카톡으로 오가는 것이 흘러가 버리기 때문이다.
 
 ```
-제보 → QA 기록 → (정할 것이면) 회의 → 결정 → FRD 개정 → 구현
+제보 → QA 기록 → (정할 것이면) 회의 → 결정 → FRD 개정 → 구현 → 개선 기록
 ```
 
 **바로 고칠 수 있는 것과 정해야 하는 것을 갈라 적는다.** 무엇이 아직 안 정해졌는지가 보여야 한다.

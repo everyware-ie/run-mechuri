@@ -17,6 +17,7 @@ private let facebookAppID: String? = "1057312323881185"
 enum InstagramStoryShareError: Error, LocalizedError {
   case notConfigured
   case videoNotFound
+  case imageNotFound
   case instagramNotInstalled
 
   var errorDescription: String? {
@@ -25,6 +26,8 @@ enum InstagramStoryShareError: Error, LocalizedError {
       return "인스타그램 공유가 아직 설정되지 않았습니다"
     case .videoNotFound:
       return "공유할 영상을 찾을 수 없습니다"
+    case .imageNotFound:
+      return "공유할 사진을 찾을 수 없습니다"
     case .instagramNotInstalled:
       return "인스타그램이 설치되어 있지 않습니다"
     }
@@ -97,6 +100,33 @@ public class InstagramStoryShareModule: Module {
         options: [.expirationDate: Date().addingTimeInterval(5 * 60)]
       )
 
+      await MainActor.run {
+        UIApplication.shared.open(shareURL)
+      }
+    }
+
+    // §3-3 사진을 골랐으면 (2026-12-05): 완성 장면 사진을 스토리 배경 이미지로 넘긴다.
+    // backgroundImage는 영상보다 오래 지원돼 온 키라 영상 공유와 같은 확인을 거친다.
+    AsyncFunction("shareImageToStory") { (imagePath: String) async throws -> Void in
+      guard let appID = facebookAppID else {
+        throw InstagramStoryShareError.notConfigured
+      }
+      guard let shareURL = URL(string: "instagram-stories://share?source_application=\(appID)"),
+        UIApplication.shared.canOpenURL(shareURL)
+      else {
+        throw InstagramStoryShareError.instagramNotInstalled
+      }
+      let imageURL = imagePath.contains("://") ? URL(string: imagePath) : URL(fileURLWithPath: imagePath)
+      guard let imageURL, let imageData = try? Data(contentsOf: imageURL) else {
+        throw InstagramStoryShareError.imageNotFound
+      }
+      UIPasteboard.general.setItems(
+        [[
+          "com.instagram.sharedSticker.backgroundImage": imageData,
+          "com.instagram.sharedSticker.appID": appID,
+        ]],
+        options: [.expirationDate: Date().addingTimeInterval(5 * 60)]
+      )
       await MainActor.run {
         UIApplication.shared.open(shareURL)
       }

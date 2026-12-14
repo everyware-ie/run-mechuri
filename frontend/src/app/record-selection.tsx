@@ -128,7 +128,7 @@ export default function RecordSelectionScreen() {
       } else {
         const track = await HealthKitBridge.getRoute(run.id);
         if (!isCurrent()) return;
-        await setSelectedRun(run, track, isCurrent);
+        await setSelectedRun({ ...run, ...track.metrics }, track, isCurrent);
       }
       if (isCurrent()) router.push('/background-selection');
     } catch {

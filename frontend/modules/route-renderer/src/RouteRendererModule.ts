@@ -15,6 +15,8 @@ declare class RouteRendererModule extends NativeModule<RouteRendererEvents> {
   renderClip(options: RenderClipOptions): Promise<RenderClipResult>;
   /** 배경 선택 FRD §5. 고른 영상의 앞 `maxSeconds`만 잘라 보관하고 첫 장면 이미지를 만든다. 소리는 뺀다. */
   prepareVideoBackground(inputUri: string, maxSeconds: number): Promise<PreparedVideo>;
+  /** export-and-share FRD §1-1. 저장된 결과물 영상의 마지막 장면(완성 장면)을 jpg로 꺼내 file:// 주소를 돌려준다. */
+  extractLastFrame(videoPath: string): Promise<string>;
   /** export-and-share FRD §2-3·F2. 진행 중인 renderClip을 취소한다(응답은 reject로 온다). */
   cancelRender(): void;
   /** 보관함 저장까지 끝난 뒤 백그라운드 실행 권한을 반환한다. */

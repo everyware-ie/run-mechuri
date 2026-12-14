@@ -2,14 +2,80 @@
 
 실기기/시뮬레이터 확인부터 TestFlight 배포까지, 이 프로젝트에서 실제로 쓰는 명령어를 상황별로 정리한다. `frontend/` 안에서 실행하는 게 기본.
 
-> **⚠️ 다음 TestFlight·스토어 빌드 전에 꼭 읽기 (2026-11-24)**
+> **⚠️ 서버 주소를 넣는 첫 배포 빌드 전에 꼭 읽기 (2026-11-24, 12-12 고침)**
 >
-> App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** 다음 첫 배포 빌드는 프로파일을 새로 만들어야 한다.
+> App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** Apple 로그인 권한이 들어간 앱은 이 권한을 포함한 프로파일을 새로 만들어야 서명된다.
 >
-> - **`--freeze-credentials`와 `--non-interactive`를 빼고 터미널에서 직접 돌린다.** 프로파일을 새로 만들지 묻는 질문에 Yes로 답한다. 이 옵션을 붙이면 재생성하지 않아 서명 단계에서 실패한다
+> - **서버 주소(`EXPO_PUBLIC_API_URL`)가 없는 빌드에는 Apple 로그인 권한이 들어가지 않는다(12/12).** 계정 입구가 나오지 않는 빌드라서 권한도 뺐다. 그래서 1.0.2처럼 로그인 없이 내는 빌드는 지금까지처럼 `--non-interactive --freeze-credentials`로 돌린다
+> - **서버 주소를 넣는 첫 배포 빌드(1.1.0 예정)는 프로파일을 새로 만든다.** `--freeze-credentials`와 `--non-interactive`를 빼고 터미널에서 직접 돌려, 프로파일을 새로 만들지 묻는 질문에 Yes로 답한다. Runary 팀의 서명 자산을 다룰 수 있는 Apple 계정이나 팀 API 키가 필요하다
 > - 한 번 새로 만든 뒤부터는 다시 `--freeze-credentials`를 써도 된다
-> - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 1.0.2 앱이 꺼질 수 있다
-> - 자세한 내용: 아래 2026-11-24, 2026-11-21 기록
+> - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
+> - 자세한 내용: 아래 2026-12-12, 2026-11-24, 2026-11-21 기록
+
+## 2026-12-13: 트레이스 시작점 수정 배포 준비
+
+사용자가 수정 B HTML 시안의 실제 반영과 TestFlight 배포를 승인했다. [개선 기록](../changes/2026-12-13-trace-start-gap.md)처럼 검정 테두리를 투명한 틈으로 바꾸고 점과 선 색을 통일한다. main 머지 후 `internal-tracking` 프로필로 빌드한다. App Store 출시 심사와 외부 테스트 배정은 범위 밖이다.
+
+배포 전 Apple 조회에서 정식 버전은 1.0.2(51), 내부 TestFlight는 1.0.3(54)의 `VALID / IN_BETA_TESTING`이었다. 새 빌드도 1.0.3을 사용하며 빌드 번호는 EAS에서 증가시킨다. 업로드 완료와 Apple 검증 통과는 구분해 기록한다.
+
+## 2026-12-13: 볼트·트레이스 TestFlight 검증 준비
+
+사용자 요청으로 [PR #162](https://github.com/everyware-ie/run-mechuri/pull/162)를 main에 머지한 뒤 내부 테스트 빌드를 시작했다.
+
+- 소스: `2f6bf8fbbe26f68835b15ebde3fda75caa7a5c86`. 서버 주소가 없는 빌드의 Apple 로그인 권한을 제거하는 #163도 포함한다.
+- 버전: `1.0.2(53)`. 프로필과 채널은 `internal-tracking`이다. 운영 서버 주소가 없어 계정 로그인은 제공하지 않는다.
+- [EAS 빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/9b598493-ec20-4a53-819d-e9fc24a228e3): `FINISHED`, 13:30 KST 완료.
+- [TestFlight 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/1c2bba7b-ad78-4b08-8466-c330e680a5c0): 전송은 성공했지만 Apple 검증에서 90062·90186으로 거절됐다. 이미 승인된 1.0.2의 새 빌드 접수가 닫혀 있어 설치할 수 없다. App Store 출시 심사는 요청하지 않았다.
+- 머지 전 임시 브랜치 빌드 `1.0.2(52)`는 취소했다. 제출하지 않았다.
+- 확인: PR의 프런트·백엔드·문서 CI 통과, 배포 설정 테스트 6개 통과. 별도 작업 폴더에서 빌드해 로컬 환경변수와 개인 GPX 파일은 포함하지 않았다.
+- 남은 검증: TestFlight 설치, 볼트의 코너 다음 순서와 3열 2행 배치, 추가 건강 권한과 실제 지표, 트레이스 경로, 저장 이미지·영상 비교. 실제 앱의 전후 화면을 담은 개선 기록도 아직 없다.
+
+### 1.0.3으로 재제출
+
+빌드 번호만 올린 1.0.2(53)은 거절됐다. `frontend/app.json`의 앱 버전을 1.0.3으로 올려 다시 빌드한다. `runtimeVersion`도 `appVersion` 정책에 따라 1.0.3으로 분리된다. 로그인 포함 예정인 1.1.0과는 별개다.
+
+다음 제출 전에는 `eas submit:status`로 승인된 버전을 확인하고, 새 빌드의 `appVersion`과 비교한다. EAS의 제출 `FINISHED`는 바이너리 전송 완료이며 Apple 검증 통과를 뜻하지 않는다. TestFlight에서 해당 빌드가 `VALID`와 `IN_BETA_TESTING`인지 확인한 뒤 설치 가능하다고 안내한다.
+
+근거: 사용자에게 전달된 Apple 오류 90062·90186, [Apple 앱 버전 정의](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring).
+
+## 2026-12-12: 로그인 없는 빌드에서 Apple 로그인 권한 빼기
+
+1.0.2를 로그인 없이 먼저 정식 제출하기로 했다. 로그인은 12/15 1.1.0에 넣는다. 그런데 main은 계정 입구가 안 나오는 빌드에도 Apple 로그인 권한(`com.apple.developer.applesignin`)을 넣고 있었다. 기존 배포 프로파일에는 이 권한이 없어서, 47·48번처럼 빌드하면 서명 단계에서 막힌다. 프로파일을 새로 만들려면 Runary 팀의 서명 자산을 다룰 수 있어야 하는데, 현수의 Apple 계정에는 그 권한이 없다.
+
+**고친 것.** 서버 주소가 없는 빌드는 권한을 뺀다. 계정 입구가 나오는 조건(`src/lib/account.ts`의 `accountEnabled`)과 같다.
+
+- `plugins/without-apple-sign-in.cjs`가 권한을 지운다. `expo-apple-authentication`은 설치돼 있으면 플러그인 목록과 상관없이 권한을 넣기 때문에, `app.json`에서 빼는 것만으로는 안 된다
+- 이 플러그인은 `app.config.js`에서 목록 **맨 앞**에 둔다. 먼저 등록한 플러그인의 수정이 가장 나중에 실행되므로, 그래야 `expo-apple-authentication`이 넣은 권한을 지운다. 뒤에 두면 지워지지 않는다(테스트로 확인)
+- `app.config.test.js`가 `expo prebuild`와 같은 순서로 권한 목록을 계산해 두 경우를 검사한다
+
+**확인한 것.** `npx expo config --type introspect`로 일반·내부 측정 빌드 각각 서버 주소가 없을 때는 HealthKit만, 있을 때는 Apple 로그인 권한까지 들어가는 것을 확인했다. 기존 프로파일은 Apple 사이트에서 무효로 표시돼 있다. 같은 파일로 서명한 새 빌드가 업로드를 통과하는지는 1.0.2 업로드 결과로 아래에 이어 적는다.
+
+## 2026-12-03: App Store 제공 언어가 English로 뜨던 문제
+
+App Store 앱 페이지의 "언어"가 English로 떴다. 앱 화면은 모두 한국어다.
+
+**원인.** 이 항목은 App Store Connect에 적은 값이 아니라 올린 빌드로 정해진다. 앱 본체에 들어 있는 `ko.lproj` 같은 언어 폴더를 보고, 하나도 없으면 기본 언어(`CFBundleDevelopmentRegion`)를 쓴다. Expo 57이 만드는 iOS 프로젝트는 언어 폴더가 없고 기본 언어가 `en`이다. React Native의 `ko.lproj`는 별도 묶음(`RCTI18nStrings.bundle`) 안에 들어가서 세지 않는다.
+
+**고친 것.** `app.json`에 두 가지를 넣었다.
+
+| 설정 | 하는 일 |
+|---|---|
+| `locales.ko` → `locales/ko.json` | prebuild가 `ko.lproj/InfoPlist.strings`를 만들고 앱 리소스에 넣는다 |
+| `ios.infoPlist.CFBundleDevelopmentRegion` = `ko` | 기본 언어를 한국어로 바꾼다. English가 목록에서 빠진다 |
+
+- `locales/ko.json`에는 `ios` 아래에 표시 이름만 둔다. 이 파일 값은 `Info.plist`보다 앞서므로, 권한 안내를 넣으면 한국어 기기에서 내부 측정 빌드의 안내(`app.config.js`)를 덮어쓴다. 맨 위에 둔 키는 Android 문자열 파일에도 들어간다
+- 앱 이름을 바꾸면 `locales/ko.json`의 표시 이름도 함께 바꾼다. 위 두 가지와 이것을 `frontend/app.config.test.js`가 검사한다
+- 영어 기기에서도 앱 안의 시스템 문구(복사·붙여넣기 메뉴, 사진 선택 화면 같은 것)가 한국어로 나온다. 앱 화면이 한국어뿐이라 그대로 둔다
+
+**반영 시점.** 새 빌드가 출시돼야 App Store 표시가 바뀐다. 클라우드 빌드(EAS)는 빌드할 때 prebuild를 하므로 따로 할 일이 없다. 로컬 `ios/`로 빌드할 때는 `npx expo prebuild`를 다시 해서 `ios/Runary/Supporting/ko.lproj`가 생겼는지 확인한다. App Store Connect의 등록 정보 언어(지금 `en-US`만 있음)는 이 설정과 별개라서 App Store Connect에서 따로 바꾼다.
+
+제출 전에 IPA 안의 언어 폴더를 본다. `ko.lproj` 하나만 나와야 한다. 다른 언어 폴더가 있으면 그 언어도 App Store에 뜬다.
+
+```bash
+unzip -l /private/tmp/mechuri-production.ipa | grep -o 'Payload/[^/]*\.app/[^/]*\.lproj/' | sort -u
+```
+
+**확인한 것.** 클라우드 세션의 복사본에서 `npx expo prebuild --platform ios --no-install`을 돌렸다. 바꾸기 전에는 언어 폴더가 없고 기본 언어가 `$(DEVELOPMENT_LANGUAGE)`(`en`)였다. 바꾼 뒤에는 `ko.lproj/InfoPlist.strings`가 생겨 Xcode 리소스에 등록되고 기본 언어가 `ko`였다. 실제 빌드 IPA와 App Store 페이지는 아직 확인하지 않았다.
 
 ## 2026-11-24: 로그인에 쓰는 외부 서비스 설정 현황
 
@@ -278,6 +344,7 @@ npx expo prebuild            # ios/ 프로젝트 재생성 (+ pod install 겸함
 
 - `prebuild`는 `ios/`, `android/` 폴더를 설정 기준으로 다시 만든다. 기존 `ios/`가 있으면 덮어쓸지 물어본다.
 - **`ios/`에서 `pod install`만 다시 돌릴 때 `Unicode Normalization not appropriate for ASCII-8BIT` 오류가 나면** 터미널 문자 인코딩 문제다. `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 pod install`로 돌린다 (2026-10-03, 영상 배경 작업 중 확인).
+- 한국어 언어 폴더(`ios/Runary/Supporting/ko.lproj`)도 prebuild가 `app.json`의 `locales`로 만든다. 이 폴더가 빠진 채 배포하면 App Store 제공 언어가 English로 뜬다(위 2026-12-03 기록).
 - 현재 표시 이름은 `Runary`다. 새로 prebuild한 iOS 프로젝트는 `Runary.xcworkspace`를 사용한다. 이름 변경 전에 생성한 로컬 프로젝트에는 `app.xcworkspace`가 남아 있을 수 있으므로 실제 파일명과 scheme을 확인한다.
 
 ## 3. 실기기/시뮬레이터에서 직접 확인 (Xcode)

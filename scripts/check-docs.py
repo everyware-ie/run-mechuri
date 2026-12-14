@@ -5,7 +5,7 @@
 
 검사 항목
   [오류] 상대 링크가 실제 파일을 가리키는가 (docs/, .claude/, CLAUDE.md)
-  [오류] 스펙 문서의 frontmatter 필수 필드와 status 유효값
+  [오류] 스펙 문서와 개선 기록(docs/changes)의 frontmatter 필수 필드와 status 유효값
   [오류] FRD의 derives_from이 실제 PRD를 가리키는가
   [정보] [확인 필요] 항목 집계
 
@@ -26,15 +26,17 @@ REQUIRED = {
     "frd": ["title", "product", "type", "status", "updated", "derives_from"],
     "decision": ["title", "product", "type", "status", "date"],
     "meeting": ["title", "product", "type", "updated"],
+    "change": ["title", "type", "date"],
 }
 VALID_STATUS = {
     "prd": ["draft", "review", "approved"],
     "frd": ["draft", "review", "approved"],
     "decision": ["proposed", "decided", "deferred", "rejected"],
     "meeting": [],
+    "change": [],
 }
 # frontmatter를 요구하는 경로. 인덱스와 안내 문서는 제외한다.
-SPEC_DIRS = ("docs/specs/prd", "docs/specs/frd", "docs/decisions", "docs/meetings")
+SPEC_DIRS = ("docs/specs/prd", "docs/specs/frd", "docs/decisions", "docs/meetings", "docs/changes")
 EXEMPT_NAMES = ("README.md", "index.md")
 
 errors = []
@@ -75,6 +77,8 @@ def all_docs():
 
 def check_links(path, text):
     here = os.path.dirname(path)
+    # 코드 블록 안의 링크는 예시라 검사하지 않는다(템플릿의 <날짜-주제> 같은 자리표시).
+    text = re.sub(r"```.*?```", "", text, flags=re.S)
     for m in re.finditer(r"\]\(([^)\s]+)\)", text):
         target = m.group(1)
         if target.startswith(("http://", "https://", "#", "mailto:")):
