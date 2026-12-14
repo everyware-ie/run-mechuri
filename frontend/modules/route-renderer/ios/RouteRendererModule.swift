@@ -978,14 +978,10 @@ public class RouteRendererModule: Module {
       switch preset {
       case .trace:
         let visible = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
-        self.strokePath(visible, color: routeColor, width: 9 * widthScale)
         if let start = projectedPoints.first, let cg = UIGraphicsGetCurrentContext() {
-          let point = start.point
-          let outer = 15 * widthScale, inner = 11 * widthScale
-          cg.setFillColor(UIColor(red: 11/255, green: 13/255, blue: 16/255, alpha: 1).cgColor)
-          cg.fillEllipse(in: CGRect(x: point.x - outer, y: point.y - outer, width: outer * 2, height: outer * 2))
-          cg.setFillColor(routeColor.cgColor)
-          cg.fillEllipse(in: CGRect(x: point.x - inner, y: point.y - inner, width: inner * 2, height: inner * 2))
+          TraceDrawing.draw(cg, start: start.point, color: routeColor.cgColor, widthScale: widthScale) {
+            self.strokePath(visible, color: routeColor, width: TraceSpec.lineWidth * widthScale)
+          }
         }
       case .defaultDrawing:
         // §6-1: 빈 화면에서 시작해 선으로 그려져 나간다. 따뜻한 흰색 + 옅은 글로우.

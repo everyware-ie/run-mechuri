@@ -222,3 +222,29 @@ enum SegmentLightSpec {
       LightRunnerSpec.stackedAlpha(from: below, to: CGFloat(0.5 + 0.45 * b)))
   }
 }
+
+// 수정 B HTML: 선 3 / 점 지름 8.1 / 투명 간격 3. src/lib/trace-style.ts와 같음.
+enum TraceSpec {
+  static let lineWidth: CGFloat = 9
+  static let dotRadius: CGFloat = 12.15
+  static let gap: CGFloat = 9
+}
+
+enum TraceDrawing {
+  /// 클립을 선에만 적용한다. 이미 그려진 사진·영상 배경은 그대로 보인다.
+  static func draw(_ cg: CGContext, start: CGPoint, color: CGColor, widthScale: CGFloat, stroke: () -> Void) {
+    let inner = TraceSpec.dotRadius * widthScale
+    let outer = (TraceSpec.dotRadius + TraceSpec.gap) * widthScale
+    cg.saveGState()
+    cg.beginPath()
+    cg.addRect(cg.boundingBoxOfClipPath)
+    cg.addEllipse(in: CGRect(x: start.x - outer, y: start.y - outer, width: outer * 2, height: outer * 2))
+    cg.clip(using: .evenOdd)
+    stroke()
+    cg.restoreGState()
+    cg.saveGState()
+    cg.setFillColor(color)
+    cg.fillEllipse(in: CGRect(x: start.x - inner, y: start.y - inner, width: inner * 2, height: inner * 2))
+    cg.restoreGState()
+  }
+}
