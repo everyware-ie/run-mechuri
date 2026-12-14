@@ -20,8 +20,8 @@ export function RunDisclosure({ label, open, onPress, children }: { label: strin
     </Pressable>{open ? <View style={runUI.disclosureContent}>{children}</View> : null}
   </View>;
 }
-export function RunAction({ title, symbol, primary = false, disabled = false, iconOnly = false, onPress }: { title: string; symbol: SymbolViewProps['name']; primary?: boolean; disabled?: boolean; iconOnly?: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [runUI.action, primary && runUI.actionPrimary, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: 0.75 }]}>
+export function RunAction({ title, symbol, primary = false, disabled = false, iconOnly = false, compact = false, onPress }: { title: string; symbol: SymbolViewProps['name']; primary?: boolean; disabled?: boolean; iconOnly?: boolean; /** 러닝 탭에서 기록을 보는 동안 오른쪽 아래의 작은 버튼으로 줄인다 (FRD: internal-run-tracking §1-3 러닝 탭의 측정과 기록) */ compact?: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [runUI.action, primary && runUI.actionPrimary, compact && runUI.actionCompact, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: 0.75 }]}>
     <SymbolView name={symbol} size={iconOnly ? 25 : 19} tintColor={primary ? Colors.accentText : Colors.text} />{!iconOnly ? <Text style={[runUI.actionText, primary && { color: Colors.accentText }]}>{title}</Text> : null}
   </Pressable>;
 }
@@ -55,6 +55,7 @@ export const runUI = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 12 },
   action: { flex: 1, minHeight: 64, paddingHorizontal: 12, paddingVertical: 15, borderRadius: 32, borderWidth: 1, borderColor: Colors.borderStrong, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
   actionPrimary: { backgroundColor: Colors.accent, borderColor: Colors.accent },
+  actionCompact: { flex: 0, minHeight: 48, paddingVertical: 11, paddingHorizontal: 22 },
   actionText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 15, flexShrink: 1 },
   footnote: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   disclosure: { borderTopWidth: 1, borderColor: Colors.border },

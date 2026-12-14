@@ -13,3 +13,13 @@ xcrun swiftc -module-cache-path "$task_tmp/cache" \
   "$root/modules/route-renderer/ios/SegmentedRoute.swift" \
   "$root/modules/route-renderer/tests/SegmentedRouteChecks.swift" -o "$task_tmp/segments"
 "$task_tmp/segments"
+
+xcrun swiftc -module-cache-path "$task_tmp/cache" \
+  "$root/modules/route-renderer/ios/PresetSpecs.swift" \
+  "$root/modules/route-renderer/tests/PresetSpecChecks.swift" -o "$task_tmp/presets"
+"$task_tmp/presets"
+
+xcrun swiftc -module-cache-path "$task_tmp/cache" \
+  "$root/modules/route-renderer/ios/CandidateDrawing.swift" \
+  "$root/modules/route-renderer/tests/CandidateDrawingChecks.swift" -o "$task_tmp/candidates"
+"$task_tmp/candidates"

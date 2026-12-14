@@ -1,3 +1,9 @@
+import { VOLT_METRICS, voltMetricValue } from '@/lib/volt-metrics';
+import { BottomToast } from '@/components/toast';
+import { RoutePresetStrip } from '@/components/route-preset-strip';
+import { useQuailToast } from '@/hooks/use-quail-toast';
+import { quailUnlocked } from '@/lib/quail-discovery';
+import { CANDIDATE_PRESETS } from '@/lib/preset-candidates';
 import { HandStrokeBrushes, HandStrokeControls } from '@/components/hand-stroke-controls';
 import { ROUTE_SYMBOL } from '@/constants/icons';
 import { HandDrawingEditor, type HandDrawingPreview } from '@/components/hand-drawing-editor';
@@ -48,6 +54,7 @@ import {
   type RouteTransform,
   type StampConfig,
   type StampItem,
+  type VoltExtra,
   type StampLayout,
 } from '@/components/route-preview';
 import { ScreenHeader } from '@/components/screen-header';
@@ -91,6 +98,7 @@ const STAMP_ITEMS: StampItem[] = ['distance', 'time', 'pace', 'date', 'place', '
 const PRESETS: { id: RoutePreset; label: string; shortLabel: string; symbol: SymbolViewProps['name'] }[] = [
   { id: 'default-drawing', label: '기본 경로 그림', shortLabel: '기본', symbol: ROUTE_SYMBOL },
   { id: 'light-runner', label: '불빛 러너', shortLabel: '불빛', symbol: 'sparkles' },
+  { id: 'trace', label: '트레이스', shortLabel: '트레이스', symbol: 'point.topleft.down.to.point.bottomright.curvepath' },
   { id: 'segment-lighting', label: '구간 점등', shortLabel: '구간', symbol: 'point.3.connected.trianglepath.dotted' },
 ];
 
@@ -149,6 +157,13 @@ export default function EditScreen() {
   const window = useWindowDimensions();
   const isFocused = useIsFocused();
 
+  const [quailIsUnlocked, setQuailIsUnlocked] = useState(false);
+  const { toast: quailToast, hide: hideQuailToast, clear: clearQuailToast, showHint } = useQuailToast();
+  useFocusEffect(useCallback(() => {
+    let focused = true;
+    void quailUnlocked().then(value => { if (focused) setQuailIsUnlocked(value); }).catch(() => {});
+    return () => { focused = false; clearQuailToast(); };
+  }, [clearQuailToast]));
   const [tool, setTool] = useState<Tool | null>(null);
   // 오른쪽 도구 버튼을 접은 상태. 코너 프리셋의 러닝 데이터가 버튼에 가린다는 QA(2026-10-06)로 추가했다.
   // 저장하지 않는다. 이 화면을 보는 동안만 유지하고 다시 들어오면 펼쳐진 채 시작한다(결과물 편집 FRD §1).
@@ -272,9 +287,9 @@ export default function EditScreen() {
     updateStampConfig(next);
     commitStampConfig(next);
   };
-  const handleStampItemToggle = (item: StampItem) => {
+  const handleStampItemToggle = (item: StampItem | VoltExtra) => {
     const current = stampConfigRef.current;
-    commitStamp({ ...current, enabled: { ...current.enabled, [item]: !current.enabled[item] } });
+    commitStamp({ ...current, enabled: { ...current.enabled, [item]: !(current.enabled[item] ?? (current.layout === 'volt')) } });
   };
   // §7 문구: 인스타처럼 화면에서 바로 쓰고 여러 개다(components/caption-editor.tsx). 새 문구는 화면
   // 가운데에 놓인다. 다 지우고 마치면 그 문구는 빠진다.
@@ -534,6 +549,7 @@ export default function EditScreen() {
   // 끌리지 않는다. 칩처럼 누르기만 하는 것 위에서 시작한 세로 끌기는 시트가 가져온다.
   const sheetDragY = useRef(new Animated.Value(0)).current;
   const sheetHeightRef = useRef(0);
+  const [routeSheetHeight, setRouteSheetHeight] = useState(0);
   const sheetPanResponder = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_evt, gesture) => gesture.dy > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx) * 1.5,
     onPanResponderMove: (_evt, gesture) => sheetDragY.setValue(Math.max(0, gesture.dy)),
@@ -562,6 +578,7 @@ export default function EditScreen() {
   }, [sheetAway, sheetDragY]);
 
   const openTool = (next: Tool) => {
+    if (next !== 'route') clearQuailToast();
     if (next !== 'ink') clearInkSelection();
     if (next !== 'style') cancelStyleApply();
     Keyboard.dismiss();
@@ -573,6 +590,7 @@ export default function EditScreen() {
     setTool(next);
   };
   const closeTool = () => {
+    clearQuailToast();
     clearInkSelection();
     cancelStyleApply();
     Keyboard.dismiss();
@@ -928,8 +946,11 @@ export default function EditScreen() {
   }
 
   const run = draft.selectedRun;
-  const stampItems = STAMP_ITEMS.filter((item) => item !== 'heartRate' || run.averageHeartRate !== undefined);
-  const stampChipLabel = (item: StampItem): string => {
+  const stampItems = stampConfig.layout === 'volt' ? VOLT_METRICS.map(item => item.id) : STAMP_ITEMS.filter((item) => item !== 'heartRate' || run.averageHeartRate !== undefined);
+  const stampChipLabel = (item: StampItem | VoltExtra): string => {
+    const metric = VOLT_METRICS.find(metric => metric.id === item);
+    if (stampConfig.layout === 'volt' && metric) return `${metric.label} ${voltMetricValue(run, metric.id)}`;
+    if (item === 'calories' || item === 'cadence' || item === 'elevation') return '';
     switch (item) {
       case 'distance':
         return `거리 ${formatDistanceKm(run.distanceMeters)}`;
@@ -1014,17 +1035,24 @@ export default function EditScreen() {
                   accessibilityRole="button" accessibilityLabel="경로 편집 되돌리기" accessibilityState={{ disabled: !history.length }}>
                   <SymbolView name="arrow.counterclockwise" size={15} tintColor={Colors.text} />
                 </Pressable>
-                <View style={styles.routePresetRow}>
-                  {PRESETS.map(p => {
+                <RoutePresetStrip>
+                  {[...PRESETS, ...CANDIDATE_PRESETS].map(p => {
                     const selected = draft.preset === p.id;
-                    return <Pressable key={p.id} onPress={() => handlePresetSelect(p.id)}
-                      accessibilityRole="button" accessibilityLabel={`경로 프리셋 ${p.label}`} accessibilityState={{ selected }}
-                      style={[styles.routePreset, selected && styles.presetChipOn]}>
-                      <SymbolView name={p.symbol} size={17} tintColor={selected ? Colors.accentText : Colors.text} />
-                      <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{p.shortLabel}</Text>
+                    const isQuail = p.id === 'quail-runner';
+                    const locked = isQuail && !quailIsUnlocked && !selected;
+                    const color = selected ? Colors.accentText : Colors.text;
+                    return <Pressable key={p.id} onPress={() => locked ? showHint() : handlePresetSelect(p.id)}
+                      accessibilityRole="button" accessibilityLabel={locked ? '잠긴 경로 프리셋' : `경로 프리셋 ${p.label}`}
+                      accessibilityState={{ selected }} style={[styles.routePreset, selected && styles.presetChipOn]}>
+                      {isQuail ? <View style={styles.presetGlyph}>
+                        <Image source={require('../../assets/presets/quail-standing.png')}
+                          style={[styles.presetGlyph, { tintColor: color }, locked && styles.hiddenQuail]} accessible={false} />
+                        {locked && <SymbolView name="lock" size={17} tintColor={Colors.text} />}
+                      </View> : <SymbolView name={p.symbol} size={17} tintColor={color} />}
+                      <Text style={[styles.routePresetLabel, selected && styles.presetChipTextOn]}>{locked ? '잠김' : p.shortLabel}</Text>
                     </Pressable>;
                   })}
-                </View>
+                </RoutePresetStrip>
                 <Pressable onPress={closeTool} style={styles.inkDone} accessibilityRole="button" accessibilityLabel="경로 편집 완료">
                   <Text style={styles.inkDoneText}>완료</Text>
                 </Pressable>
@@ -1099,7 +1127,10 @@ export default function EditScreen() {
       {tool && <Animated.View {...sheetPanResponder.panHandlers}
         style={[styles.sheet, { bottom: keyboardHeight, paddingBottom: keyboardHeight > 0 ? Spacing.sm : insets.bottom + Spacing.sm,
           transform: [{ translateY: sheetDragY }] }]}
-        onLayout={(e) => { sheetHeightRef.current = e.nativeEvent.layout.height; }}>
+        onLayout={({ nativeEvent: { layout } }) => {
+          sheetHeightRef.current = layout.height;
+          if (tool === 'route') setRouteSheetHeight(layout.height);
+        }}>
         <View style={styles.sheetGrabber} accessible={false} />
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>{tool === 'ink' ? '손그림' : TOOLS.find((t) => t.id === tool)?.label}</Text>
@@ -1194,7 +1225,7 @@ export default function EditScreen() {
             onChange={value => commitStamp({ ...stampConfigRef.current, font: value.font, textColor: value.textColor })} /> : (
             <View style={styles.chipRowWrap}>
               {stampItems.map((item) => {
-                const on = stampConfig.enabled?.[item] ?? false;
+                const on = stampConfig.enabled?.[item] ?? (stampConfig.layout === 'volt');
                 return (
                   <Pressable key={item} onPress={() => handleStampItemToggle(item)}
                     accessibilityRole="button" accessibilityState={{ selected: on }}
@@ -1217,6 +1248,9 @@ export default function EditScreen() {
           <Text style={styles.toastAction}>되돌리기</Text>
         </Pressable>
       </View>}
+
+      {tool === 'route' && !sheetAway && <BottomToast toast={quailToast} onHide={hideQuailToast}
+        bottomOffset={Math.max(0, routeSheetHeight + keyboardHeight - insets.bottom)} />}
 
       {editingCaption && <CaptionEditor text={editingCaption.text} scale={editingCaption.scale}
         font={stampConfig.font} textColor={stampConfig.textColor}
@@ -1286,7 +1320,9 @@ const styles = StyleSheet.create({
   note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17, color: Colors.textMuted },
   moreButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   moreButtonPressed: { backgroundColor: Colors.border },
-  routePresetRow: { flexDirection: 'row', gap: 8 },
+  presetGlyph: { width: 17, height: 17, alignItems: 'center', justifyContent: 'center' },
+  // 에셋에서 투명 여백을 제외한 윤곽의 중심을 자물쇠 중심에 맞춘다.
+  hiddenQuail: { position: 'absolute', left: -0.65, top: 0, opacity: 0.23 },
   routePreset: { width: 44, minHeight: 44, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
   routePresetLabel: { fontFamily: Fonts.sans, fontSize: 9, color: Colors.text },
   presetChipOn: { backgroundColor: Colors.accent },

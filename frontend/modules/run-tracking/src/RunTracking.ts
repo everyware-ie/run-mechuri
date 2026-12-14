@@ -44,6 +44,8 @@ type Module = {
   retrySave(): Promise<void>; keepSaved(): Promise<void>; recover(id: string): Promise<void>;
   records(): Promise<{ records: RunSummary[]; damaged: string[] }>;
   detail(id: string): Promise<{ summary: RunSummary; points: RunPoint[]; heartChart?: { time: number; bpm: number }[]; healthExport?: { status: string; workoutID?: string } }>;
+  /** 목록 썸네일용 줄인 좌표 [위도, 경도, 구간]. 메인 큐 밖에서 읽는다. 이전 빌드에는 없다. */
+  routeShape?(id: string, maxPoints: number): Promise<number[][]>;
   deleteRecord(id: string): Promise<void>; feedback(id: string, text: string): Promise<void>; connectWatch(): Promise<void>;
   copySummary(text: string): Promise<void>;
 };

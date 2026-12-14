@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export type DiaryMarker = 'quail' | 'person';
 export const DEFAULT_DIARY_MARKER: DiaryMarker = 'quail';
 const STORAGE_KEY = 'runary.diary-marker.v1';
+const CELEBRATED_WEEK_KEY = 'runary.diary-celebrated-week.v1';
 
 export async function loadDiaryMarker(): Promise<DiaryMarker> {
   try {
@@ -16,4 +17,12 @@ export async function loadDiaryMarker(): Promise<DiaryMarker> {
 
 export async function saveDiaryMarker(marker: DiaryMarker): Promise<void> {
   await AsyncStorage.setItem(STORAGE_KEY, marker);
+}
+
+export function loadCelebratedDiaryWeek(): Promise<string | null> {
+  return AsyncStorage.getItem(CELEBRATED_WEEK_KEY).catch(() => null);
+}
+
+export function saveCelebratedDiaryWeek(week: string): Promise<void> {
+  return AsyncStorage.setItem(CELEBRATED_WEEK_KEY, week);
 }

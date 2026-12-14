@@ -9,15 +9,17 @@ let mockFocused = true;
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused }));
 jest.mock('expo-file-system/legacy', () => ({ getInfoAsync: jest.fn() }));
 jest.mock('../../modules/instagram-story-share/src/InstagramStoryShareModule', () => ({
-  __esModule: true, default: { shareToStory: jest.fn() },
+  __esModule: true, default: { shareToStory: jest.fn(), shareImageToStory: jest.fn() },
 }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const fileCheck = getInfoAsync as jest.Mock;
 const send = InstagramStoryShare.shareToStory as jest.Mock;
+const sendImage = InstagramStoryShare.shareImageToStory as jest.Mock;
+const stillImage = jest.fn();
 const onUnavailable = jest.fn(), onShared = jest.fn();
 let output: ReturnType<typeof useInstagramShare>;
-function Harness({ path = 'file:///clip.mp4' }: { path?: string | null }) {
-  const value = useInstagramShare({ outputPath: path, backgroundImagePath: 'file:///bg.jpg', onUnavailable, onShared });
+function Harness({ path = 'file:///clip.mp4', format = 'video' }: { path?: string | null; format?: 'video' | 'photo' }) {
+  const value = useInstagramShare({ outputPath: path, backgroundImagePath: 'file:///bg.jpg', format, stillImage, onUnavailable, onShared });
   useEffect(() => { output = value; }, [value]);
   return null;
 }
@@ -34,6 +36,8 @@ beforeEach(async () => {
   mockFocused = true;
   fileCheck.mockReset().mockResolvedValue({ exists: true });
   send.mockReset().mockResolvedValue(undefined);
+  sendImage.mockReset().mockResolvedValue(undefined);
+  stillImage.mockReset().mockResolvedValue('file:///still.jpg');
   jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -162,4 +166,22 @@ it.each(['success', 'failure'])('언마운트 후 공유 %s은 상태·이동·�
   });
   expect(onShared).not.toHaveBeenCalled();
   expect(Alert.alert).not.toHaveBeenCalled();
+});
+
+it('사진을 고르면 완성 장면 사진을 스토리로 보내고 영상은 보내지 않는다', async () => {
+  await act(async () => { renderer.update(createElement(Harness, { format: 'photo' })); });
+  await act(async () => { await output.share(); });
+  expect(stillImage).toHaveBeenCalledTimes(1);
+  expect(sendImage.mock.calls).toEqual([['file:///still.jpg']]);
+  expect(send).not.toHaveBeenCalled();
+  expect(onShared).toHaveBeenCalledTimes(1);
+});
+
+it('사진을 만들지 못하면 안내하고 인스타그램을 열지 않는다', async () => {
+  stillImage.mockRejectedValueOnce(new Error('no frame'));
+  await act(async () => { renderer.update(createElement(Harness, { format: 'photo' })); });
+  await act(async () => { await output.share(); });
+  expect(sendImage).not.toHaveBeenCalled();
+  expect(Alert.alert).toHaveBeenCalledWith('인스타그램으로 보내지 못했어요', expect.any(String));
+  expect(onShared).not.toHaveBeenCalled();
 });

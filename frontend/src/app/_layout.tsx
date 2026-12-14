@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AppUpdatePrompt } from '@/components/app-update-prompt';
 import { Colors } from '@/constants/theme';
 import { CreationFlowProvider } from '@/state/creation-flow';
 
@@ -61,6 +62,8 @@ export default function RootLayout() {
           >
             <Stack.Screen name="(home)" options={{ headerShown: false }} />
           </Stack>
+          {/* FRD: app-update. 어느 화면 위에도 뜨도록 루트에 한 번 둔다 */}
+          <AppUpdatePrompt />
         </CreationFlowProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

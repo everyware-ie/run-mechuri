@@ -13,6 +13,12 @@ import CoreGraphics
     precondition(SegmentedRoute.prefix(distance: 0, points: points, cumulative: distances).count == 1)
     precondition(SegmentedRoute.prefix(distance: 20, points: points, cumulative: distances).count == 4)
     precondition(SegmentedRoute.cumulative([]).isEmpty)
-    print("Segmented route: 6 checks passed")
+    let middle = SegmentedRoute.slice(from: 5, to: 15, points: points, cumulative: distances)
+    precondition(middle.first!.x == 5 && middle.last!.x == 1005, "Slice ends are interpolated")
+    precondition(middle.contains { $0.segment == 2 }, "Slice keeps the segment change")
+    precondition(SegmentedRoute.slice(from: 12, to: 12, points: points, cumulative: distances).isEmpty, "Empty range")
+    let clamped = SegmentedRoute.slice(from: -5, to: 50, points: points, cumulative: distances)
+    precondition(clamped.first!.x == 0 && clamped.last!.x == 1010, "Slice clamps to the route")
+    print("Segmented route: 10 checks passed")
   }
 }

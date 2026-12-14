@@ -185,3 +185,13 @@ test('an old selection cannot unlock a new selection after returning from the ba
   expect(mockSelect).toHaveBeenCalledTimes(1);
   expect(router.push).toHaveBeenCalledTimes(1);
 });
+
+test('selected health workout carries optional Volt metrics into the editor', async () => {
+  runs.mockResolvedValue([realRun]);
+  const metrics = { activeCalories: 312, averageCadence: 172, elevationAscendedMeters: 24 };
+  jest.mocked(HealthKit.getRoute).mockResolvedValueOnce({ coordinates: [], metrics });
+  await act(async () => { renderer = create(createElement(RecordScreen)); });
+  expect(HealthKit.getRoute).not.toHaveBeenCalled();
+  await act(async () => { await selectionButtons().real(); });
+  expect(mockSelect.mock.calls[0][0]).toEqual({ ...realRun, ...metrics });
+});

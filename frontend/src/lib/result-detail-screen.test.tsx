@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import ResultDetailScreen from '../app/result/[id]';
 import { getResult, type SavedResult } from './results-store';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -17,15 +17,17 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-file-system/legacy', () => ({ getInfoAsync: jest.fn() }));
 jest.mock('./background-storage', () => ({ persistDefaultBackground: jest.fn() }));
-jest.mock('@/components/screen-header', () => ({ ScreenHeader: () => null }));
-jest.mock('@/components/internal-run-entry', () => ({ AppPermissionsLink: () => null }));
+const mockHeader = jest.fn((_props: { right?: { props: { onPress: () => void } } }) => null);
+jest.mock('@/components/screen-header', () => ({ ScreenHeader: (props: { right?: { props: { onPress: () => void } } }) => mockHeader(props) }));
+jest.mock('@/components/internal-run-entry', () => ({ openAppPermissions: jest.fn() }));
+jest.mock('@/hooks/use-still-image', () => ({ useStillImage: () => jest.fn() }));
 jest.mock('@/components/instagram-missing-sheet', () => ({ InstagramMissingSheet: () => null }));
 jest.mock('@/components/route-thumbnail', () => ({ RouteThumbnail: () => null }));
 jest.mock('@/components/result-video-preview', () => ({ ResultVideoPreview: () => null }));
-const mockLoadDraft = jest.fn(), mockSelect = jest.fn();
-jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ loadDraft: mockLoadDraft, setSelectedRun: mockSelect }) }));
+const mockLoadDraft = jest.fn();
+jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ loadDraft: mockLoadDraft }) }));
 jest.mock('@/hooks/use-instagram-share', () => ({ useInstagramShare: () => ({ sharing: false, share: jest.fn() }) }));
-jest.mock('@/hooks/use-save-to-photos', () => ({ useSaveToPhotos: () => ({ saving: false, saveStatus: null, saveToPhotos: jest.fn() }) }));
+jest.mock('@/hooks/use-save-to-photos', () => ({ useSaveToPhotos: () => ({ saving: false, notice: null, dismissNotice: jest.fn(), saveToPhotos: jest.fn() }) }));
 jest.mock('./results-store', () => ({ getResult: jest.fn(), deleteResult: jest.fn() }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let renderer: ReactTestRenderer;
@@ -34,7 +36,7 @@ const result = (id: string): SavedResult => ({ id, distanceMeters: 5000, runDate
   track: { coordinates: [] }, preset: 'default-drawing', transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 }, smoothOptions: { smooth: 0, corner: 0 },
   stampConfig: { mode: 'always', layout: 'row', enabled: { distance: true, time: true, pace: true, heartRate: true, date: true, place: true }, caption: '', placeName: '', position: { x: 0, y: 0 } }, createdAt: '2026-10-19' });
 const text = () => renderer.root.findAllByType(Text).map(node => node.props.children).flat().join(' ');
-beforeEach(() => { jest.clearAllMocks(); mockID = 'first'; mockSelect.mockResolvedValue(undefined); });
+beforeEach(() => { jest.clearAllMocks(); mockID = 'first'; });
 afterEach(async () => { await act(async () => renderer?.unmount()); });
 
 it('조회 실패에는 재시도를 제공하고 보관 결과물을 다시 불러온다', async () => {
@@ -59,20 +61,29 @@ it('다른 결과물로 이동하면 이전 조회의 늦은 완료를 무시한
   expect(text()).toContain('인스타그램 스토리로 공유');
 });
 
-it.each(['다시 편집', '같은 기록으로 새로 만들기'])('%s 준비 중 나가면 초안과 화면을 바꾸지 않는다', async label => {
+it('다시 편집 준비 중 나가면 초안과 화면을 바꾸지 않는다', async () => {
   jest.mocked(getResult).mockResolvedValueOnce(result('first'));
   let finish!: () => void;
-  if (label === '다시 편집') jest.mocked(FileSystem.getInfoAsync).mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ exists: true, isDirectory: false, uri: '', modificationTime: 0, size: 10 }); }));
-  else mockSelect.mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }));
+  jest.mocked(FileSystem.getInfoAsync).mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ exists: true, isDirectory: false, uri: '', modificationTime: 0, size: 10 }); }));
   await act(async () => { renderer = create(<ResultDetailScreen />); });
-  const button = renderer.root.findAll(node => node.props.title === label && typeof node.props.onPress === 'function')[0];
+  const button = renderer.root.findAll(node => node.props.title === '다시 편집' && typeof node.props.onPress === 'function')[0];
   await act(async () => { button.props.onPress(); });
-  const isCurrent = label === '같은 기록으로 새로 만들기' ? mockSelect.mock.calls[0][2] : null;
   await act(async () => renderer.unmount());
   await act(async () => { finish(); });
   expect(mockLoadDraft).not.toHaveBeenCalled();
-  if (isCurrent) expect(isCurrent()).toBe(false);
   expect(router.push).not.toHaveBeenCalled();
+});
+
+it('같은 기록으로 새로 만들기와 아래 삭제 버튼은 없고, 삭제는 위 휴지통에서 확인을 받는다 (2026-12-05)', async () => {
+  jest.mocked(getResult).mockResolvedValueOnce(result('first'));
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  await act(async () => { renderer = create(<ResultDetailScreen />); });
+  const titles = renderer.root.findAll(node => typeof node.props.title === 'string').map(node => node.props.title);
+  expect(titles).not.toContain('같은 기록으로 새로 만들기');
+  expect(titles).not.toContain('삭제');
+  const trash = mockHeader.mock.calls.at(-1)?.[0].right;
+  await act(async () => { trash?.props.onPress(); });
+  expect(Alert.alert).toHaveBeenCalledWith('결과물을 삭제할까요?', '되돌릴 수 없어요.', expect.any(Array));
 });
 
 it('이전 기본 배경 파일이 없으면 원래 소재를 복원해 같은 편집값으로 연다', async () => {
