@@ -27,7 +27,24 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$RUNARY_URL/boards/current"
 
 테스트 계정 A가 기본 배경으로 판을 만들고 한 칸을 채운다. B는 초대 링크로 참여해 A의 칸을 확인하고 자기 칸을 채운다. A가 판을 나갔다 다시 들어와 두 칸을 확인한다.
 
-[앱](../frontend/src/lib/drawing.ts)은 JWT를 붙여 요청하고 [서버](src/main/java/com/mechuri/runary/drawing/DrawingService.java)는 판, 참여자, 칸을 각각 `board`, `board_member`, `board_cell`에 저장한다. 판 화면에 다시 들어올 때 조회하며 실시간으로 갱신하지 않는다. 사진 원본은 컨테이너 파일로 저장하므로 다른 인스턴스나 재배포 후에는 보이지 않을 수 있다.
+[앱](../frontend/src/lib/drawing.ts)은 JWT를 붙여 요청하고 [서버](src/main/java/com/mechuri/runary/drawing/DrawingService.java)는 판, 참여자, 칸을 각각 `board`, `board_member`, `board_cell`에 저장한다. 판 화면에 다시 들어올 때 조회하며 실시간으로 갱신하지 않는다. 배경 사진은 서울 Cloud Storage에 저장한다. 완성 영상은 기기에서 만든다.
+
+### 배경 사진 저장과 복구
+
+- 운영 서비스의 2세대 실행 환경에 비공개 Standard 버킷을 `/mnt/photos`로 연결한다. `APP_PHOTO_DIR=/mnt/photos`와 볼륨을 함께 유지한다. 기존 서비스의 이미지 교체만으로는 다시 설정할 필요가 없다.
+- 버킷은 서울 단일 리전, 균일한 액세스, 공개 액세스 차단, 소프트 삭제 비활성으로 운영한다. 실행 계정에 이 버킷의 `roles/storage.objectUser`만 추가한다. 앱에 키나 공개 URL을 넣지 않는다.
+- 새 환경에서만 다음 설정을 사용한다. 기존 서비스에 중복 추가하지 않는다. `uid`와 `gid`는 Dockerfile의 실행 사용자와 맞춘다. [Cloud Run 볼륨 설정](https://docs.cloud.google.com/run/docs/configuring/services/cloud-storage-volume-mounts)을 참고한다.
+
+```sh
+gcloud run services update "${SERVICE:?}" --project="${GOOGLE_CLOUD_PROJECT:?}" --region=asia-northeast3 \
+  --execution-environment=gen2 --update-env-vars=APP_PHOTO_DIR=/mnt/photos \
+  --add-volume="name=board-photos,type=cloud-storage,bucket=${PHOTO_BUCKET:?},mount-options=uid=10001;gid=10001;metadata-cache-ttl-secs=0" \
+  --add-volume-mount=volume=board-photos,mount-path=/mnt/photos --no-traffic
+```
+
+테스트용 사진을 올리고 다른 참여자가 조회하는지 본다. 리비전 교체 후 다시 확인하고 기본 배경으로 바꿔 사진 삭제를 확인한다. 저장 실패 시 마운트 경로와 실행 사용자, 버킷 권한부터 본다. 이전 이미지로 복구할 때도 볼륨 설정을 유지한다. 연결 전 리비전에는 사진이 보이지 않는다.
+
+마감 후 30일이 지난 판은 서버가 한국 시간 오전 4시 30분에 정리한다. 이 시간에 인스턴스가 없거나 CPU가 할당되지 않으면 실행을 놓칠 수 있다. 정시 삭제 보장은 별도 점검이 필요하다.
 
 ## 새 환경을 처음 만들 때만
 
