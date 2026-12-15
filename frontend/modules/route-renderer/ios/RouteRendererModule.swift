@@ -68,6 +68,9 @@ struct RouteTransformInput: Record {
 /// result-editing FRD §7 · route-rendering FRD §7 각인 항목 중 어느 게 켜져 있나.
 /// (date·place는 시안 S6에서 추가, 2026-09-01)
 struct StampItemsInput: Record {
+  @Field var calories: Bool = true
+  @Field var cadence: Bool = true
+  @Field var elevation: Bool = true
   @Field var distance: Bool = true
   @Field var time: Bool = true
   @Field var pace: Bool = true
@@ -140,6 +143,9 @@ struct RenderClipOptionsInput: Record {
   @Field var paceSamples: [Double] = []
   /// 새 프리셋 후보(탐색용) 속도 굵기의 곡선. 경로 비율 0~1을 등분한 자리의 0(빠름)~1(느림). 미리보기와 같은 값(preset-candidates.ts).
   /// 데이터가 없으면 nil(§2-3, 빈 자리를 남기지 않는다 — 항목 자체가 빠진다).
+  @Field var activeCalories: Double? = nil
+  @Field var averageCadence: Double? = nil
+  @Field var elevationAscendedMeters: Double? = nil
   @Field var averageHeartRate: Double? = nil
 }
 
@@ -189,6 +195,7 @@ enum RouteRendererError: Error, LocalizedError {
 }
 
 private enum RoutePreset: String {
+  case trace = "trace"
   case defaultDrawing = "default-drawing"
   case lightRunner = "light-runner"
   case segmentLighting = "segment-lighting"
@@ -399,6 +406,16 @@ public class RouteRendererModule: Module {
     /// 내보내기·공유·저장 FRD §1-1: 저장된 영상의 마지막 장면(완성 장면)을 사진으로 꺼낸다.
     AsyncFunction("extractLastFrame") { (videoPath: String) async throws -> String in
       try await StillFrame.extractLast(videoPath: videoPath)
+    }
+
+    /// 합동 그리기 FRD §9: 판 전체를 9:16 mp4 하나로 만든다. 칸 배치와 경로 좌표는 JS가 정해 넘긴다.
+    AsyncFunction("renderBoardClip") { (options: BoardClipOptionsInput) throws -> BoardClipResultPayload in
+      let url = try BoardClip.render(options) { progress in
+        self.sendEvent("onRenderProgress", ["progress": progress, "outputFileName": options.outputFileName])
+      }
+      var payload = BoardClipResultPayload()
+      payload.outputPath = url.absoluteString
+      return payload
     }
 
     AsyncFunction("renderClip") { (options: RenderClipOptionsInput) async throws -> RenderClipResultPayload in
@@ -969,6 +986,13 @@ public class RouteRendererModule: Module {
         cg.restoreGState()
       } else {
       switch preset {
+      case .trace:
+        let visible = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
+        if let start = projectedPoints.first, let cg = UIGraphicsGetCurrentContext() {
+          TraceDrawing.draw(cg, start: start.point, color: routeColor.cgColor, widthScale: widthScale) {
+            self.strokePath(visible, color: routeColor, width: TraceSpec.lineWidth * widthScale)
+          }
+        }
       case .defaultDrawing:
         // §6-1: 빈 화면에서 시작해 선으로 그려져 나간다. 따뜻한 흰색 + 옅은 글로우.
         let visible = self.pointsUpTo(distance: targetDistance, projected: projectedPoints, cumulative: cumulativeDistances)
@@ -1267,7 +1291,7 @@ public class RouteRendererModule: Module {
     }
 
     let caption = rawCaption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : rawCaption
-    if keyed.isEmpty && caption.isEmpty { return }
+    if keyed.isEmpty && caption.isEmpty && stamp.stampLayout != "volt" { return }
 
     // route-preview.tsx SAFE_AREA_TOP/BOTTOM_RATIO와 같은 값이어야 미리보기와 결과물의 각인 위치가 맞는다.
     let safeAreaTopRatio: CGFloat = 0.17
@@ -1445,6 +1469,41 @@ public class RouteRendererModule: Module {
       }
     }
 
+
+    if stamp.stampLayout == "volt" {
+      func metric(_ value: Double?, _ unit: String) -> String {
+        guard let value, value.isFinite, value >= 0 else { return "—" }
+        return String(format: "%.0f", value.rounded()) + unit
+      }
+      let paceText: String
+      if let pace = stamp.averagePaceSecPerKm, pace.isFinite, pace > 0 {
+        paceText = formatPace(pace)
+      } else { paceText = "—" }
+      let metrics: [(String, String, Bool)] = [
+        ("평균 페이스", paceText, stamp.stampItems.pace),
+        ("러닝 시간", stamp.durationSeconds.isFinite && stamp.durationSeconds >= 0 ? formatDuration(stamp.durationSeconds) : "—", stamp.stampItems.time),
+        ("평균 심박수", metric(stamp.averageHeartRate, "bpm"), stamp.stampItems.heartRate),
+        ("칼로리", metric(stamp.activeCalories, "kcal"), stamp.stampItems.calories),
+        ("케이던스", metric(stamp.averageCadence, "spm"), stamp.stampItems.cadence),
+        ("상승 고도", metric(stamp.elevationAscendedMeters, "m"), stamp.stampItems.elevation),
+      ]
+      let left = canvasSize.width / 2 - 420 * s + ox
+      let top = canvasSize.height * (1 - safeAreaBottomRatio) - 300 * s + oy
+      if metrics.contains(where: { $0.2 }) {
+        for offset in [CGFloat(-55), CGFloat(255)] {
+          fillRect(CGRect(x: left, y: top + offset * s, width: 840 * s, height: 2 * s),
+            radius: 0, color: textColor.withAlphaComponent(56.0 / 255))
+        }
+      }
+      for (index, metric) in metrics.enumerated() where metric.2 {
+        let x = left + CGFloat(index % 3) * 290 * s
+        let y = top + CGFloat(index / 3) * 150 * s
+        let size = min(62, 260 / max(1, estimateStampTextWidth(metric.1, 1))) * s
+        draw(metric.0, CGPoint(x: x, y: y), hangulFont(29 * s, bold: false), .left, color: mutedColor)
+        drawHeroValue(metric.1, CGPoint(x: x, y: y + 70 * s), size, align: .left)
+      }
+      return
+    }
 
     if stamp.stampLayout == "stack" {
       // 2a "좌하단 스택" — 문구 → 큰 숫자(단위 작게) → 시간·페이스·BPM·날짜 한 줄.

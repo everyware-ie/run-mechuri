@@ -1,0 +1,60 @@
+diff --git a/frontend/src/app/drawing/pick.tsx b/frontend/src/app/drawing/pick.tsx
+index 5d90368..7e7ea71 100644
+--- a/frontend/src/app/drawing/pick.tsx
++++ b/frontend/src/app/drawing/pick.tsx
+@@ -20,6 +20,7 @@ import {
+   CARD_RECT, DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, clampRouteScale, defaultBackgroundIndex,
+   DrawingError, ROUTE_STYLES, drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type BoardView, type DrawingPoint,
+ } from '@/lib/drawing';
++import { createSampleRun } from '@/lib/sample-run'; // DEMO-TEMP
+ import { mergeRunRecords, runaryRecord, runaryRecordID, runaryTrack } from '@/lib/runary-records';
+ import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
+ import HealthKitBridge from '../../../modules/health-kit-bridge/src/HealthKitBridgeModule';
+@@ -55,9 +56,15 @@ export default function PickScreen() {
+         ? (await Tracking.records()).records.filter((r) => r.status === 'completed').map(runaryRecord) : [];
+       let health: RunRecord[] = [];
+       try {
+-        if (await HealthKitBridge.requestAuthorization()) health = await HealthKitBridge.getOutdoorRuns();
++        // DEMO-TEMP: 데모에서는 건강 앱 권한 요청을 건너뛴다(시뮬레이터에서 시트가 화면을 가린다)
++        if (!process.env.EXPO_PUBLIC_DEMO_TOKEN && await HealthKitBridge.requestAuthorization()) health = await HealthKitBridge.getOutdoorRuns();
+       } catch { /* 건강 앱을 못 읽어도 Runary 기록은 보인다 */ }
+-      if (alive) setRuns(mergeRunRecords(health, own).filter((r) => r.hasRoute && isThisWeek(r.date)));
++      // DEMO-TEMP: 이번 주 기록이 없어도 칸을 채워 볼 수 있게 가짜 기록(하트 경로) 둘을 끼운다
++      const demo = process.env.EXPO_PUBLIC_DEMO_TOKEN ? [
++        { ...createSampleRun().run, id: 'demo:heart-5k', date: new Date().toISOString() },
++        { ...createSampleRun().run, id: 'demo:heart-3k', date: new Date().toISOString(), distanceMeters: 3200, durationSeconds: 1260 },
++      ] : [];
++      if (alive) setRuns([...mergeRunRecords(health, own).filter((r) => r.hasRoute && isThisWeek(r.date)), ...demo]);
+     })().catch(() => { if (alive) setRuns([]); });
+     getSavedToken().then((t: string | null) => (t ? fetchMe(t) : null)).then((me: { nickname: string | null } | null) => {
+       if (alive && me?.nickname) setName((n) => n || me.nickname!.slice(0, MAX_NAME));
+@@ -80,6 +87,7 @@ export default function PickScreen() {
+   };
+ 
+   const track = async (run: RunRecord): Promise<Track> => {
++    if (run.id.startsWith('demo:')) return createSampleRun().track; // DEMO-TEMP
+     const localID = runaryRecordID(run.id);
+     if (localID !== null) return runaryTrack(await Tracking!.detail(localID)).track;
+     return HealthKitBridge.getRoute(run.id);
+diff --git a/frontend/src/lib/account.ts b/frontend/src/lib/account.ts
+index cf9b63c..ee274ec 100644
+--- a/frontend/src/lib/account.ts
++++ b/frontend/src/lib/account.ts
+@@ -148,7 +148,8 @@ let pendingToken: string | null = null;
+ export const getPendingToken = () => pendingToken;
+ export const setPendingToken = (token: string | null) => { pendingToken = token; };
+ 
+-export const getSavedToken = () => SecureStore.getItemAsync(TOKEN_KEY);
++// DEMO-TEMP: 로컬 데모용. EXPO_PUBLIC_DEMO_TOKEN이 있으면 그 토큰으로 로그인한 것처럼 동작한다
++export const getSavedToken = async () => process.env.EXPO_PUBLIC_DEMO_TOKEN ?? SecureStore.getItemAsync(TOKEN_KEY);
+ export const saveToken = (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token);
+ export const clearSavedToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);
+ 
+@@ -176,6 +177,7 @@ export async function completeLogin(token: string) {
+  * 네트워크가 없어 확인하지 못하면 저장된 토큰을 믿고 통과시킨다. 밖에서 측정을 못 하게 되면 안 된다.
+  */
+ export function checkSession(): Promise<boolean> {
++  if (process.env.EXPO_PUBLIC_DEMO_TOKEN) { loggedIn = true; return Promise.resolve(true); } // DEMO-TEMP
+   if (!accountEnabled || skippedThisLaunch) return Promise.resolve(true);
+   sessionCheck ??= (async () => {
+     const token = await getSavedToken();

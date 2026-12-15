@@ -189,6 +189,9 @@ export default function ShareScreen() {
       paceSamples,
       // 새 프리셋 후보 속도 굵기: 미리보기와 같은 곡선(탐색용).
       averageHeartRate: selectedRun.averageHeartRate ?? null,
+      activeCalories: selectedRun.activeCalories ?? null,
+      averageCadence: selectedRun.averageCadence ?? null,
+      elevationAscendedMeters: selectedRun.elevationAscendedMeters ?? null,
     })
       .then(async (result) => {
         let persisted = false;

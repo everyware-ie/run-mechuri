@@ -1,3 +1,4 @@
+import { TraceRouteLayer } from './trace-route-layer';
 import { HandDrawingLayer } from './hand-drawing-layer';
 import { CandidatePresetStill } from './preset-candidates';
 import { CANDIDATE_DRAW_SECONDS, CANDIDATE_LAST_FRAME_HOLD_SECONDS, isCandidatePreset } from '@/lib/preset-candidates';
@@ -140,7 +141,8 @@ export const RouteThumbnail = memo(function RouteThumbnail({
             ))}
             <Path path={path} style="stroke" strokeWidth={SEGMENT_LIGHT.lineWidthOn * lineStyle.widthScale} strokeCap="round"
               strokeJoin="round" color={withAlpha(segmentColors.core, SEGMENT_LIGHT.lineOpacityOn)} />
-          </> : <Path
+          </> : preset === 'trace' ? <TraceRouteLayer path={path} startPoint={projected[0]}
+            color={lineStyle.color} widthScale={lineStyle.widthScale} /> : <Path
             path={path}
             style="stroke"
             strokeWidth={10 * lineStyle.widthScale}

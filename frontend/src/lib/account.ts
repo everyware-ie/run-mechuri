@@ -22,6 +22,8 @@ const TOKEN_KEY = 'account.token';
 
 /** 서버 주소가 들어간 빌드에서만 계정 입구를 보인다. 서버 배포 전까지 스토어 빌드에는 나오지 않는다. */
 export const accountEnabled = !!API_URL;
+/** 서버 주소. 사진처럼 앱이 직접 URL을 만들어야 하는 곳에서 쓴다. */
+export const apiBase = API_URL;
 
 let kakaoReady: Promise<void> | null = null;
 
@@ -64,7 +66,7 @@ export async function signInWithKakao(): Promise<ProviderCredential | null> {
   }
 }
 
-function request(path: string, init: RequestInit & { token?: string } = {}) {
+export function request(path: string, init: RequestInit & { token?: string } = {}) {
   if (!API_URL) throw new Error('EXPO_PUBLIC_API_URL이 없습니다');
   const { token, ...rest } = init;
   return fetch(`${API_URL}${path}`, {

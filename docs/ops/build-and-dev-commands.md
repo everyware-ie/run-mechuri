@@ -2,6 +2,8 @@
 
 실기기/시뮬레이터 확인부터 TestFlight 배포까지, 이 프로젝트에서 실제로 쓰는 명령어를 상황별로 정리한다. `frontend/` 안에서 실행하는 게 기본.
 
+합동 그리기를 로컬 서버로 시뮬레이터나 실기기에서 확인하는 방법은 [합동 그리기 로컬 테스트 방법](group-drawing-local-test.md)에 있다.
+
 > **⚠️ 배포 빌드 전에 읽기: Sign in with Apple과 프로파일 (2026-11-24, 12-12 고침)**
 >
 > App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** Apple 로그인 권한이 들어간 앱은 이 권한을 포함한 프로파일을 새로 만들어야 서명된다.
@@ -33,6 +35,52 @@ npx eas-cli submit --platform ios --profile production --id de46798e-ea4c-4234-b
 **IPA에서 확인한 것.** 버전 `1.0.2(51)`, 언어 폴더는 `ko.lproj` 하나, `RunaryInternalTracking=true`. 권한은 HealthKit과 배포용 `get-task-allow=false`이고 Apple 로그인 권한은 없다. 워치 앱과 잠금화면 확장이 들어 있고 `codesign --verify --deep --strict`를 통과했다.
 
 **심사 제출.** 2026-12-12 13:22 KST, Apple 처리가 끝난 51번을 1.0.2 버전에 붙이고 심사에 제출했다. 상태는 "심사 대기 중"이다. 설명·새로운 기능·심사 메모·스크린샷 9장은 [스토어 등록 자료](../marketing/app-store/listing.md)와 [심사 메모](app-store-review-notes.md)에 적은 그대로다. 출시는 승인 후 자동, 전체 사용자 대상이다. 12/18~25 Apple 연휴 기간에는 심사가 늦어질 수 있다.
+
+## 2026-12-15 서울 Cloud Run 서버 비공개 배포
+
+[PR #166](https://github.com/everyware-ie/run-mechuri/pull/166) 머지 커밋 `c84bdb6`에 합동 그리기 마이그레이션을 추가해 배포했다.
+Neon production에 V1과 V2가 적용된 뒤 Hibernate가 좌표 열 이름을 찾지 못했다.
+이미 적용한 V2를 유지하고 V3에서 두 열을 `cropx`와 `cropy`로 변경했다. 재배포할 때 V2와 V3를 모두 포함한다.
+
+[Cloud Build](https://console.cloud.google.com/cloud-build/builds;region=asia-northeast3/c5da4849-4ef7-468a-8952-397200103d9b?project=project-ae9f150e-967d-4f38-a09)가 성공했다.
+`runary-runtime` 계정으로 Secret Manager의 시크릿 6개를 연결했다. `runary-prod-00005-qm9`가 트래픽 전부를 받는다.
+`GET /me`는 외부에서 403, Cloud Run 인증만 통과하고 앱 토큰이 없을 때 401을 반환했다.
+실제 소셜 로그인과 사진의 영구 저장은 확인하지 않았다.
+
+## 2026-12-14: 합동 그리기 이미지·영상 TestFlight 1.0.3(55)
+
+사용자 요청으로 [PR #150](https://github.com/everyware-ie/run-mechuri/pull/150)의 커밋 `c9d1562`(머지 전, 프런트·백엔드·문서 CI 통과)를 `internal-tracking` 프로필로 빌드해 제출했다.
+
+- [EAS 빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/4f9adb5c-d4fa-4d0c-b49f-a09f8c83a879): `FINISHED`, 버전 `1.0.3(55)`.
+- [TestFlight 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/f925f551-e459-4c0b-b67d-07e10fe7e0fb): 업로드 완료. **Apple 처리와 검증 통과는 아직 확인하지 않았다.** 이전 1.0.2(53)은 업로드 뒤 Apple이 거절했으므로 TestFlight에서 `VALID`인지 확인해야 한다.
+- 한계: 합동 그리기는 서버가 로컬 개발 전용이고 이 빌드에 운영 서버 주소가 없어 TestFlight에서는 판을 만들거나 불러올 수 없다. 이미지·영상 합성 화면은 서버 호스팅 뒤에야 실기기에서 쓸 수 있다.
+- 남은 확인: 사진 앱 저장, 인스타그램 스토리 열기(이미지·영상). App Store 출시 심사와 외부 테스트 배정은 하지 않았다.
+
+## 2026-12-13: 트레이스 시작점 수정 배포 준비
+
+사용자가 수정 B HTML 시안의 실제 반영과 TestFlight 배포를 승인했다. [개선 기록](../changes/2026-12-13-trace-start-gap.md)처럼 검정 테두리를 투명한 틈으로 바꾸고 점과 선 색을 통일한다. main 머지 후 `internal-tracking` 프로필로 빌드한다. App Store 출시 심사와 외부 테스트 배정은 범위 밖이다.
+
+배포 전 Apple 조회에서 정식 버전은 1.0.2(51), 내부 TestFlight는 1.0.3(54)의 `VALID / IN_BETA_TESTING`이었다. 새 빌드도 1.0.3을 사용하며 빌드 번호는 EAS에서 증가시킨다. 업로드 완료와 Apple 검증 통과는 구분해 기록한다.
+
+## 2026-12-13: 볼트·트레이스 TestFlight 검증 준비
+
+사용자 요청으로 [PR #162](https://github.com/everyware-ie/run-mechuri/pull/162)를 main에 머지한 뒤 내부 테스트 빌드를 시작했다.
+
+- 소스: `2f6bf8fbbe26f68835b15ebde3fda75caa7a5c86`. 서버 주소가 없는 빌드의 Apple 로그인 권한을 제거하는 #163도 포함한다.
+- 버전: `1.0.2(53)`. 프로필과 채널은 `internal-tracking`이다. 운영 서버 주소가 없어 계정 로그인은 제공하지 않는다.
+- [EAS 빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/9b598493-ec20-4a53-819d-e9fc24a228e3): `FINISHED`, 13:30 KST 완료.
+- [TestFlight 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/1c2bba7b-ad78-4b08-8466-c330e680a5c0): 전송은 성공했지만 Apple 검증에서 90062·90186으로 거절됐다. 이미 승인된 1.0.2의 새 빌드 접수가 닫혀 있어 설치할 수 없다. App Store 출시 심사는 요청하지 않았다.
+- 머지 전 임시 브랜치 빌드 `1.0.2(52)`는 취소했다. 제출하지 않았다.
+- 확인: PR의 프런트·백엔드·문서 CI 통과, 배포 설정 테스트 6개 통과. 별도 작업 폴더에서 빌드해 로컬 환경변수와 개인 GPX 파일은 포함하지 않았다.
+- 남은 검증: TestFlight 설치, 볼트의 코너 다음 순서와 3열 2행 배치, 추가 건강 권한과 실제 지표, 트레이스 경로, 저장 이미지·영상 비교. 실제 앱의 전후 화면을 담은 개선 기록도 아직 없다.
+
+### 1.0.3으로 재제출
+
+빌드 번호만 올린 1.0.2(53)은 거절됐다. `frontend/app.json`의 앱 버전을 1.0.3으로 올려 다시 빌드한다. `runtimeVersion`도 `appVersion` 정책에 따라 1.0.3으로 분리된다. 로그인 포함 예정인 1.1.0과는 별개다.
+
+다음 제출 전에는 `eas submit:status`로 승인된 버전을 확인하고, 새 빌드의 `appVersion`과 비교한다. EAS의 제출 `FINISHED`는 바이너리 전송 완료이며 Apple 검증 통과를 뜻하지 않는다. TestFlight에서 해당 빌드가 `VALID`와 `IN_BETA_TESTING`인지 확인한 뒤 설치 가능하다고 안내한다.
+
+근거: 사용자에게 전달된 Apple 오류 90062·90186, [Apple 앱 버전 정의](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring).
 
 ## 2026-12-12: 로그인 없는 빌드에서 Apple 로그인 권한 빼기
 
