@@ -2,7 +2,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -67,7 +67,7 @@ export default function LoginScreen() {
           </Pressable>
         )}
       </View>
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body}>
         <View style={[styles.hero, failed && styles.heroDimmed]}>
           <Svg width={220} height={150} viewBox="0 0 220 150">
             {failed ? (
@@ -120,9 +120,16 @@ export default function LoginScreen() {
             </Svg>
             <Text style={styles.kakaoText}>카카오로 계속하기</Text>
           </Pressable>
+          <Pressable
+            onPress={() => { void run(() => signInWithKakao('account')); }}
+            accessibilityRole="button"
+            disabled={pending}
+            style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
+            <Text style={styles.laterText}>다른 카카오계정으로 로그인</Text>
+          </Pressable>
         </View>
         <PrivacyPolicyLink />
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -131,8 +138,8 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
   nav: { height: 44, paddingHorizontal: 8, justifyContent: 'center' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, paddingHorizontal: 24, paddingBottom: 12 },
-  hero: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 18 },
+  body: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 12 },
+  hero: { flex: 1, minHeight: 254, alignItems: 'center', justifyContent: 'center', gap: 18 },
   heroDimmed: { opacity: 0.35 },
   brand: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 40, letterSpacing: -1.6, color: Colors.text },
   tagline: { fontFamily: Fonts.sans, fontSize: 16, color: Colors.textMuted, marginTop: -6 },

@@ -3,7 +3,7 @@ title: Apple·카카오 로그인과 회원가입 FRD
 product: running
 type: frd
 status: approved
-updated: 2026-11-21
+updated: 2026-12-15
 derives_from: ../prd/account-login.md
 prd_sections: "§3 언제 로그인을 묻나, §4 계정에 무엇이 남나, §5 로그아웃과 탈퇴, §8 성공 기준"
 related:
@@ -87,6 +87,7 @@ related:
 - 버튼 둘: "Apple로 계속하기", "카카오로 계속하기"
   - 두 버튼은 같은 크기로 나란히 또는 위아래로 둠
   - Apple 버튼은 Apple이 제공하는 기본 버튼을 씀
+- 두 버튼 아래에 “다른 카카오계정으로 로그인”을 둔다. 누르면 카카오톡 대신 카카오 웹 화면에서 다시 인증한다.
 - 아래에 [서비스 이용약관](public-policy-links.md)과 개인정보 처리방침 링크
 - 가입과 로그인을 따로 나누지 않음. 같은 버튼으로 시작하고 서버에 계정이 있는지로 갈림
 

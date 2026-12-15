@@ -52,10 +52,12 @@ async function kakaoUser() {
 }
 
 /** 사용자가 취소하면 null. 그 외 실패는 throw. */
-export async function signInWithKakao(): Promise<ProviderCredential | null> {
+export async function signInWithKakao(mode: 'default' | 'account' = 'default'): Promise<ProviderCredential | null> {
   const { login: kakaoLogin, me: kakaoMe } = await kakaoUser();
   try {
-    const token = await kakaoLogin();
+    const token = mode === 'account'
+      ? await kakaoLogin({ useKakaoAccountLogin: true, prompts: ['Login'] })
+      : await kakaoLogin();
     const user = await kakaoMe();
     return { provider: 'kakao', userId: String(user.id), token: token.accessToken };
   } catch (e) {
