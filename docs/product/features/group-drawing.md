@@ -39,7 +39,7 @@
 
 - **초대 링크 스킴.** 앱 스킴이 `frontend`라서 링크가 `frontend://drawing/invite/<id>`다. 앱이 없는 사람이 열면 아무 일도 없다. FRD §3이 이 처리를 첫 버전에서 뺐다. 스킴 이름을 `runary`로 바꾸는 것은 네이티브 설정 변경이라 팀과 정한다
 - **영상 파일과 이미지.** 2026-12-14에 구현했다. 이미지는 `result` 화면이 판을 1080×1920 픽셀로 화면 뒤에 그려 두고 Skia `makeImageFromView`로 찍는다(`use-board-image.ts`). 저장은 `expo-media-library`, 스토리는 기존 `InstagramStoryShare.shareImageToStory`다. 영상은 `video` 화면이 `renderBoardVideo`(`drawing-export.ts`)로 칸 배치·경로 좌표·글자를 계산해 `RouteRenderer.renderBoardClip`(`BoardClip.swift`)에 넘기고, 네이티브는 배경과 글자를 한 번만 그린 뒤 프레임마다 경로선만 그려 mp4로 인코딩한다. 미리보기와 합성이 같은 식(`cellProgress`)을 쓴다
-- **문의 연락처.** FRD §10이 연락처를 팀 확정 전으로 뒀다. 코드는 자리표시 주소(`contact@example.com`)를 쓴다. 심사에 내기 전에 반드시 바꿔야 한다
+- **문의 연락처.** FRD §10이 연락처를 팀 확정 전으로 둬서 자리표시 주소(`contact@example.com`)를 썼다. 2026-12-15 현수가 팀 공용 메일 `team.mechuri@gmail.com`으로 정해 바꿨다. 공개 개인정보 처리방침의 문의 주소와 같다. `문의하기`는 이 주소로 메일 앱을 연다
 - **신고 시트.** 시안은 하단 시트인데 첫 버전은 시스템 알림 창(Alert)으로 사유를 고른다
 
 - **가로 4열을 뺐다.** 2026-11-30 지응이 시뮬레이터에서 보고 "별로"라고 판단해 뺐다.

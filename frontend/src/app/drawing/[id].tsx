@@ -13,8 +13,8 @@ import {
 } from '@/lib/drawing';
 
 // FRD: docs/specs/frd/group-drawing.md §4 판 화면, §7 칸 바꾸기와 빼기, §10 신고·숨기기·문의
-// 문의 연락처는 팀이 정하기 전이라 자리표시다(FRD 12절 열린 항목).
-const CONTACT_URL = 'mailto:contact@example.com';
+// 문의 연락처는 팀 공용 메일이다. 공개 개인정보 처리방침의 문의 주소와 같다(FRD §10, 2026-12-15).
+const CONTACT_URL = 'mailto:team.mechuri@gmail.com';
 
 export default function DrawingBoardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
