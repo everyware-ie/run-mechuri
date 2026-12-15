@@ -1,4 +1,4 @@
-import { nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
+import { inviteLink, inviteIdFromText, boardAction, boardDots, boardSummary, boardTitle, sortBoards, nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
   weekStartOf, type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -312,5 +312,86 @@ describe('새로 채우는 칸', () => {
 
   it('빈자리가 있으면 그 자리가 먼저다', () => {
     expect(nextSlot(filled(0, 2))).toBe(1);
+  });
+});
+
+describe('보관함 카드와 전체 보기의 판', () => {
+  const cell = (slot: number, over: Record<string, unknown> = {}) =>
+    ({ slot, mine: false, hidden: false, name: `러너${slot}`, record: { points: [] }, ...over }) as never;
+  const b = (id: string, over: Partial<BoardView> = {}) =>
+    board({ id, filled: 0, members: 3, cells: [], closesAt: '2026-12-19T15:00:00Z', ...over });
+
+  it('내 칸을 아직 안 올린 판이 먼저, 그다음 올린 판, 마감된 판은 맨 뒤이고 묶음 안에서는 마감이 가까운 순이다', () => {
+    const todoLate = b('todo-late', { closesAt: '2026-12-19T15:00:00Z' });
+    const todoSoon = b('todo-soon', { closesAt: '2026-12-17T15:00:00Z' });
+    const doneSoon = b('done-soon', { closesAt: '2026-12-16T15:00:00Z', cells: [cell(0, { mine: true })], filled: 1 });
+    const doneLate = b('done-late', { closesAt: '2026-12-18T15:00:00Z', cells: [cell(0, { mine: true })], filled: 1 });
+    const closed = b('closed', { closed: true, closesAt: '2026-12-10T15:00:00Z' });
+    expect(sortBoards([closed, doneLate, todoLate, doneSoon, todoSoon]).map((x) => x.id))
+      .toEqual(['todo-soon', 'todo-late', 'done-soon', 'done-late', 'closed']);
+  });
+
+  it('원래 배열은 바꾸지 않는다', () => {
+    const list = [b('a', { closed: true }), b('b')];
+    sortBoards(list);
+    expect(list.map((x) => x.id)).toEqual(['a', 'b']);
+  });
+
+  it('판의 이름은 먼저 올린 두 사람과 나머지 인원이다', () => {
+    expect(boardTitle(b('x', { members: 4, cells: [cell(1), cell(0), cell(2)] }))).toBe('러너0, 러너1 외 2명');
+    expect(boardTitle(b('x', { members: 2, cells: [cell(0), cell(1)] }))).toBe('러너0, 러너1');
+    expect(boardTitle(b('x', { members: 1, cells: [cell(0)] }))).toBe('러너0');
+    expect(boardTitle(b('x', { members: 3, cells: [] }))).toBe('새 판 · 3명');
+  });
+
+  it('숨긴 칸의 이름은 판 이름에 쓰지 않는다', () => {
+    expect(boardTitle(b('x', { members: 2, cells: [cell(0, { hidden: true, name: null }), cell(1)] }))).toBe('러너1 외 1명');
+  });
+
+  it('막대는 채운 칸에 내 칸 표시가 붙고 열려 있으면 끝에 빈 칸이 하나 붙는다', () => {
+    expect(boardDots(b('x', { cells: [cell(0), cell(1, { mine: true })] }))).toEqual(['filled', 'mine', 'add']);
+    expect(boardDots(b('x', { closed: true, cells: [cell(0)] }))).toEqual(['filled']);
+    const ten = Array.from({ length: 10 }, (_, i) => cell(i));
+    expect(boardDots(b('x', { cells: ten }))).toHaveLength(10);
+  });
+
+  it('상태 글은 칸 수와 내 칸 상태이고 마감이면 내 칸 상태가 없다', () => {
+    expect(boardSummary(b('x', { filled: 3 }))).toEqual({ count: '3칸 채움', mine: 'todo' });
+    expect(boardSummary(b('x', { filled: 2, cells: [cell(0, { mine: true })] }))).toEqual({ count: '2칸 채움', mine: 'done' });
+    expect(boardSummary(b('x', { filled: 10, closed: true }))).toEqual({ count: '10칸 모두 채움', mine: null });
+  });
+
+  it('버튼은 내 칸을 안 올렸으면 채우기, 마감이거나 다 찼으면 이미지·영상 만들기이고 그 밖에는 없다', () => {
+    expect(boardAction(b('x'))).toBe('fill');
+    const mine = [cell(0, { mine: true })];
+    expect(boardAction(b('x', { filled: 1, cells: mine }))).toBeNull();
+    expect(boardAction(b('x', { filled: 2, closed: true, cells: mine }))).toBe('make');
+    expect(boardAction(b('x', { filled: 1, closed: true, cells: mine }))).toBeNull();
+    expect(boardAction(b('x', { filled: 10, cells: mine }))).toBe('make');
+  });
+});
+
+describe('붙여 넣은 초대에서 판 찾기', () => {
+  const id = '8b2ac57e-f764-497d-b432-6f1ff7bbb933';
+
+  it('공유 글 전체, 링크, id만 있어도 찾는다', () => {
+    expect(inviteIdFromText(`Runary 함께 그리기에 참여해 주세요\nfrontend://drawing/invite/${id}`)).toBe(id);
+    expect(inviteIdFromText(`frontend://drawing/invite/${id}`)).toBe(id);
+    expect(inviteIdFromText(`https://example.com/invite/${id}?x=1`)).toBe(id);
+    expect(inviteIdFromText(`  ${id}  `)).toBe(id);
+  });
+
+  it('대문자로 와도 소문자로 돌려준다', () => {
+    expect(inviteIdFromText(id.toUpperCase())).toBe(id);
+  });
+
+  it('판 id가 없는 글은 null이다', () => {
+    expect(inviteIdFromText('')).toBeNull();
+    expect(inviteIdFromText('초대 링크 좀 보내줘')).toBeNull();
+    expect(inviteIdFromText('8b2ac57e-f764-497d-b432')).toBeNull();
+  });
+
+  it('inviteLink가 만든 링크에서 같은 id를 찾는다', () => {
+    expect(inviteIdFromText(inviteLink(id))).toBe(id);
   });
 });
