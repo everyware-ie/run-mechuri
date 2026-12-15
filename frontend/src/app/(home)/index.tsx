@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { StartupLoading } from '@/components/startup-loading';
 import { RouteThumbnail } from '@/components/route-thumbnail';
 import { DrawingEntry } from '@/components/drawing-entry';
 import { AppPermissionsLink } from '@/components/internal-run-entry';
@@ -125,7 +126,7 @@ export default function HomeScreen() {
   // 연결 여부를 확인하는 동안(또는 /connect로 리다이렉트하는 동안)은 홈 내용이
   // 잠깐 비쳤다 사라지는 걸 막는다.
   if (!checkedConnection) {
-    return <SafeAreaView style={styles.safeArea} />;
+    return <StartupLoading />;
   }
 
   const [hero, ...rest] = results;
