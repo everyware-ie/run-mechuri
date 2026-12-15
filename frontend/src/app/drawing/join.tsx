@@ -26,7 +26,7 @@ export default function JoinDrawingScreen() {
           placeholder={'Runary 함께 그리기에 참여해 주세요\nfrontend://drawing/invite/...'} placeholderTextColor={Colors.textMuted}
           accessibilityLabel="받은 초대 글이나 링크"
           style={[styles.input, id && styles.inputOk, notFound && styles.inputBad]} />
-        {id && <Text style={styles.ok}>판을 찾았어요</Text>}
+        {id && <Text style={styles.ok}>초대 링크를 확인했어요</Text>}
         {notFound && <Text style={styles.bad}>초대 링크를 찾지 못했어요. 받은 글을 통째로 붙여 넣어 보세요</Text>}
       </View>
       <View style={styles.footer}>
