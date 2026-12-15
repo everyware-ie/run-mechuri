@@ -14,6 +14,17 @@
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
 > - 자세한 내용: 아래 2026-12-12, 2026-11-24, 2026-11-21 기록
 
+## 2026-12-15 서울 Cloud Run 서버 비공개 배포
+
+[PR #166](https://github.com/everyware-ie/run-mechuri/pull/166) 머지 커밋 `c84bdb6`에 합동 그리기 마이그레이션을 추가해 배포했다.
+Neon production에 V1과 V2가 적용된 뒤 Hibernate가 좌표 열 이름을 찾지 못했다.
+이미 적용한 V2를 유지하고 V3에서 두 열을 `cropx`와 `cropy`로 변경했다. 재배포할 때 V2와 V3를 모두 포함한다.
+
+[Cloud Build](https://console.cloud.google.com/cloud-build/builds;region=asia-northeast3/c5da4849-4ef7-468a-8952-397200103d9b?project=project-ae9f150e-967d-4f38-a09)가 성공했다.
+`runary-runtime` 계정으로 Secret Manager의 시크릿 6개를 연결했다. `runary-prod-00005-qm9`가 트래픽 전부를 받는다.
+`GET /me`는 외부에서 403, Cloud Run 인증만 통과하고 앱 토큰이 없을 때 401을 반환했다.
+실제 소셜 로그인과 사진의 영구 저장은 확인하지 않았다.
+
 ## 2026-12-14: 합동 그리기 이미지·영상 TestFlight 1.0.3(55)
 
 사용자 요청으로 [PR #150](https://github.com/everyware-ie/run-mechuri/pull/150)의 커밋 `c9d1562`(머지 전, 프런트·백엔드·문서 CI 통과)를 `internal-tracking` 프로필로 빌드해 제출했다.
