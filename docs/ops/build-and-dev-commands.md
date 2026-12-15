@@ -33,6 +33,15 @@ npx eas-cli submit:status --platform ios --profile production
 
 4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
 
+## 2026-12-15 카카오계정 선택과 시작 화면 내부 TestFlight 1.1.0(58)
+
+[PR #169](https://github.com/everyware-ie/run-mechuri/pull/169), [#171](https://github.com/everyware-ie/run-mechuri/pull/171), [#172](https://github.com/everyware-ie/run-mechuri/pull/172)를 차례로 병합한 main `3ece171`을 썼다.
+[다른 카카오계정으로 로그인](../changes/2026-12-15-kakao-account.md)과 [시작 대기 화면](../changes/2026-12-15-startup-loading.md)이 들어 있다. 이후 병합된 #167은 포함하지 않았다.
+
+EAS production 환경에서 internal-tracking으로 [빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/cd93e3f3-8a8a-45ec-b7ac-2e44d0f67d53)하고 production 프로필로 [자동 제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/e9504916-3bbc-47a6-8a69-9c807e63660b)했다.
+두 작업 모두 FINISHED이고 Apple에서 VALID, IN_BETA_TESTING, 미만료를 확인했다. 정식 심사는 요청하지 않았다.
+실기기에서 다른 계정 가입과 5초 이상 대기할 때의 안내 문구는 아직 확인하지 못했다.
+
 ## 2026-12-15 로그인 내부 TestFlight 1.1.0(57)
 
 [PR #168](https://github.com/everyware-ie/run-mechuri/pull/168) 머지 후 main `e6c6385`에서 앱 버전을 1.1.0으로 올렸다.
