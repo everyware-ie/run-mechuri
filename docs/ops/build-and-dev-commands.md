@@ -14,6 +14,35 @@
 > - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
 > - 자세한 내용: 아래 2026-12-12 두 기록, 2026-11-24, 2026-11-21 기록
 
+## 팀원이 다시 배포할 때
+
+서버는 [Cloud Run 배포와 복구 절차](../../backend/CLOUD-RUN.md)를 따른다. 앱은 아래 순서로 내부 TestFlight에만 올린다.
+
+1. 팀의 Expo 프로젝트와 App Store Connect에 본인 계정으로 접근할 수 있는지 확인한다. 서명 갱신이 필요하면 Apple Developer 권한이 있는 팀원과 진행한다.
+2. 깨끗한 main 체크아웃의 `frontend/`에서 실행한다. [EAS 환경 설정](https://expo.dev/accounts/team-mechuri/projects/mechuri/environment-variables)의 production에 `EXPO_PUBLIC_API_URL`과 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`가 있어야 한다. 두 값은 앱에 포함된다. DB 비밀번호, JWT 서명 키, Apple 개인 키는 서버의 Secret Manager에만 둔다.
+3. 아래 명령은 한 줄씩 실행한다. 앱 버전과 Apple의 접수 상태를 먼저 확인한다. 서명 권한이 바뀌었다면 프로파일 재생성 안내를 확인하고 진행한다. 빌드가 성공하면 그 빌드의 ID를 제출한다.
+
+```sh
+npm ci
+npx eas-cli login
+npx eas-cli submit:status --platform ios --profile production
+EXPO_NO_DOTENV=1 npx eas-cli build --platform ios --profile internal-tracking
+npx eas-cli submit --platform ios --profile production --id '<완료된 빌드 ID>'
+npx eas-cli submit:status --platform ios --profile production
+```
+
+4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
+
+## 2026-12-15 로그인 내부 TestFlight 1.1.0(57)
+
+[PR #168](https://github.com/everyware-ie/run-mechuri/pull/168) 머지 후 main `e6c6385`에서 앱 버전을 1.1.0으로 올렸다.
+EAS production에 서버 주소와 카카오 네이티브 앱 키를 등록하고 `internal-tracking`으로 [빌드](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/b6668dff-3d37-46ae-b818-b51573c00776)했다.
+[제출](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/97e7e3ca-2760-442a-b7b8-58d7b962586f) 후 Apple에서 VALID, IN_BETA_TESTING, 미만료를 확인했다. 출시 심사는 요청하지 않았다.
+
+아래 비공개 배포 이후 앱 접속을 위해 runary-prod의 외부 HTTPS 요청을 허용했다.
+앱 토큰이 없는 GET /me와 GET /boards/current는 모두 401을 반환했다.
+운영 로그에서 카카오 로그인 200, 기록 업로드 204, 판 생성 201과 조회 200을 확인했다. 두 계정 간 칸 동기화는 실기기 확인이 남았다. 재설치 후 기록 복원과 합동 그리기 사진 영구 저장은 이 빌드에 없다.
+
 ## 2026-12-12: 정식 제출용 1.0.2(51)
 
 12/15 1.1.0(로그인) 전에 로그인 없이 먼저 정식 제출하는 빌드다. 다이어리, 러닝 기록 상세, 사진 저장, 다듬은 프리셋, 새 버전 안내가 들어 있다.

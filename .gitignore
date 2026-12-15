@@ -7,3 +7,14 @@ node_modules/
 
 # Apple 서명 키(Sign in with Apple 등). 어느 폴더에 두든 커밋하지 않는다
 *.p8
+.neon
+.env
+.env.*
+!.env.example
+.gcloud/
+credentials.json
+service-account*.json
+*.p12
+*.pem
+*.mobileprovision
+/*.gpx

@@ -1,26 +1,57 @@
 # Runary 로그인 서버: Cloud Run + Neon
 
-프로덕션 배포용 초안. 앱 빌드, App Store 버전, 기존 서비스 설정에는 손대지 않는다.
+## 기존 서버에 배포하기
 
-## 시작 전에
+2026-12-15 기준 서울 리전의 서비스는 `runary-prod`다. GitHub에서 리뷰받은 PR을 `main`에 머지하면 Cloud Build의 전역 트리거가 실행된다. 경로 필터가 없어 문서만 바뀌어도 빌드될 수 있다. 평소 배포에는 Neon 비밀번호나 Apple 개인 키가 필요 없다.
+
+1. 팀 관리자에게 GitHub 저장소 접근 권한과 GCP 프로젝트의 Cloud Build·Cloud Run·로그 조회 권한을 받는다. 직접 트리거를 실행하거나 트래픽을 바꿀 때만 해당 권한을 추가로 요청한다.
+2. 머지 전에 CI를 확인한다. DB 변경은 [마이그레이션 폴더](src/main/resources/db/migration/)에 다음 번호로 추가한다. Neon production에 적용한 V1~V3는 수정하지 않는다.
+3. 머지 후 Google Cloud 콘솔의 Cloud Build 기록에서 리전을 전역으로 설정한다. 커밋 SHA와 빌드 성공을 확인한다. 실패 시 이전 빌드를 무작정 재시도하지 말고 트리거의 대상 브랜치와 `backend/Dockerfile`, 빌드 컨텍스트 `backend/`를 확인한다.
+4. 아래 명령으로 실제 서비스까지 확인한다. 프로젝트 ID는 팀 GCP 콘솔에서 확인하고 본인 계정으로 로그인한다.
+
+```sh
+gcloud auth login
+export GOOGLE_CLOUD_PROJECT='<팀 GCP 프로젝트 ID>'
+gcloud builds list --project "$GOOGLE_CLOUD_PROJECT" --region global --limit 5
+gcloud run services describe runary-prod --region asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT" --format='yaml(status.latestCreatedRevisionName,status.latestReadyRevisionName,status.traffic,status.url,spec.template.spec.containers[0].image)'
+RUNARY_URL=$(gcloud run services describe runary-prod --region asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT" --format='value(status.url)')
+curl -sS -o /dev/null -w '%{http_code}\n' "$RUNARY_URL/me"
+curl -sS -o /dev/null -w '%{http_code}\n' "$RUNARY_URL/boards/current"
+```
+
+이미지 태그가 머지 SHA와 같고 최신 생성 리비전이 준비된 리비전과 일치하며 트래픽 100%를 받는지 본다. 앱이 직접 접속하는 현재 설정에서 두 요청은 토큰이 없어 401이 정상이다. 403이면 Cloud Run 호출 권한부터 확인한다. 기동 실패는 해당 리비전 로그에서 Flyway, Hibernate, 시크릿 참조 오류를 확인한다.
+
+장애가 나면 Cloud Run의 리비전 탭에서 이전 정상 버전이 현재 DB와 호환되는지 확인한 뒤 트래픽 관리에서 그 버전에 100%를 배정한다. DB 변경은 자동으로 되돌아가지 않는다. 수정 배포가 끝나면 최신 리비전으로 트래픽을 돌리고 위 검사를 반복한다.
+
+## 합동 그리기 확인
+
+테스트 계정 A가 기본 배경으로 판을 만들고 한 칸을 채운다. B는 초대 링크로 참여해 A의 칸을 확인하고 자기 칸을 채운다. A가 판을 나갔다 다시 들어와 두 칸을 확인한다.
+
+[앱](../frontend/src/lib/drawing.ts)은 JWT를 붙여 요청하고 [서버](src/main/java/com/mechuri/runary/drawing/DrawingService.java)는 판, 참여자, 칸을 각각 `board`, `board_member`, `board_cell`에 저장한다. 판 화면에 다시 들어올 때 조회하며 실시간으로 갱신하지 않는다. 사진 원본은 컨테이너 파일로 저장하므로 다른 인스턴스나 재배포 후에는 보이지 않을 수 있다.
+
+## 새 환경을 처음 만들 때만
+
+아래 명령은 빈 DB와 비공개 서비스로 시작하는 예시다. 기존 서비스에 실행하면 외부 앱 접속과 시크릿 설정이 바뀔 수 있다. 운영 배포에는 위의 자동 배포 절차를 사용한다.
+
+### 준비
 
 - Google Cloud 프로젝트에서 결제를 연결하고 Cloud Run, Cloud Build, Artifact Registry, Secret Manager API를 활성화한다. Source deploy용 IAM과 별도의 런타임 서비스 계정을 준비한다.
 - Neon에서 Free 프로젝트와 **새 PostgreSQL DB**를 만든다. 로컬 H2 데이터가 실제로 이관돼야 하는 경우, 빈 DB 배포를 시작하기 전에 별도로 데이터를 이전하고 대사한다.
 - Neon 연결 정보의 호스트와 DB 이름으로 `jdbc:postgresql://<host>/<db>?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory`을 만든다. 로그인 이름과 비밀번호는 URL에 넣지 않는다.
 - Cloud Run 런타임 서비스 계정에는 아래 Secret Manager 항목에만 Secret Accessor를 부여한다. DB 비밀번호, JWT 키 또는 Apple .p8을 Git이나 채팅에 올리지 않는다. JWT 서명 키는 `openssl rand -base64 32`로 생성하고 재배포 때 재생성하지 않는다.
 
-| 설정 | 초안의 Secret Manager 이름 |
+| 설정 | Secret Manager 이름 |
 |---|---|
 | JDBC 주소, DB 로그인, DB 비밀번호 | runary-db-jdbc, runary-db-user, runary-db-password |
 | 앱 JWT 서명 키 | runary-jwt |
 | Apple Key ID와 .p8 파일 | runary-apple-key-id, runary-apple-p8 |
 
-## 첫 배포
+### 첫 배포
 
 `backend/`에서 실행한다. 아래는 위 이름으로 버전 1을 생성한 경우의 예시다. 런타임 계정과 프로젝트 ID는 입력값이다.
 
 ```sh
-gcloud run deploy runary-api \
+gcloud run deploy runary-prod \
   --project "$GOOGLE_CLOUD_PROJECT" \
   --region asia-northeast3 \
   --source . \
