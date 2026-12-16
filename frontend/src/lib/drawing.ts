@@ -104,14 +104,33 @@ const ERROR_TEXT: Record<string, string> = {
   INVALID_ROUTE_SCALE: '경로 크기를 다시 골라 주세요',
   NOT_MEMBER: '참여한 함께 그리기가 아니에요',
   NO_BOARD: '찾을 수 없는 함께 그리기예요',
+  TIMEOUT: '서버 응답이 늦어요. 잠시 뒤에 다시 시도해 주세요',
 };
 export const errorText = (e: unknown) =>
   (e instanceof DrawingError && ERROR_TEXT[e.code]) || '잠시 뒤에 다시 시도해 주세요';
 
+/**
+ * 요청을 포기하는 시간. 운영 서버가 쉬다가 깨어나는 데 최대 37초가 걸려서(2026-12-16 측정) 그보다 길게 둔다.
+ * 짧게 잡으면 서버가 거의 다 깨어났을 때 끊고 다시 처음부터 기다리게 된다.
+ */
+export const REQUEST_TIMEOUT_MS = 45_000;
+/** 이보다 오래 걸리면 화면에 기다리는 이유를 알린다(FRD §1). */
+export const SLOW_AFTER_MS = 3_000;
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getSavedToken();
   if (!token) throw new DrawingError('NO_LOGIN', 401);
-  const res = await request(path, { ...init, token });
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await request(path, { ...init, token, signal: abort.signal });
+  } catch (e) {
+    if (abort.signal.aborted) throw new DrawingError('TIMEOUT', 0);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new DrawingError((body as { error?: string }).error ?? 'UNKNOWN', res.status);
