@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawingBoard } from '@/components/drawing-board';
 import { ScreenHeader } from '@/components/screen-header';
 import { getSavedToken } from '@/lib/account';
+import { loadCachedBoard, updateCachedBoard } from '@/lib/drawing-cache';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
   REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
@@ -24,10 +25,15 @@ export default function DrawingBoardScreen() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setError('');
     try {
       setToken(await getSavedToken());
-      setBoard(await getBoard(id));
-      setError('');
+      // 보관함에서 받아 둔 것이 있으면 먼저 보이고, 서버 응답이 오면 바꾼다(FRD §1 불러오는 동안)
+      const cached = await loadCachedBoard(id);
+      if (cached) setBoard((now) => now ?? cached);
+      const fresh = await getBoard(id);
+      setBoard(fresh);
+      void updateCachedBoard(fresh);
     } catch (e) {
       setError(errorText(e));
     }
