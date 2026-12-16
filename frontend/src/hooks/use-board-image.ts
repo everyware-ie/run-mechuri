@@ -28,7 +28,7 @@ export function useBoardImage(target: RefObject<View | null>, expected: number, 
       }
       await new Promise((r) => setTimeout(r, SETTLE_MS));
       const image = await makeImageFromView(target as RefObject<View>);
-      if (!image) throw new Error('판 이미지를 만들지 못했어요');
+      if (!image) throw new Error('이미지를 만들지 못했어요');
       const base64 = image.encodeToBase64(ImageFormat.PNG, 100);
       const raw = `${FileSystem.cacheDirectory}board-${Date.now()}.png`;
       await FileSystem.writeAsStringAsync(raw, base64, { encoding: FileSystem.EncodingType.Base64 });

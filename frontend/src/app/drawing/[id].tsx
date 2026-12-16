@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { DrawingBoard } from '@/components/drawing-board';
 import { ScreenHeader } from '@/components/screen-header';
 import { getSavedToken } from '@/lib/account';
+import { loadCachedBoard, updateCachedBoard } from '@/lib/drawing-cache';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
   REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
@@ -24,10 +25,15 @@ export default function DrawingBoardScreen() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
+    setError('');
     try {
       setToken(await getSavedToken());
-      setBoard(await getBoard(id));
-      setError('');
+      // 보관함에서 받아 둔 것이 있으면 먼저 보이고, 서버 응답이 오면 바꾼다(FRD §1 불러오는 동안)
+      const cached = await loadCachedBoard(id);
+      if (cached) setBoard((now) => now ?? cached);
+      const fresh = await getBoard(id);
+      setBoard(fresh);
+      void updateCachedBoard(fresh);
     } catch (e) {
       setError(errorText(e));
     }
@@ -57,7 +63,7 @@ export default function DrawingBoardScreen() {
 
   const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot) } });
   const confirmRemove = (slot: number) =>
-    Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 판에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
+    Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 함께 그리기에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
       { text: '돌아가기', style: 'cancel' },
       { text: '빼기', style: 'destructive', onPress: () => removeCell(board.id, slot).then(load, fail) },
     ]);
@@ -74,7 +80,7 @@ export default function DrawingBoardScreen() {
   const onCell = (slot: number, cell: CellView | undefined) => {
     if (!cell) {
       if (board.closed) return Alert.alert('마감됐어요', '마감돼서 더 올릴 수 없어요');
-      if (mine) return Alert.alert('이미 내 칸이 있어요', '한 판에는 한 칸만 채울 수 있어요.');
+      if (mine) return Alert.alert('이미 내 칸이 있어요', '함께 그리기 하나에는 한 칸만 채울 수 있어요.');
       // 어느 빈 칸을 눌러도 가장 위의 빈 칸에 들어간다(FRD §5)
       return openPick(nextSlot(board));
     }

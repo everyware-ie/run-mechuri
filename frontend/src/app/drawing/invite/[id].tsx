@@ -57,7 +57,7 @@ export default function InviteScreen() {
           ) : (
             <>
               <Pressable style={styles.cta} onPress={preview.member ? () => router.replace(`/drawing/${id}`) : join} disabled={busy}>
-                {busy ? <ActivityIndicator color={Colors.accentText} /> : <Text style={styles.ctaText}>{preview.member ? '판 열기' : '참여하기'}</Text>}
+                {busy ? <ActivityIndicator color={Colors.accentText} /> : <Text style={styles.ctaText}>{preview.member ? '함께 그리기 열기' : '참여하기'}</Text>}
               </Pressable>
               <Pressable style={styles.secondary} onPress={() => router.back()}><Text style={styles.secondaryText}>나중에</Text></Pressable>
             </>

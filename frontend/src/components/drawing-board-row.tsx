@@ -53,8 +53,26 @@ export function DrawingBoardRow({ board }: { board: BoardView }) {
   );
 }
 
+/** 목록을 불러오는 동안 한 줄 자리를 잡아 두는 빈 모양(FRD §1). 내용이 없다는 안내와 헷갈리지 않게 글자는 넣지 않는다. */
+export function DrawingBoardRowPlaceholder() {
+  return (
+    <View style={styles.row} accessibilityLabel="불러오는 중">
+      <View style={styles.top}>
+        <View style={[styles.bar, { width: '45%' }]} />
+        <View style={{ flex: 1 }} />
+        <View style={[styles.bar, { width: 70 }]} />
+      </View>
+      <View style={styles.bottom}>
+        <View style={[styles.bar, { width: 90, height: 14 }]} />
+        <View style={[styles.bar, { width: 110 }]} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { borderRadius: 16, backgroundColor: '#111519', padding: 12, gap: 9 },
+  bar: { height: 12, borderRadius: 6, backgroundColor: 'rgba(237,241,245,0.08)' },
   pressArea: { gap: 9 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   names: { flex: 1, fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },

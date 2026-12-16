@@ -8,7 +8,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -129,16 +132,29 @@ class DrawingService {
         return view(board, me);
     }
 
-    /** 이번 주에 내가 참여한 판. 보관함 카드가 쓴다(FRD §1). */
+    /**
+     * 이번 주에 내가 참여한 함께 그리기. 보관함 카드가 쓴다(FRD §1).
+     * 운영 DB가 멀고 느려서 개수와 상관없이 조회 4번(목록, 칸, 인원, 숨김)으로 끝낸다(2026-12-16).
+     */
     @Transactional(readOnly = true)
     List<BoardView> mineThisWeek(Long me) {
         LocalDate week = Board.sundayOf(LocalDate.now(Board.KST));
-        List<BoardView> result = new ArrayList<>();
-        for (BoardMember m : members.findByAccountId(me)) {
-            boards.findById(m.getBoardId()).filter(b -> b.getWeekStart().equals(week))
-                    .ifPresent(b -> result.add(view(b, me)));
+        List<Board> joined = boards.findJoined(me, week);
+        if (joined.isEmpty()) {
+            return List.of();
         }
-        return result;
+        List<String> ids = joined.stream().map(Board::getId).toList();
+        Map<String, List<BoardCell>> cellsByBoard = new HashMap<>();
+        for (BoardCell c : cells.findByBoardIdInOrderBySlot(ids)) {
+            cellsByBoard.computeIfAbsent(c.getBoardId(), k -> new ArrayList<>()).add(c);
+        }
+        Map<String, Long> memberCounts = new HashMap<>();
+        members.countByBoardIds(ids).forEach(m -> memberCounts.put(m.getBoardId(), m.getCount()));
+        Set<Long> hidden = hiddenBy(me);
+        return joined.stream()
+                .map(b -> view(b, me, cellsByBoard.getOrDefault(b.getId(), List.of()), hidden,
+                        memberCounts.getOrDefault(b.getId(), 0L).intValue()))
+                .toList();
     }
 
     @Transactional
@@ -362,9 +378,18 @@ class DrawingService {
     }
 
     private BoardView view(Board board, Long me) {
-        List<BoardCell> filled = cells.findByBoardIdOrderBySlot(board.getId());
-        Set<Long> hidden = new java.util.HashSet<>();
+        return view(board, me, cells.findByBoardIdOrderBySlot(board.getId()), hiddenBy(me),
+                (int) members.countByBoardId(board.getId()));
+    }
+
+    private Set<Long> hiddenBy(Long me) {
+        Set<Long> hidden = new HashSet<>();
         hides.findByAccountId(me).forEach(h -> hidden.add(h.getHiddenAccountId()));
+        return hidden;
+    }
+
+    /** 이미 가져온 칸, 숨김, 인원으로 응답을 만든다. 여기서는 DB를 다시 조회하지 않는다. */
+    private BoardView view(Board board, Long me, List<BoardCell> filled, Set<Long> hidden, int memberCount) {
         List<CellView> views = new ArrayList<>();
         for (BoardCell c : filled) {
             boolean mine = c.getAccountId().equals(me);
@@ -380,17 +405,17 @@ class DrawingService {
                     c.getRouteScale(), c.isShowTime(), c.isShowPace(), c.getRouteStyle()));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
+        boolean closed = board.isClosed(Instant.now());
         return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),
-                board.isClosed(Instant.now()), filled.size(), (int) members.countByBoardId(board.getId()),
-                slotCount(board.getId(), board.isClosed(Instant.now())), views);
+                closed, filled.size(), memberCount, slotCount(filled, closed), views);
     }
 
     /**
-     * 판에 그릴 칸 수: 채워진 칸들과, 열려 있으면 그 바로 아래 새로 채울 빈 칸 하나. 최대 10칸이다.
+     * 그릴 칸 수: 채워진 칸들과, 열려 있으면 그 바로 아래 새로 채울 빈 칸 하나. 최대 10칸이다.
      * 사람이 빠져도 이미 채워진 칸은 사라지지 않게 가장 큰 칸 번호까지는 보인다.
      */
-    private int slotCount(String boardId, boolean closed) {
-        int highest = cells.findByBoardIdOrderBySlot(boardId).stream().mapToInt(BoardCell::getSlot).max().orElse(-1);
+    private static int slotCount(List<BoardCell> filled, boolean closed) {
+        int highest = filled.stream().mapToInt(BoardCell::getSlot).max().orElse(-1);
         return Math.min(Board.MAX_CELLS, highest + 1 + (closed ? 0 : 1));
     }
 

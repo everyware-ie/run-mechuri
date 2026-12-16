@@ -341,7 +341,7 @@ describe('보관함 카드와 전체 보기의 판', () => {
     expect(boardTitle(b('x', { members: 4, cells: [cell(1), cell(0), cell(2)] }))).toBe('러너0, 러너1 외 2명');
     expect(boardTitle(b('x', { members: 2, cells: [cell(0), cell(1)] }))).toBe('러너0, 러너1');
     expect(boardTitle(b('x', { members: 1, cells: [cell(0)] }))).toBe('러너0');
-    expect(boardTitle(b('x', { members: 3, cells: [] }))).toBe('새 판 · 3명');
+    expect(boardTitle(b('x', { members: 3, cells: [] }))).toBe('새 함께 그리기 · 3명');
   });
 
   it('숨긴 칸의 이름은 판 이름에 쓰지 않는다', () => {
