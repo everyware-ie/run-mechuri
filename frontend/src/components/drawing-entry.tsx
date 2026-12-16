@@ -1,11 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { accountEnabled, isLoggedIn } from '@/lib/account';
-import { DrawingBoardRow } from '@/components/drawing-board-row';
-import { currentBoards, sortBoards, type BoardView } from '@/lib/drawing';
+import { DrawingBoardRow, DrawingBoardRowPlaceholder } from '@/components/drawing-board-row';
+import { useCurrentBoards } from '@/hooks/use-current-boards';
+import { sortBoards } from '@/lib/drawing';
 
 /** 카드에 보이는 판 수. 나머지는 전체 보기(FRD §1) */
 const VISIBLE = 2;
@@ -23,28 +23,53 @@ function JoinLink() {
   );
 }
 
-export function DrawingEntry() {
-  const [boards, setBoards] = useState<BoardView[]>([]);
-  const enabled = accountEnabled && isLoggedIn();
+/**
+ * 불러오는 상태를 알리는 한 줄(FRD §1). 저장된 목록을 보이는 중이면 조용히 두고, 오래 걸리거나 실패했을 때만 말한다.
+ * 운영 서버가 쉬다가 깨어나면 20초 넘게 걸린다(2026-12-16 측정).
+ */
+function LoadState({ slow, error, stale, onRetry }: { slow: boolean; error: string; stale: boolean; onRetry: () => void }) {
+  if (error) {
+    // 전에 받은 목록을 보이는 중이면 그 목록이 최신이 아닐 수 있다는 것만 알린다
+    const text = stale ? '최신 내용을 불러오지 못했어요.' : error;
+    return (
+      <Pressable onPress={onRetry} accessibilityRole="button" style={styles.state}>
+        <Text style={styles.stateText}>{text} <Text style={styles.joinStrong}>다시 시도</Text></Text>
+      </Pressable>
+    );
+  }
+  if (slow) return <Text style={[styles.stateText, styles.state]}>불러오는 중이에요</Text>;
+  return null;
+}
 
-  useFocusEffect(useCallback(() => {
-    if (!enabled) return;
-    let alive = true;
-    // 목록을 못 불러와도 만들기 버튼은 그대로 쓸 수 있다
-    currentBoards().then((b) => { if (alive) setBoards(b); }).catch(() => {});
-    return () => { alive = false; };
-  }, [enabled]));
+export function DrawingEntry() {
+  const enabled = accountEnabled && isLoggedIn();
+  const { boards, slow, error, reload } = useCurrentBoards(enabled);
 
   if (!enabled) return null;
+  const head = (
+    <View style={styles.head}>
+      <Text style={styles.title}>함께 그리기</Text>
+      <Pressable onPress={() => router.push('/drawing/new')} accessibilityRole="button" style={styles.create}>
+        <Text style={styles.createText}>새로 만들기</Text>
+      </Pressable>
+    </View>
+  );
+  // 아직 아무것도 모르면 "참여한 것이 없다"는 안내 대신 빈 자리 모양을 보인다
+  if (boards === null) {
+    return (
+      <View style={styles.card}>
+        {head}
+        {!error && <><DrawingBoardRowPlaceholder /><DrawingBoardRowPlaceholder /></>}
+        <LoadState slow={slow} error={error} stale={false} onRetry={reload} />
+        <JoinLink />
+      </View>
+    );
+  }
   const sorted = sortBoards(boards);
   return (
     <View style={styles.card}>
-      <View style={styles.head}>
-        <Text style={styles.title}>함께 그리기</Text>
-        <Pressable onPress={() => router.push('/drawing/new')} accessibilityRole="button" style={styles.create}>
-          <Text style={styles.createText}>새로 만들기</Text>
-        </Pressable>
-      </View>
+      {head}
+      <LoadState slow={slow} error={error} stale onRetry={reload} />
       {boards.length === 0 ? (
         <>
           <Text style={styles.sub}>이번 주 칸을 친구들과 나눠 채워 한 장으로 만들어요</Text>
@@ -73,6 +98,8 @@ const styles = StyleSheet.create({
   create: { height: 34, paddingHorizontal: 14, borderRadius: Radius.chip, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   createText: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.accentText },
   sub: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted, lineHeight: 18 },
+  state: { paddingVertical: 2 },
+  stateText: { fontFamily: Fonts.sans, fontSize: 12, lineHeight: 18, color: Colors.textMuted },
   join: { paddingVertical: 6 },
   joinText: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
   joinStrong: { fontFamily: Fonts.sansBold, color: Colors.text },
