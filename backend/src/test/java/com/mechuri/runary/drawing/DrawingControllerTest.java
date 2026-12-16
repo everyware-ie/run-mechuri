@@ -29,7 +29,8 @@ import com.mechuri.runary.account.KakaoTokenVerifier;
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:drawing;DB_CLOSE_DELAY=-1",
         "app.jwt-secret=dGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQtdGVzdC1zZWNyZXQ=",
-        "app.photo-dir=build/test-photos"
+        "app.photo-dir=build/test-photos",
+        "spring.jpa.properties.hibernate.generate_statistics=true"
 })
 @AutoConfigureMockMvc
 class DrawingControllerTest {
@@ -368,5 +369,71 @@ class DrawingControllerTest {
         assertThat(boards.findById(board)).isPresent();
         service.purgeExpired(today.plusDays(1));
         assertThat(boards.findById(board)).isEmpty();
+    }
+
+    @Test
+    void 이번_주_목록은_내가_참여한_것만_칸과_인원과_숨김을_담아_준다() throws Exception {
+        String a = login("d-list-a");
+        String b = login("d-list-b");
+        String first = newBoard(a, "ROWS_4");
+        join(b, first);
+        fill(b, first, 0, cell("민준", "default-1")).andExpect(status().isOk());
+        fill(a, first, 0, cell("지응", "default-2")).andExpect(status().isOk());
+        String second = newBoard(a, "ROWS_4");
+        String lastWeek = newBoard(a, "ROWS_4");
+        Board old = boards.findById(lastWeek).orElseThrow();
+        old.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(7));
+        boards.save(old);
+        String othersOnly = newBoard(b, "ROWS_4");
+        mvc.perform(post("/boards/" + first + "/cells/0/hide").header("Authorization", bearer(a)))
+                .andExpect(status().isNoContent());
+
+        String body = mvc.perform(get("/boards/current").header("Authorization", bearer(a)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        java.util.List<String> ids = JsonPath.read(body, "$[*].id");
+        assertThat(ids).containsExactlyInAnyOrder(first, second).doesNotContain(lastWeek, othersOnly);
+        assertThat((Integer) of(body, first, "members")).isEqualTo(2);
+        assertThat((Integer) of(body, first, "filled")).isEqualTo(2);
+        assertThat((Integer) of(body, first, "slots")).isEqualTo(3);
+        // 숨긴 사람(b)의 칸은 내용 없이, 내 칸은 그대로 온다
+        assertThat((Boolean) of(body, first, "cells[0].hidden")).isTrue();
+        assertThat((String) of(body, first, "cells[1].name")).isEqualTo("지응");
+        assertThat((Integer) of(body, second, "members")).isEqualTo(1);
+        assertThat((java.util.List<?>) of(body, second, "cells")).isEmpty();
+    }
+
+    @Test
+    void 이번_주_목록의_DB_조회_횟수는_참여한_개수와_상관없다() throws Exception {
+        String a = login("d-n1-a");
+        String b = login("d-n1-b");
+        String one = newBoard(a, "ROWS_4");
+        join(b, one);
+        fill(b, one, 0, cell("민준", "default-1")).andExpect(status().isOk());
+        long withOne = statementsFor(a);
+
+        for (int i = 0; i < 3; i++) {
+            String more = newBoard(a, "ROWS_4");
+            join(b, more);
+            fill(b, more, 0, cell("민준", "default-1")).andExpect(status().isOk());
+        }
+        long withFour = statementsFor(a);
+
+        assertThat(withFour).isEqualTo(withOne);
+    }
+
+    /** 목록 응답에서 id가 같은 항목의 값 하나. */
+    private static Object of(String body, String id, String path) {
+        net.minidev.json.JSONArray hits = JsonPath.read(body, "$[?(@.id=='" + id + "')]." + path);
+        return hits.get(0);
+    }
+
+    @Autowired jakarta.persistence.EntityManagerFactory emf;
+
+    /** `/boards/current` 한 번에 DB로 나간 SQL 수. */
+    private long statementsFor(String token) throws Exception {
+        org.hibernate.stat.Statistics stats = emf.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        stats.clear();
+        mvc.perform(get("/boards/current").header("Authorization", bearer(token))).andExpect(status().isOk());
+        return stats.getPrepareStatementCount();
     }
 }
