@@ -28,10 +28,10 @@ export default function DrawingListScreen() {
       <ScreenHeader title="함께 그리기" />
       {boards ? (
         <ScrollView contentContainerStyle={styles.body}>
-          <Text style={styles.note}>내 칸을 아직 안 올린 판이 위에, 그다음은 마감이 가까운 순서예요.</Text>
+          <Text style={styles.note}>내 칸을 아직 안 올린 함께 그리기가 위에, 그다음은 마감이 가까운 순서예요.</Text>
           <Text style={styles.section}>이번 주 ({boards.length})</Text>
           {boards.length === 0
-            ? <Text style={styles.note}>이번 주에 참여한 판이 없어요</Text>
+            ? <Text style={styles.note}>이번 주에 참여한 함께 그리기가 없어요</Text>
             : boards.map((b) => <DrawingBoardRow key={b.id} board={b} />)}
         </ScrollView>
       ) : (

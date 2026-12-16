@@ -251,7 +251,7 @@ export default function PickScreen() {
             <Text style={styles.note}>{FRAME.width}×{FRAME.height} 틀에서 이 칸이 보이는 범위가 주황 테두리예요.</Text>
           </>
         )}
-        <Text style={styles.note}>마감(토요일 자정) 전까지는 기록과 배경을 바꿀 수 있어요. 갤러리 사진은 서버에 올라가고 같은 판에 참여한 사람의 폰에서 보여요.</Text>
+        <Text style={styles.note}>마감(토요일 자정) 전까지는 기록과 배경을 바꿀 수 있어요. 갤러리 사진은 서버에 올라가고 같은 함께 그리기에 참여한 사람의 폰에서 보여요.</Text>
       </ScrollView>
       <View style={styles.footer}>
         {/* 오류는 올리기 버튼 위에 둔다. 스크롤 안에 두면 위쪽을 보고 있을 때 반응이 없는 것처럼 보인다 */}

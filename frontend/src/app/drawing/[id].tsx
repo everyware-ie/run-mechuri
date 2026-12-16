@@ -57,7 +57,7 @@ export default function DrawingBoardScreen() {
 
   const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot) } });
   const confirmRemove = (slot: number) =>
-    Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 판에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
+    Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 함께 그리기에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
       { text: '돌아가기', style: 'cancel' },
       { text: '빼기', style: 'destructive', onPress: () => removeCell(board.id, slot).then(load, fail) },
     ]);
@@ -74,7 +74,7 @@ export default function DrawingBoardScreen() {
   const onCell = (slot: number, cell: CellView | undefined) => {
     if (!cell) {
       if (board.closed) return Alert.alert('마감됐어요', '마감돼서 더 올릴 수 없어요');
-      if (mine) return Alert.alert('이미 내 칸이 있어요', '한 판에는 한 칸만 채울 수 있어요.');
+      if (mine) return Alert.alert('이미 내 칸이 있어요', '함께 그리기 하나에는 한 칸만 채울 수 있어요.');
       // 어느 빈 칸을 눌러도 가장 위의 빈 칸에 들어간다(FRD §5)
       return openPick(nextSlot(board));
     }

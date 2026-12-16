@@ -20,7 +20,7 @@ export default function JoinDrawingScreen() {
       <ScreenHeader title="초대 링크로 참여" />
       <View style={styles.body}>
         <Text style={styles.title}>받은 초대를 붙여 넣어 주세요</Text>
-        <Text style={styles.sub}>친구가 보낸 글이나 링크를 복사해서 아래 칸에 붙여 넣으면 판을 찾아요.</Text>
+        <Text style={styles.sub}>친구가 보낸 글이나 링크를 복사해서 아래 칸에 붙여 넣으면 함께 그리기를 찾아요.</Text>
         <TextInput
           value={text} onChangeText={setText} multiline autoFocus autoCapitalize="none" autoCorrect={false}
           placeholder={'Runary 함께 그리기에 참여해 주세요\nfrontend://drawing/invite/...'} placeholderTextColor={Colors.textMuted}
