@@ -16,7 +16,7 @@ updated: 2026-12-14
 
 | 확인 | 시뮬레이터 | 실기기 |
 |---|---|---|
-| 판 화면, 칸 채우기, 경로 스타일 고르기 | 가능 | 가능 |
+| 함께 그리기 화면, 칸 채우기, 경로 스타일 고르기 | 가능 | 가능 |
 | 이미지·영상 만들기 화면 | 가능 | 가능 |
 | 사진 앱에 저장 | 불가능 | 가능 |
 | 인스타그램 스토리 열기 | 불가능(인스타그램이 없다) | 가능 |
@@ -34,7 +34,7 @@ updated: 2026-12-14
 | 순서 | 할 일 | 어디서 |
 |---|---|---|
 | 1 | JWT 키를 만들고 서버를 켠다 | 터미널 1 |
-| 2 | 데모 판을 만든다 | 터미널 2 |
+| 2 | 데모 함께 그리기를 만든다 | 터미널 2 |
 | 3 | 개발용 앱을 시뮬레이터나 실기기에 설치한다 | 한 번만 |
 | 4 | 임시 코드(데모 패치)를 적용하고 `.env.local`을 쓴다 | `frontend/` |
 | 5 | 개발 서버(Metro)를 켜고 앱을 연결한다 | 터미널 3 |
@@ -43,7 +43,7 @@ updated: 2026-12-14
 
 ## 1. 서버 켜기
 
-서버는 로그인 토큰을 서명할 키(`app.jwt-secret`)가 있어야 켜진다. 이 키는 저장소에 두지 않는다. 테스트용이니 새로 만들면 된다. 같은 터미널에서 서버와 데모 판 스크립트가 같은 키를 써야 하므로 환경변수로 넘긴다.
+서버는 로그인 토큰을 서명할 키(`app.jwt-secret`)가 있어야 켜진다. 이 키는 저장소에 두지 않는다. 테스트용이니 새로 만들면 된다. 같은 터미널에서 서버와 데모 함께 그리기 스크립트가 같은 키를 써야 하므로 환경변수로 넘긴다.
 
 ```bash
 cd backend
@@ -59,7 +59,7 @@ SPRING_DATASOURCE_USERNAME=sa SPRING_DATASOURCE_PASSWORD= \
 - 서버는 `0.0.0.0`으로 열려 있어 같은 와이파이의 실기기가 접속할 수 있다
 - 확인: `curl -s -o /dev/null -w "%{http_code}\n" localhost:8090/boards/current`가 `401`이면 켜진 것이다(토큰이 없어서 401이 정상이다)
 
-## 2. 데모 판 만들기
+## 2. 데모 함께 그리기 만들기
 
 서버가 켜진 뒤, **1번과 같은 터미널**(`APP_JWT_SECRET`이 들어 있는 곳)에서 실행한다.
 
@@ -67,18 +67,18 @@ SPRING_DATASOURCE_USERNAME=sa SPRING_DATASOURCE_PASSWORD= \
 python3 scripts/group-drawing-demo/seed.py
 ```
 
-[seed.py](../../scripts/group-drawing-demo/seed.py)가 데모 사용자 1~10의 토큰을 만들어 판 3개를 만든다.
+[seed.py](../../scripts/group-drawing-demo/seed.py)가 데모 사용자 1~10의 토큰을 만들어 함께 그리기 3개를 만든다.
 
-| 판 | 내용 | 쓰임 |
+| 함께 그리기 | 내용 | 쓰임 |
 |---|---|---|
-| `four` | 4명이 모두 채운 판. 경로 선 스타일이 기본, 네온, 점선으로 섞여 있다 | 판 화면, 이미지, 영상 |
-| `ten` | 10명이 모두 채운 판 | 10칸 두 줄 배치 확인 |
-| `mine` | 3명이 채웠고 사용자 1만 비어 있는 판 | 칸 채우기와 `+`가 아래에 붙는 모습 |
+| `four` | 4명이 모두 채운 함께 그리기. 경로 선 스타일이 기본, 네온, 점선으로 섞여 있다 | 함께 그리기 화면, 이미지, 영상 |
+| `ten` | 10명이 모두 채운 함께 그리기 | 10칸 두 줄 배치 확인 |
+| `mine` | 3명이 채웠고 사용자 1만 비어 있는 함께 그리기 | 칸 채우기와 `+`가 아래에 붙는 모습 |
 
 스크립트는 마지막에 다음을 출력한다. 그대로 복사해서 쓴다.
 
 - `EXPO_PUBLIC_DEMO_TOKEN=...`: 4번에서 `.env.local`에 넣는다. 사용자 1의 토큰이고 30일 뒤 만료된다
-- 판을 여는 `xcrun simctl openurl` 명령 4줄: 6번에서 쓴다
+- 함께 그리기를 여는 `xcrun simctl openurl` 명령 4줄: 6번에서 쓴다
 
 ## 3. 개발용 앱 설치
 
@@ -169,19 +169,19 @@ xcrun simctl openurl booted "frontend://expo-development-client/?url=http%3A%2F%
 
 ## 6. 화면 열기
 
-2번 스크립트가 출력한 판 id를 `<id>`에 넣는다.
+2번 스크립트가 출력한 함께 그리기 id를 `<id>`에 넣는다.
 
 | 열고 싶은 화면 | 링크 |
 |---|---|
-| 판 화면 | `frontend://drawing/<id>` |
-| 칸 채우기(`mine` 판의 4번째 칸) | `frontend://drawing/pick?id=<id>&slot=3` |
+| 함께 그리기 화면 | `frontend://drawing/<id>` |
+| 칸 채우기(`mine` 함께 그리기의 4번째 칸) | `frontend://drawing/pick?id=<id>&slot=3` |
 | 이미지·영상 만들기 | `frontend://drawing/result?id=<id>` |
 | 영상 만들기 | `frontend://drawing/video?id=<id>` |
 
 - 시뮬레이터: `xcrun simctl openurl booted "<링크>"`
 - 실기기: `xcrun devicectl device process launch --device <식별자> --payload-url "<링크>" com.mechuri.runmechuri`. 앱 안에서 합동 그리기 카드로 들어가도 된다
 
-실기기에서는 직접 눌러서 확인한다. 칸 채우기에서 `mine` 판의 `+`를 눌러 가짜 기록을 올리면 4번째 칸으로 들어가고, 그 아래에 새 `+`가 생긴다. `이미지·영상 만들기`에서 `이미지로 저장`, `인스타그램 스토리에 올리기`, 영상 두 방식을 눌러 본다.
+실기기에서는 직접 눌러서 확인한다. 칸 채우기에서 `mine` 함께 그리기의 `+`를 눌러 가짜 기록을 올리면 4번째 칸으로 들어가고, 그 아래에 새 `+`가 생긴다. `이미지·영상 만들기`에서 `이미지로 저장`, `인스타그램 스토리에 올리기`, 영상 두 방식을 눌러 본다.
 
 ## 7. 끝나고 되돌리기
 
@@ -213,10 +213,10 @@ rm frontend/.env.local                                      # 다른 값을 쓰�
 docs/ops/group-drawing-local-test.md를 읽고 그 순서대로 합동 그리기를 [시뮬레이터 / 실기기]에서 테스트할 수 있게 켜 줘. 테스트하는 것까지만 하면 돼.
 
 할 일
-1. 서버를 켜고(APP_JWT_SECRET은 새로 만들어서 쓰고) scripts/group-drawing-demo/seed.py로 더미 데이터(데모 판)를 만들어 줘.
+1. 서버를 켜고(APP_JWT_SECRET은 새로 만들어서 쓰고) scripts/group-drawing-demo/seed.py로 더미 데이터(데모 함께 그리기)를 만들어 줘.
 2. 데모 패치(scripts/group-drawing-demo/demo-login.patch)를 적용하고 frontend/.env.local을 써 줘. 서버 주소는 폰이 실제로 닿는 맥 주소로 해 줘.
 3. Metro를 켜고 앱을 연결해 줘. 개발용 앱이 아직 없으면 문서 3번대로 설치해 줘.
-4. 판 화면을 링크로 열어서 내가 바로 테스트해 볼 수 있는 상태로 만들어 줘. 어떤 판이 무엇인지 알려 줘.
+4. 함께 그리기 화면을 링크로 열어서 내가 바로 테스트해 볼 수 있는 상태로 만들어 줘. 어떤 함께 그리기가 무엇인지 알려 줘.
 
 지켜 줄 것
 - 임시 코드(DEMO-TEMP)와 .env.local은 절대 커밋하지 마. 내가 끝났다고 하면 되돌려 줘.
