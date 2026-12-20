@@ -33,6 +33,12 @@ npx eas-cli submit:status --platform ios --profile production
 
 4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
 
+## 2026-12-15 합동 그리기 사진 저장소 연결
+
+기존 이미지 `bcb339b`를 유지하고 Cloud Run 리비전 `runary-prod-00014-hih`에 [서울 비공개 버킷](../../backend/CLOUD-RUN.md)을 연결했다. 트래픽을 100%로 전환했다. 앱 재빌드와 DB 변경은 없었다.
+
+같은 이미지로 두 번 실행한 Cloud Run 작업에서 파일 쓰기, 다른 인스턴스에서 읽기와 삭제를 확인했다. 사진 API는 인증 없는 요청에 401을 반환했다. 기존에 업로드에 실패한 사진은 다시 올려야 한다.
+
 ## 2026-12-15 로그인 내부 TestFlight 1.1.0(57)
 
 [PR #168](https://github.com/everyware-ie/run-mechuri/pull/168) 머지 후 main `e6c6385`에서 앱 버전을 1.1.0으로 올렸다.
