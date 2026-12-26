@@ -44,7 +44,7 @@ related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/
   - 로그인하지 못하면(네트워크 없음, 서버 오류) 그 실행만 로그인 없이 쓸 수 있게 함. 밖에서 측정을 못 하게 되면 안 되기 때문([FRD](../frd/account-login.md) §2 로그인 입구, 2026-11-22 확정)
 - 크루가 보류돼 크루 진입 시 로그인 권유는 지금 쓰이지 않음
 - 내 계정 화면에 백업 상태, 로그아웃, 탈퇴를 모음([FRD](../frd/account-login.md) §2-1 내 계정 화면)
-- **심사 위험**: 계정이 핵심 기능이 아닌 앱이 로그인을 강제하면 반려될 수 있음([App Review Guidelines 5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). 서버를 배포하기 전에는 스토어 빌드에 로그인이 나오지 않으므로, 대응은 서버 배포와 함께 정함 `[확인 필요]`
+- **심사 위험**: 계정이 핵심 기능이 아닌 앱이 로그인을 강제하면 반려될 수 있음([App Review Guidelines 5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). 서버는 2026-12-15에 배포했고([배포 문서](../../../backend/CLOUD-RUN.md)), 로그인이 들어간 빌드는 심사를 통과함(2026-12-27 지민 확인). 통과한 빌드 번호는 `[확인 필요]`
   - 2026-12-04 심사용 데모 계정을 준비하기로 함. 담당 지민([결정](../../decisions/2026-12-04-submit-by-1215-presets.md))
 
 ## 4. 계정에 무엇이 남나
@@ -76,7 +76,7 @@ related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/
 | 대상 | 업로드 | 이유 |
 |---|---|---|
 | Runary 측정 기록 | 함 | 앱 삭제 시 사라지는 데이터가 바로 이것 |
-| 건강 앱에서 불러온 기록 | 안 함 | 건강 앱에 원본이 남아 재조회 가능. 크루원에게 보여 줄지는 회의에서 결정([안건](../../ideation/jminkkk/2026-11-17-meeting-agenda.md)) |
+| 건강 앱에서 불러온 기록 | 안 함. 단 리캡을 만들 때는 함 | 건강 앱에 원본이 남아 재조회 가능. 크루원에게 보여 줄지는 회의에서 결정([안건](../../ideation/jminkkk/2026-11-17-meeting-agenda.md)). 리캡 예외는 [2026-12-27 결정](../../decisions/2026-12-27-running-recap.md)과 [리캡 PRD](2026-running-recap.md) |
 | 편집 상태(배경, 프리셋, 러닝 데이터 등) | 안 함 | 범위를 가장 작게 시작 |
 | 결과물(영상) | 안 함 | 용량이 커서 저장 비용 발생 |
 
