@@ -66,6 +66,7 @@
 
 - **경로 선 스타일(2026-12-14).** 서버 `BoardCell.routeStyle`(plain, neon, dash, 옛 행은 plain)와 `INVALID_ROUTE_STYLE` 검사. 앱은 `RouteStroke`(`drawing-board.tsx`)가 스타일별 SVG 선을 그리고 칸 채우기 시트에서 고른다. 영상은 `BoardClipCell.style`을 받아 `BoardClip.swift strokeRoute`가 같은 굵기·색으로 그린다. 기존 프리셋(불빛 러너 등)은 쓰지 않는다
 
+- **내린 칸의 경로가 DB에 남던 문제(2026-12-26).** `board_cell.record`는 Postgres에서 `oid`라 내용이 큰 객체(large object)에 따로 있다. 칸을 내리거나, 바꾸거나, 탈퇴해도 행만 지워지고 경로는 DB에 남았다. API로는 볼 수 없었다. `V4`가 이미 남은 것을 지우고, DB 트리거가 앞으로 함께 지운다. 테스트는 H2라 이 문제를 잡지 못한다. 버리는 Postgres에서 내리기, 다시 올리기, 탈퇴를 확인했다
 - **보관함 카드 목록(2026-12-14).** 카드(`drawing-entry.tsx`)는 정렬한 판 2개까지만 `DrawingBoardRow`로 보이고, 3개 이상이면 `전체 보기 (N)`로 `drawing/list`(이번 주 판 전체, 세로 스크롤)에 보낸다. 정렬과 행의 글은 `drawing.ts`의 `sortBoards`, `boardTitle`, `boardDots`, `boardSummary`, `boardAction`이 정하고 단위 테스트가 있다. 서버 목록(`/boards/current`)은 이번 주 판 전체를 주고 정렬은 앱이 한다. 지난 주 판과 `같은 멤버로 다시 만들기`는 서버에 지난 판을 주는 길이 없어 후속이다. 시뮬레이터에서 판 6개로 확인했다
 
 - **초대 링크 붙여 넣기(2026-12-14).** 초대 링크는 `frontend://drawing/invite/<id>`라 메신저가 눌러지는 링크로 바꿔 주지 않을 수 있다. 카드(`drawing-entry.tsx`)의 `붙여 넣어 참여하기`가 `drawing/join`을 열고, `inviteIdFromText`(`drawing.ts`)가 붙여 넣은 글에서 판 id(UUID)를 찾아 기존 `drawing/invite/[id]`로 보낸다. 클립보드 라이브러리 없이 입력창에 직접 붙여 넣는다. 실제 메신저로 보낸 링크가 눌러지는지는 실기기에서 확인하지 못했다 `[확인 필요]`. `https://` 링크는 서버와 도메인이 정해진 뒤의 일이다
