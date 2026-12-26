@@ -58,7 +58,7 @@ export default function DrawingVideoScreen() {
   }, [board, mode]);
 
   const make = async (): Promise<string> => {
-    if (!board) throw new Error('판을 불러오지 못했어요');
+    if (!board) throw new Error('함께 그리기를 불러오지 못했어요');
     if (made.current?.mode === mode) return made.current.path;
     setPercent(0);
     const path = await renderBoardVideo(board, token, mode, (p) => setPercent(Math.round(p * 100)));

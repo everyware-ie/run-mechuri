@@ -97,21 +97,40 @@ const ERROR_TEXT: Record<string, string> = {
   CLOSED: '마감돼서 더 올릴 수 없어요',
   FULL: '이미 10명이 다 찼어요',
   SLOT_TAKEN: '다른 사람과 동시에 올렸어요. 다시 올려 주세요',
-  ALREADY_HAS_CELL: '이 판에는 이미 내 칸이 있어요',
+  ALREADY_HAS_CELL: '이 함께 그리기에는 이미 내 칸이 있어요',
   OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
   INVALID_CAPTION: `한 줄 글은 ${MAX_CAPTION}자까지 적을 수 있어요`,
   INVALID_ROUTE_SCALE: '경로 크기를 다시 골라 주세요',
-  NOT_MEMBER: '참여한 판이 아니에요',
-  NO_BOARD: '찾을 수 없는 판이에요',
+  NOT_MEMBER: '참여한 함께 그리기가 아니에요',
+  NO_BOARD: '찾을 수 없는 함께 그리기예요',
+  TIMEOUT: '서버 응답이 늦어요. 잠시 뒤에 다시 시도해 주세요',
 };
 export const errorText = (e: unknown) =>
   (e instanceof DrawingError && ERROR_TEXT[e.code]) || '잠시 뒤에 다시 시도해 주세요';
 
+/**
+ * 요청을 포기하는 시간. 운영 서버가 쉬다가 깨어나는 데 최대 37초가 걸려서(2026-12-16 측정) 그보다 길게 둔다.
+ * 짧게 잡으면 서버가 거의 다 깨어났을 때 끊고 다시 처음부터 기다리게 된다.
+ */
+export const REQUEST_TIMEOUT_MS = 45_000;
+/** 이보다 오래 걸리면 화면에 기다리는 이유를 알린다(FRD §1). */
+export const SLOW_AFTER_MS = 3_000;
+
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getSavedToken();
   if (!token) throw new DrawingError('NO_LOGIN', 401);
-  const res = await request(path, { ...init, token });
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await request(path, { ...init, token, signal: abort.signal });
+  } catch (e) {
+    if (abort.signal.aborted) throw new DrawingError('TIMEOUT', 0);
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new DrawingError((body as { error?: string }).error ?? 'UNKNOWN', res.status);
@@ -374,7 +393,7 @@ export function boardTitle(board: BoardView): string {
     .sort((a, b) => a.slot - b.slot)
     .slice(0, 2)
     .map((c) => c.name as string);
-  if (names.length === 0) return `새 판 · ${board.members}명`;
+  if (names.length === 0) return `새 함께 그리기 · ${board.members}명`;
   const rest = Math.max(0, board.members - names.length);
   return rest > 0 ? `${names.join(', ')} 외 ${rest}명` : names.join(', ');
 }
