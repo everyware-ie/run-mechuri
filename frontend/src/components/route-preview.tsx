@@ -720,9 +720,9 @@ function useUIThreadClock(
   onProgressSample: (progress: number) => void,
   videoRate = false,
 ) {
-  const held = useSharedValue(0);
   const elapsed = useSharedValue(0);
   const progress = useDerivedValue(() => Math.min(elapsed.value / DRAW_SECONDS, 1));
+  const held = useSharedValue(0);
 
   const frameStats = useSharedValue({ frames: 0, totalMs: 0, maxMs: 0, over34: 0, over100: 0, worstProgress: 0 });
   const frameCallback = useFrameCallback((frameInfo) => {
