@@ -55,7 +55,11 @@ export type CellView = {
   showTime: boolean | null;
   showPace: boolean | null;
   routeStyle: string | null;
+  /** 받은 응원. 새것이 앞이다. 예전에 저장한 응답에는 없다 */
+  cheers?: Cheer[] | null;
 };
+export type CheerKind = 'WELL_DONE' | 'COOL' | 'TOGETHER';
+export type Cheer = { name: string; kind: CheerKind; mine: boolean };
 /** 함께하지만 아직 안 올린 사람. key는 그날의 문구를 고를 때 쓴다. */
 export type Waiting = { key: string; name: string };
 export type BoardView = Period & {
@@ -73,6 +77,8 @@ export type BoardView = Period & {
   slots: number;
   cells: CellView[];
   waiting: Waiting[] | null;
+  /** 내 자리의 문구를 고르는 값. 친구에게 보이는 내 자리와 같은 문구가 된다 */
+  myKey: string | null;
   /** 같은 친구들과 한 번 더 시작한 것. 내가 들어 있을 때만 온다 */
   nextBoardId: string | null;
 };
@@ -141,7 +147,9 @@ export const REQUEST_TIMEOUT_MS = 45_000;
 /** 이보다 오래 걸리면 화면에 기다리는 이유를 알린다(FRD §1). */
 export const SLOW_AFTER_MS = 3_000;
 
-async function call<T>(path: string, init: RequestInit = {}, needsLogin = true, anonymous = false): Promise<T> {
+const call = async <T>(...args: Parameters<typeof send>) => (await send<T>(...args)).body;
+
+async function send<T>(path: string, init: RequestInit = {}, needsLogin = true, anonymous = false): Promise<{ status: number; body: T }> {
   const token = anonymous ? null : await getSavedToken();
   if (!token && needsLogin) throw new DrawingError('NO_LOGIN', 401);
   const abort = new AbortController();
@@ -160,10 +168,10 @@ async function call<T>(path: string, init: RequestInit = {}, needsLogin = true, 
     clearTimeout(timer);
     init.signal?.removeEventListener('abort', stop);
   }
-  if (res.status === 204) return undefined as T;
+  if (res.status === 204) return { status: 204, body: undefined as T };
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new DrawingError((body as { error?: string }).error ?? 'UNKNOWN', res.status);
-  return body as T;
+  return { status: res.status, body: body as T };
 }
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -176,6 +184,13 @@ export const myBoards = (before?: string) => call<BoardPage>(`/boards/mine${befo
 export const renameBoard = (id: string, name: string) => call<BoardView>(`/boards/${id}/name`, { method: 'PUT', body: json({ name }) });
 /** 끝난 것을 내 목록에서만 지운다. */
 export const removeFromList = (id: string) => call<void>(`/boards/${id}/listing`, { method: 'DELETE' });
+/** 끝난 뒤 같은 친구들과 한 번 더. 누가 먼저 시작했으면 그것이 오고 created가 거짓이다. */
+export async function startAgain(id: string, next: Period & { name: string }): Promise<{ board: BoardView; created: boolean }> {
+  const { status, body } = await send<BoardView>(`/boards/${id}/again`, { method: 'POST', body: json(next) });
+  return { board: body, created: status === 201 };
+}
+/** 진행 중인 것에서 나간다. 내 러닝과 주고받은 응원도 지워진다. */
+export const leaveBoard = (id: string) => call<void>(`/boards/${id}/membership`, { method: 'DELETE' });
 export const getBoard = (id: string) => call<BoardView>(`/boards/${id}`);
 /** 초대받은 화면. 로그인하지 않아도 볼 수 있다. 로그인했으면 이미 함께하는지도 온다. */
 export async function getPreview(id: string): Promise<Preview> {
@@ -195,6 +210,12 @@ export const removeCell = (id: string, slot: number) => call<void>(`/boards/${id
 export const reportCell = (id: string, slot: number, reason: ReportReason) =>
   call<void>(`/boards/${id}/cells/${slot}/report`, { method: 'POST', body: json({ reason }) });
 export const hideCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/hide`, { method: 'POST' });
+export const unhideCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/hide`, { method: 'DELETE' });
+export const putCheer = (id: string, slot: number, kind: CheerKind) =>
+  call<void>(`/boards/${id}/cells/${slot}/cheer`, { method: 'PUT', body: json({ kind }) });
+export const dropCheer = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/cheer`, { method: 'DELETE' });
+/** 받은 응원을 본 것으로 두고 지금 모습을 받는다. */
+export const seeCheers = (id: string) => call<BoardView>(`/boards/${id}/cheers/seen`, { method: 'POST' });
 
 /** 사진을 올리다 포기하는 시간. 1600px 사진이 느린 연결에서도 끝날 만큼 둔다. */
 const PHOTO_TIMEOUT_MS = 120_000;
@@ -234,8 +255,15 @@ export async function uploadCellPhoto(id: string, slot: number, fileUri: string,
 /** 내 칸이 이 판에 있으면 그 칸. 없으면 null. */
 export const myCell = (board: BoardView) => board.cells.find((c) => c.mine) ?? null;
 
-/** FRD §4 이미지는 2칸 이상 채워졌을 때 만들 수 있다. 마감 전에는 칸이 바뀔 수 있어 다시 만들면 된다. */
-export const canShare = (board: BoardView) => board.filled >= MIN_CELLS;
+/** 내 러닝을 내린 모습 */
+export const withoutCell = (board: BoardView, slot: number): BoardView =>
+  ({ ...board, filled: Math.max(0, board.filled - 1), cells: board.cells.filter((c) => c.slot !== slot) });
+/** 이 사람을 숨긴 모습. 서버가 주는 숨긴 칸과 같다 */
+export const withHidden = (board: BoardView, slot: number): BoardView =>
+  ({ ...board, cells: board.cells.map((c) => (c.slot === slot ? { ...c, hidden: true, name: null, record: null, photoUrl: null, cheers: [] } : c)) });
+
+/** FRD §4 두 명 이상 올렸을 때 저장할 수 있다. 숨긴 러닝은 저장하는 영상에 들어가지 않아 세지 않는다. */
+export const canShare = (board: BoardView) => board.filled - board.cells.filter((c) => c.hidden).length >= MIN_CELLS;
 
 /** FRD §4 초대 링크는 마감 전이고 10명이 안 찼을 때만 보낸다. */
 export const canInvite = (board: BoardView) => !board.closed && board.members < MAX_CELLS;
@@ -410,9 +438,9 @@ export function shapeOf(coordinates: { latitude: number; longitude: number }[]):
 
 /** 경로가 상자 끝에 닿지 않게 두는 여백. 선 두께만큼이다. */
 const ROUTE_PAD = 0.03;
-/** 칸 안의 경로 좌표(칸 왼쪽 위가 0). 칸 가운데에 두고 높이는 칸 높이의 routeScale배다. */
+/** 칸 안의 경로 좌표(칸 왼쪽 위가 0). 칸 가운데에 두고 칸의 짧은 쪽에 맞춘다. 내 러닝처럼 세로로 긴 화면에서도 넘치지 않는다. */
 export function cellRoute(points: DrawingPoint[], width: number, height: number, routeScale: number): { x: number; y: number }[] {
-  const side = height * routeScale;
+  const side = Math.min(width, height) * routeScale;
   const dx = (width - side) / 2, dy = (height - side) / 2;
   return routePoints(points, side, side, ROUTE_PAD).map((p) => ({ x: p.x + dx, y: p.y + dy }));
 }

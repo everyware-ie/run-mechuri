@@ -27,8 +27,10 @@ export function CellBackground({ background, photo, crop, rect, width, onLoad, o
   if (index >= 0) return <Image source={DRAWING_BACKGROUNDS[index].image} style={styles.fill} contentFit="cover" onLoad={onLoad} />;
   if (!photo) return null;
   const known = size?.uri === photo.uri ? size : null;
-  const region = known && visibleRegion(known, rect, crop.x, crop.y);
-  const scale = known ? Math.max(FRAME.width / known.width, FRAME.height / known.height) * width / rect.width : 1;
+  // 내 러닝과 친구 러닝은 9:16보다 길 수 있다. 그때는 그 높이까지 사진이 덮이게 한다
+  const frame = { width: FRAME.width, height: Math.max(FRAME.height, rect.height) };
+  const region = known && visibleRegion(known, rect, crop.x, crop.y, frame);
+  const scale = known ? Math.max(frame.width / known.width, frame.height / known.height) * width / rect.width : 1;
   return (
     <Image source={photo} contentFit={region ? 'fill' : 'cover'}
       onLoad={(e) => {

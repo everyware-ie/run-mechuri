@@ -44,10 +44,14 @@ export function CenterDialog({ visible, onClose, title, children }: Props & { ti
   );
 }
 
-export function MenuRow({ title, onPress, danger }: { title: string; onPress: () => void; danger?: boolean }) {
+/** 가운데 창의 설명 */
+export const DialogText = ({ children }: { children: ReactNode }) => <Text style={styles.dialogText}>{children}</Text>;
+
+export function MenuRow({ title, onPress, danger, center, disabled }: { title: string; onPress: () => void; danger?: boolean; center?: boolean; disabled?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.menu, pressed && { opacity: 0.6 }]}>
-      <Text style={[styles.menuText, danger && { color: Colors.accent }]}>{title}</Text>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.menu, center && { alignItems: 'center' }, (pressed || disabled) && { opacity: 0.6 }]}>
+      <Text style={[styles.menuText, danger && { color: '#FF8A65' }]}>{title}</Text>
     </Pressable>
   );
 }
@@ -77,7 +81,8 @@ const styles = StyleSheet.create({
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: { backgroundColor: Colors.bgToast, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22, paddingHorizontal: 18, gap: 12 },
   dialog: { backgroundColor: Colors.bgToast, borderRadius: Radius.card, padding: 20, gap: 12 },
-  dialogTitle: { fontFamily: Fonts.sansBold, fontSize: 21, color: Colors.text },
+  dialogTitle: { fontFamily: Fonts.sansBold, fontSize: 21, lineHeight: 28, color: Colors.text, textAlign: 'center' },
+  dialogText: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 22, color: Colors.textMuted, textAlign: 'center' },
   menu: { height: 54, justifyContent: 'center' },
   menuText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text },
   button: { height: 54, borderRadius: Radius.pill + 1, alignItems: 'center', justifyContent: 'center' },

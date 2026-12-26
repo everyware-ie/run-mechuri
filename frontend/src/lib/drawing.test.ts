@@ -1,4 +1,4 @@
-import { inviteIdFromText, cellProgress, cellRoute, movedCrop, presetOf, routePoints, shapeOf, strokeOf, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
+import { inviteIdFromText, cellProgress, cellRoute, movedCrop, presetOf, routePoints, shapeOf, strokeOf, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, startAgain, withHidden, withoutCell, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
   type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -7,7 +7,7 @@ jest.mock('@/lib/account', () => ({ getSavedToken: () => mockToken(), request: (
 
 const board = (over: Partial<BoardView>): BoardView => ({
   id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
-  filled: 0, members: 1, slots: 2, cells: [], startDate: '2026-11-29', endDate: '2026-12-05', name: null, waiting: null, nextBoardId: null, ...over,
+  filled: 0, members: 1, slots: 2, cells: [], startDate: '2026-11-29', endDate: '2026-12-05', name: null, waiting: null, myKey: null, nextBoardId: null, ...over,
 });
 
 describe('올릴 수 있는 기록 (FRD §2 기간)', () => {
@@ -145,6 +145,8 @@ describe('아래 버튼', () => {
     expect(canShare(board({ filled: 0 }))).toBe(false);
     expect(canShare(board({ filled: 1 }))).toBe(false);
     expect(canShare(board({ filled: 2 }))).toBe(true);
+    // 숨긴 러닝은 영상에 들어가지 않는다
+    expect(canShare(board({ filled: 2, cells: [{ slot: 1, hidden: true }] as never }))).toBe(false);
   });
   test('초대는 마감 전이고 10명이 안 찼을 때만 보낸다', () => {
     expect(canInvite(board({ members: 3 }))).toBe(true);
@@ -183,6 +185,15 @@ describe('서버 호출', () => {
       .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ inviter: '민준' }) });
     await expect(getPreview('b1')).resolves.toEqual({ inviter: '민준' });
     expect(mockRequest.mock.calls.map((c) => c[1].token)).toEqual(['tok', undefined]);
+  });
+
+  test('한 번 더는 내가 시작했는지, 친구가 먼저 시작했는지 알려 준다', async () => {
+    const next = { name: '한강 러너들', startDate: '2026-12-20', endDate: '2026-12-26' };
+    mockRequest.mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ id: 'n' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ id: 'n' }) });
+    await expect(startAgain('b1', next)).resolves.toEqual({ board: { id: 'n' }, created: true });
+    await expect(startAgain('b1', next)).resolves.toEqual({ board: { id: 'n' }, created: false });
+    expect(mockRequest).toHaveBeenCalledWith('/boards/b1/again', expect.objectContaining({ method: 'POST' }));
   });
 
   test('서버가 준 오류 코드를 문구로 바꾼다', async () => {
@@ -335,6 +346,14 @@ describe('올리는 경로 (FRD §5)', () => {
     expect(shapeOf([])).toEqual([]);
   });
 
+  it('세로로 긴 화면에서는 너비에 맞춰 넘치지 않는다', () => {
+    const points = cellRoute(shapeOf(run), 360, 600, 1);
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(360);
+    expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(300);
+  });
+
   it('칸 가운데에 놓고, 크기를 키우면 칸 높이까지 커진다', () => {
     for (const scale of [0.5, 0.8, 1]) {
       const points = cellRoute(shapeOf(run), 360, 160, scale);
@@ -379,5 +398,14 @@ describe('붙여 넣은 초대에서 판 찾기', () => {
     expect(inviteIdFromText('')).toBeNull();
     expect(inviteIdFromText('초대 링크 좀 보내줘')).toBeNull();
     expect(inviteIdFromText('8b2ac57e-f764-497d-b432')).toBeNull();
+  });
+});
+
+describe('바꾼 모습을 먼저 보인다 (FRD §7, §10)', () => {
+  const b = board({ filled: 2, cells: [{ slot: 1, mine: true }, { slot: 2, name: '민준', record: {}, cheers: [{}] }] as never });
+  it('내리면 칸과 올린 수가 줄고, 숨기면 이름과 러닝이 사라진다', () => {
+    expect(withoutCell(b, 1)).toMatchObject({ filled: 1, cells: [{ slot: 2 }] });
+    expect(withHidden(b, 2).cells[1]).toMatchObject({ slot: 2, hidden: true, name: null, record: null, cheers: [] });
+    expect(withHidden(b, 2).cells[0]).toBe(b.cells[0]);
   });
 });

@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { onBoardChange } from '@/lib/board-changes';
 import { SLOW_AFTER_MS, errorText, myBoards, type BoardPage } from '@/lib/drawing';
 import { loadCachedList, saveCachedList } from '@/lib/drawing-cache';
-import { mergeFirstPage } from '@/lib/runaries';
+import { mergeFirstPage, type BoardSummary } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md §1 진입 (지난 러너리즈, 불러오는 동안)
 // 전에 받은 목록이 있으면 먼저 보이고, 서버 응답이 오면 바꾼다. 끝난 것은 아래로 내리면 이어서 받는다.
@@ -21,8 +22,6 @@ export type MyBoards = {
   moreFailed: boolean;
   reload: () => void;
   loadMore: () => void;
-  /** 내가 바꾼 이름을 목록에 바로 보인다 */
-  setName: (id: string, name: string | null) => void;
 };
 
 export function useMyBoards(enabled = true): MyBoards {
@@ -80,13 +79,13 @@ export function useMyBoards(enabled = true): MyBoards {
       .finally(() => { loadingMore.current = false; });
   }, [next, loading]);
 
-  const setName = useCallback((id: string, name: string | null) => {
-    setPage((now) => now && {
-      ...now,
-      ongoing: now.ongoing.map((b) => (b.id === id ? { ...b, name } : b)),
-      ended: now.ended.map((b) => (b.id === id ? { ...b, name } : b)),
-    });
-  }, []);
+  // 다른 화면에서 바꾼 것을 서버에서 다시 받기 전에 바로 보인다
+  useEffect(() => onBoardChange((change) => {
+    const apply = (list: BoardSummary[]) => (change.type === 'left' ? list.filter((b) => b.id !== change.id)
+      : list.map((b) => (b.id !== change.id ? b
+        : change.type === 'name' ? { ...b, name: change.name } : change.type === 'cheersSeen' ? { ...b, newCheers: 0 } : b)));
+    setPage((now) => now && { ...now, ongoing: apply(now.ongoing), ended: apply(now.ended) });
+  }), []);
 
-  return { page, loading, slow, error, moreFailed, reload: () => { load(); }, loadMore, setName };
+  return { page, loading, slow, error, moreFailed, reload: () => { load(); }, loadMore };
 }

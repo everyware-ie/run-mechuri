@@ -23,6 +23,8 @@ export type BoardSummary = Period & {
   filled: number;
   members: number;
   mine: boolean;
+  /** 내 러닝이 받은 응원 가운데 아직 안 본 것 */
+  newCheers?: number;
   thumbs: Thumb[];
 };
 
@@ -102,6 +104,40 @@ export const leftText = (endDate: string, today: string) => {
   const left = daysBetween(today, endDate);
   return left <= 0 ? '오늘 밤 12시까지' : `${left}일 남음`;
 };
+
+/** 모인 화면의 상태 줄(FRD §4, §14). */
+export function boardStatus(b: Period & { closed: boolean; filled: number; members: number }, today: string): string {
+  if (notStarted(b, today)) return `${b.members}명 함께 · ${dayText(b.startDate)} 시작`;
+  if (b.closed) return b.filled > 0 ? `${b.filled}명 올림` : '올린 러닝 없음';
+  const status = b.filled === 0 ? '첫 러닝 기다리는 중' : b.members < 2 ? '친구 기다리는 중'
+    : b.filled >= b.members ? `${b.filled}명 모두 올림` : `${b.members}명 중 ${b.filled}명 올림`;
+  return `${status} · ${leftText(b.endDate, today)}`;
+}
+
+// FRD §4 친구의 빈 자리
+const WAITING_TEXT = ['운동화 끈 묶는 중', '양말 짝 찾는 중', '플레이리스트만 고르는 중', '꿈에서 달리는 중', '날씨 탓하는 중', '내일로 미루는 중'];
+const MISSED_TEXT = ['이번엔 쉬어 감', '이번엔 응원 담당', '다음을 위해 충전 중'];
+/** 글을 숫자로 바꾼다(FNV-1a). 어느 폰에서나 같다. */
+const hash = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ (c.codePointAt(0) ?? 0), 0x01000193) >>> 0, 0x811c9dc5);
+/** 아직 안 올린 사람의 문구. 서버가 정하지 않아도 같은 날에는 모두에게 같고, 날이 바뀌면 바뀐다. 끝난 뒤에는 그대로다. */
+export function seatText(boardId: string, key: string, today: string, closed: boolean): string {
+  // key는 들어온 순서대로 커지는 번호라, 나란히 기다리는 사람끼리 문구가 덜 겹친다
+  const seed = hash(boardId) + (/^\d{1,15}$/.test(key) ? Number(key) : hash(key));
+  return closed ? MISSED_TEXT[seed % MISSED_TEXT.length] : WAITING_TEXT[(seed + ms(today) / DAY) % WAITING_TEXT.length];
+}
+
+/** 화면에 한 번이라도 들어온 자리의 수. 위에서부터 세고, 3분의 1쯤 보이면 들어온 것으로 본다. reach는 목록 위에서 화면 아래 끝까지의 길이다. */
+export function revealed(heights: number[], gap: number, reach: number): number {
+  let top = 0;
+  for (let i = 0; i < heights.length; i++) {
+    if (reach < top + heights[i] * 0.35) return i;
+    top += heights[i] + gap;
+  }
+  return heights.length;
+}
+
+/** 이름 셋까지. 더 있으면 `민준, 하늘, 유진 외 4명`. */
+export const nameList = (names: string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명`);
 
 /** 카드의 상태 글. 여러 개를 낮은 줄로 보일 때(short)는 내 차례와 기다리는 말을 뺀다. */
 export function statusText(b: Pick<BoardSummary, 'filled' | 'members' | 'mine'>, short = false): string {

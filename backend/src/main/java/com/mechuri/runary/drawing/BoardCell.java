@@ -91,6 +91,7 @@ class BoardCell {
         this.updatedAt = Instant.now();
     }
 
+    Long getId() { return id; }
     String getBoardId() { return boardId; }
     int getSlot() { return slot; }
     Long getAccountId() { return accountId; }

@@ -26,14 +26,15 @@ type Props = {
   height: number;
   /** 칸 높이에 대한 경로의 크기 */
   routeScale: number;
-  /** 0이면 다 그려진 모습이다. 값이 커질 때마다 처음부터 한 번 그리고 멈춘다. */
-  play?: number;
+  /** 0이면 다 그려진 모습이다. 값이 커질 때마다 처음부터 한 번 그리고 멈춘다. null이면 그릴 차례를 기다리며 비워 둔다. */
+  play?: number | null;
   /** 화면 1dp에 해당하는 1080 캔버스의 길이를 바꾼다. 칸이 아니라 작은 그림에 쓸 때 준다. */
   unit?: number;
 };
 
-export const CellRoute = memo(function CellRoute({ points, distanceMeters, preset, width, height, routeScale, play = 0, unit = width / CANVAS_WIDTH }: Props) {
+export const CellRoute = memo(function CellRoute({ points, distanceMeters, preset, width, height, routeScale, play: turn = 0, unit = width / CANVAS_WIDTH }: Props) {
   const still = useReducedMotion();
+  const play = turn ?? 0;
   const focused = useIsFocused();
   const [active, setActive] = useState(() => AppState.currentState === 'active');
   const [playing, setPlaying] = useState(play > 0);
@@ -60,7 +61,8 @@ export const CellRoute = memo(function CellRoute({ points, distanceMeters, prese
   const meters = useMemo(() => lightingDistanceMeters(distanceMeters, points), [distanceMeters, points]);
   const transform = useMemo(() => [{ scale: unit }], [unit]);
   const one = useSharedValue(1), zero = useSharedValue(0);
-  if (points.length < 2) return null;
+  // 동작 줄이기를 켰으면 기다리지 않고 완성된 모습을 보인다
+  if (points.length < 2 || (turn === null && !still)) return null;
   return (
     <View pointerEvents="none" style={{ width, height }}>
       {/* 프리셋을 바꾸거나 다시 그릴 때 캔버스를 새로 만들어 처음부터 시작한다 */}

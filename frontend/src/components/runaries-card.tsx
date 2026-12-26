@@ -71,7 +71,7 @@ export function RunariesCard({ boards, hasAny, today, token, slow, error, onRetr
               <Text style={styles.sub}>{cardText(b, today)}</Text>
               <Text style={styles.sub}>{periodText(b)}</Text>
             </View>
-            <Text style={styles.badge}>진행 중</Text>
+            {b.newCheers ? <Text style={[styles.badge, styles.cheer]}>새 응원 {b.newCheers}</Text> : <Text style={styles.badge}>진행 중</Text>}
           </Pressable>
           {isMyTurn(b, today) && <BigButton title="내 러닝 올리기" onPress={() => onUpload(b.id)} />}
         </View>
@@ -92,7 +92,8 @@ export function RunariesCard({ boards, hasAny, today, token, slow, error, onRetr
                   accessibilityLabel={`${boardName(b, today)}에 내 러닝 올리기`} style={styles.upload}>
                   <Text style={styles.uploadText}>올리기</Text>
                 </Pressable>
-              ) : <Text style={styles.chevron} accessible={false}>›</Text>}
+              ) : b.newCheers ? <Text style={[styles.badge, styles.cheer, { alignSelf: 'center' }]}>새 응원 {b.newCheers}</Text>
+                : <Text style={styles.chevron} accessible={false}>›</Text>}
             </View>
           ))}
           {list.length > VISIBLE && (
@@ -134,6 +135,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 13, paddingHorizontal: 10, paddingVertical: 5,
     backgroundColor: 'rgba(237,241,245,0.09)', fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.text,
   },
+  cheer: { backgroundColor: 'rgba(255,90,43,0.18)', color: '#FF8A65' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9 },
   line: { borderTopWidth: 1, borderTopColor: Colors.border },
   rowMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },

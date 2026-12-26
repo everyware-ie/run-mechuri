@@ -59,11 +59,13 @@ class RunariesTest {
     @MockitoBean KakaoTokenVerifier kakao;
 
     @Autowired AccountHideRepository hides;
+    @Autowired CheerRepository cheers;
     @Autowired AccountRepository accounts;
 
     // 닉네임은 서로 겹칠 수 없어서 시험마다 비우고 시작한다
     @BeforeEach
     void clean() {
+        cheers.deleteAll();
         cells.deleteAll();
         members.deleteAll();
         boards.deleteAll();
@@ -218,6 +220,9 @@ class RunariesTest {
         fill(b, id, "하늘").andExpect(status().isOk());
         call(get("/boards/" + id), a, null).andExpect(jsonPath("$.waiting", hasSize(1)))
                 .andExpect(jsonPath("$.waiting[0].name").value("유진")).andExpect(jsonPath("$.waiting[0].key").isNotEmpty());
+        // 내 자리의 값은 친구에게 보이는 것과 같다
+        String key = read(call(get("/boards/" + id), a, null), "$.waiting[0].key");
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.myKey").value(key));
         // 나는 빼고 준다. 내 자리는 앱이 따로 그린다
         call(get("/boards/" + id), c, null).andExpect(jsonPath("$.waiting[*].name", contains("민준")));
         // 숨긴 사람은 보이지 않는다
@@ -398,5 +403,152 @@ class RunariesTest {
         String week = read(call(post("/boards"), a, "{\"layout\":\"ROWS_4\"}"), "$.id");
         String fromToday = read(create(a, "오늘부터", TODAY, TODAY.plusDays(3)), "$.id");
         call(get("/boards/current"), a, null).andExpect(jsonPath("$[*].id", containsInAnyOrder(week, fromToday)));
+    }
+
+    private ResultActions cheer(String token, String board, int slot, String kind) throws Exception {
+        return call(put("/boards/" + board + "/cells/" + slot + "/cheer"), token, "{\"kind\":\"" + kind + "\"}");
+    }
+
+    @Test
+    void 친구의_러닝에_응원을_하나_보내고_바꾸고_취소한다() throws Exception {
+        String a = login("r-cheer-a", "민준");
+        String b = login("r-cheer-b", "하늘");
+        String c = login("r-cheer-c", "유진");
+        String id = board(a, null);
+        join(b, id);
+        join(c, id);
+        fill(a, id, "민준").andExpect(status().isOk());
+        fill(b, id, "하늘이").andExpect(status().isOk());
+
+        cheer(c, id, 0, "COOL").andExpect(status().isNoContent());
+        cheer(b, id, 0, "TOGETHER").andExpect(status().isNoContent());
+        // 새것이 앞이다. 올린 사람은 여기서 쓰는 이름, 아직 안 올린 사람은 닉네임으로 보인다. 함께하는 모두에게 보인다
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.cells[0].cheers[*].name", contains("하늘이", "유진")))
+                .andExpect(jsonPath("$.cells[0].cheers[*].mine", contains(false, false))).andExpect(jsonPath("$.cells[1].cheers", hasSize(0)));
+        // 다른 말을 누르면 하나인 채로 바뀌고 가장 최근 것이 된다
+        cheer(c, id, 0, "WELL_DONE").andExpect(status().isNoContent());
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.cells[0].cheers", hasSize(2)))
+                .andExpect(jsonPath("$.cells[0].cheers[0].kind").value("WELL_DONE")).andExpect(jsonPath("$.cells[0].cheers[0].mine").value(true));
+        // 취소. 이미 없어도 괜찮다
+        for (int i = 0; i < 2; i++) {
+            call(delete("/boards/" + id + "/cells/0/cheer"), c, null).andExpect(status().isNoContent());
+        }
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.cells[0].cheers[*].name", contains("하늘이")));
+
+        cheer(a, id, 0, "COOL").andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("OWN_CELL"));
+        cheer(a, id, 5, "COOL").andExpect(status().isNotFound());
+        cheer(a, id, 1, "좋아요").andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_CHEER"));
+        call(put("/boards/" + id + "/cells/1/cheer"), a, "{}").andExpect(status().isBadRequest());
+        cheer(login("r-cheer-out", "모르는"), id, 0, "COOL").andExpect(status().isForbidden());
+        // 끝난 뒤에도 보낼 수 있다
+        end(id);
+        cheer(a, id, 1, "COOL").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 안_본_응원만_새_응원으로_세고_내_러닝을_열면_사라진다() throws Exception {
+        String a = login("r-new-a", "민준");
+        String b = login("r-new-b", "하늘");
+        String c = login("r-new-c", "유진");
+        String id = board(a, null);
+        join(b, id);
+        join(c, id);
+        fill(a, id, "민준").andExpect(status().isOk());
+        fill(b, id, "하늘").andExpect(status().isOk());
+        cheer(b, id, 0, "COOL").andExpect(status().isNoContent());
+        cheer(c, id, 0, "COOL").andExpect(status().isNoContent());
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ongoing[0].newCheers").value(2));
+        call(get("/boards/mine"), b, null).andExpect(jsonPath("$.ongoing[0].newCheers").value(0));
+        call(post("/boards/" + id + "/cheers/seen"), a, null).andExpect(status().isOk()).andExpect(jsonPath("$.cells[0].cheers", hasSize(2)));
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ongoing[0].newCheers").value(0));
+        // 이미 본 응원의 말만 바뀌면 새 응원으로 다시 세지 않는다
+        cheer(b, id, 0, "TOGETHER").andExpect(status().isNoContent());
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ongoing[0].newCheers").value(0));
+        // 끝난 뒤에 받은 것도 센다
+        end(id);
+        call(delete("/boards/" + id + "/cells/0/cheer"), c, null).andExpect(status().isNoContent());
+        cheer(c, id, 0, "WELL_DONE").andExpect(status().isNoContent());
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ended[0].newCheers").value(1));
+        // 아직 안 올린 사람이 불러도 괜찮다
+        call(post("/boards/" + id + "/cheers/seen"), c, null).andExpect(status().isOk());
+    }
+
+    @Test
+    void 숨긴_사람과는_응원이_보이지_않는다() throws Exception {
+        String a = login("r-chide-a", "민준");
+        String b = login("r-chide-b", "하늘");
+        String c = login("r-chide-c", "유진");
+        String id = board(a, null);
+        join(b, id);
+        join(c, id);
+        fill(a, id, "민준").andExpect(status().isOk());
+        fill(b, id, "하늘").andExpect(status().isOk());
+        cheer(b, id, 0, "COOL").andExpect(status().isNoContent());
+        cheer(c, id, 1, "COOL").andExpect(status().isNoContent());
+        call(post("/boards/" + id + "/cells/1/hide"), a, null).andExpect(status().isNoContent());
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.cells[0].cheers", hasSize(0))).andExpect(jsonPath("$.cells[1].cheers", hasSize(0)));
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ongoing[0].newCheers").value(0));
+        cheer(a, id, 1, "COOL").andExpect(status().isNotFound());
+        // 다른 사람에게는 그대로 보이고, 다시 보기를 누르면 돌아온다
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.cells[0].cheers", hasSize(1)));
+        call(delete("/boards/" + id + "/cells/1/hide"), a, null).andExpect(status().isNoContent());
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.cells[0].cheers", hasSize(1)));
+    }
+
+    @Test
+    void 칸이_지워지거나_나가거나_탈퇴하면_응원도_지워진다() throws Exception {
+        String a = login("r-cdel-a", "민준");
+        String b = login("r-cdel-b", "하늘");
+        String c = login("r-cdel-c", "유진");
+        String id = board(a, null);
+        String other = board(a, "다른 곳");
+        join(b, id);
+        join(c, id);
+        join(b, other);
+        fill(a, id, "민준").andExpect(status().isOk());
+        fill(b, id, "하늘").andExpect(status().isOk());
+        fill(a, other, "민준").andExpect(status().isOk());
+        cheer(b, id, 0, "COOL").andExpect(status().isNoContent());
+        cheer(b, other, 0, "COOL").andExpect(status().isNoContent());
+        cheer(c, id, 0, "COOL").andExpect(status().isNoContent());
+        cheer(a, id, 1, "COOL").andExpect(status().isNoContent());
+        assertThat(cheers.count()).isEqualTo(4);
+        // 하늘이 나가면 받은 것과 그 안에서 보낸 것만 지워진다
+        call(delete("/boards/" + id + "/membership"), b, null).andExpect(status().isNoContent());
+        assertThat(cheers.count()).isEqualTo(2);
+        call(get("/boards/" + other), a, null).andExpect(jsonPath("$.cells[0].cheers", hasSize(1)));
+        // 내렸다가 다시 올리면 응원은 처음부터다. 다시 꾸미기만 하면 남는다
+        fill(a, id, "민준").andExpect(status().isOk()).andExpect(jsonPath("$.cells[0].cheers", hasSize(1)));
+        call(delete("/boards/" + id + "/cells/0"), a, null).andExpect(status().isNoContent());
+        fill(a, id, "민준").andExpect(status().isOk()).andExpect(jsonPath("$.cells[0].cheers", hasSize(0)));
+        // 탈퇴하면 보낸 것도 지워진다
+        call(delete("/me"), b, null).andExpect(status().is2xxSuccessful());
+        assertThat(cheers.count()).isZero();
+    }
+
+    @Test
+    void 동시에_두_번_눌러도_응원과_참여는_하나다() throws Exception {
+        String a = login("r-dbl-a", "민준");
+        String b = login("r-dbl-b", "하늘");
+        String id = board(a, null);
+        fill(a, id, "민준").andExpect(status().isOk());
+        assertThat(twice(() -> call(post("/boards/" + id + "/join"), b, null))).containsOnly(204);
+        assertThat(members.findByBoardId(id)).hasSize(2);
+        assertThat(twice(() -> cheer(b, id, 0, "COOL"))).containsOnly(204);
+        assertThat(cheers.count()).isEqualTo(1);
+    }
+
+    private static List<Integer> twice(Callable<ResultActions> request) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> one = () -> request.call().andReturn().getResponse().getStatus();
+            List<Integer> codes = new java.util.ArrayList<>();
+            for (Future<Integer> f : pool.invokeAll(List.of(one, one))) {
+                codes.add(f.get());
+            }
+            return codes;
+        } finally {
+            pool.shutdown();
+        }
     }
 }

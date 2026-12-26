@@ -3,14 +3,15 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { SymbolView } from 'expo-symbols';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Alert, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StartupLoading } from '@/components/startup-loading';
 import { ArchiveTile } from '@/components/archive-tile';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
+import { RenameDialog } from '@/components/rename-dialog';
 import { RunariesCard } from '@/components/runaries-card';
-import { BigButton, BottomSheet, CenterDialog, MenuRow } from '@/components/sheet';
+import { BottomSheet, MenuRow } from '@/components/sheet';
 import { BottomToast, type ToastContent } from '@/components/toast';
 import { AppPermissionsLink } from '@/components/internal-run-entry';
 import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
@@ -24,13 +25,14 @@ import { useCreationFlow } from '@/state/creation-flow';
 import { useMyBoards } from '@/hooks/use-my-boards';
 import { accountEnabled, checkSession, getSavedToken, isLoggedIn } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
-import { errorText, inviteIdFromText, renameBoard, type BoardView } from '@/lib/drawing';
+import { onBoardChange, tellBoardChange } from '@/lib/board-changes';
+import { inviteIdFromText, renameBoard, type BoardView } from '@/lib/drawing';
 import {
   commitDelete, deleteState, dismissFailed, finishStoredDeletes, onDeleteState, requestDelete, retryDelete, undoDelete,
 } from '@/lib/pending-delete';
 import { getPendingInvite } from '@/lib/pending-invite';
 import {
-  MAX_BOARD_NAME, archiveItems, archiveRows, boardName, deletedText, keyOf, koreaToday, splitByToday,
+  archiveItems, archiveRows, boardName, deletedText, keyOf, koreaToday, splitByToday,
   type ArchiveItem, type ArchiveRow, type ArchiveTab,
 } from '@/lib/runaries';
 import { isFresh, seenBoards } from '@/lib/seen-boards';
@@ -144,6 +146,10 @@ export default function HomeScreen() {
   }, [checkedConnection]);
 
   const show = (content: Omit<ToastContent, 'key'>) => setNotice({ ...content, key: --noticeKey.current });
+  // 모인 화면에서 나가고 돌아왔다
+  useEffect(() => onBoardChange((change) => {
+    if (change.type === 'left') setNotice({ key: --noticeKey.current, title: '러너리즈에서 나감', icon: 'none' });
+  }), []);
   const { page, error: boardsError, moreFailed } = mine;
   const { ongoing, ended } = useMemo(
     () => splitByToday(page?.ongoing ?? [], page?.ended ?? [], today), [page, today]);
@@ -396,7 +402,11 @@ export default function HomeScreen() {
       </BottomSheet>
       {renaming && (
         <RenameDialog key={renaming.id} initial={boardName(renaming.board, today)} onClose={() => setRenaming(null)}
-          onSave={async (name) => { const b = await renameBoard(renaming.id, name); mine.setName(renaming.id, b.name); setRenaming(null); }} />
+          onSave={async (name) => {
+            const b = await renameBoard(renaming.id, name);
+            tellBoardChange({ id: renaming.id, type: 'name', name: b.name });
+            setRenaming(null);
+          }} />
       )}
       {/* 화면 아래는 하단 탭 바로 위다. 탭이 안전 영역을 차지하므로 그만큼 뺀다 */}
       <BottomToast toast={toast} onHide={hideToast}
@@ -410,30 +420,6 @@ type BoardItem = Extract<ArchiveItem, { kind: 'board' }>;
 const NO_BOARDS: never[] = [];
 /** 머리말 다음 줄(탭)이 화면 위에 붙는다. */
 const STICKY = [1];
-
-/** 이 이름은 나에게만 보인다. 비우고 저장하면 처음 이름으로 돌아간다. */
-function RenameDialog({ initial, onClose, onSave }: { initial: string; onClose: () => void; onSave: (name: string) => Promise<void> }) {
-  const [name, setName] = useState(initial);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const save = async () => {
-    if (busy) return;
-    if (name.trim() === initial) { onClose(); return; }
-    setBusy(true); setError('');
-    try { await onSave(name.trim()); } catch (e) { setError(errorText(e)); setBusy(false); }
-  };
-  return (
-    <CenterDialog visible onClose={onClose} title="이름 바꾸기">
-      <TextInput value={name} onChangeText={setName} maxLength={MAX_BOARD_NAME} autoFocus returnKeyType="done" selectTextOnFocus
-        onSubmitEditing={() => { void save(); }} accessibilityLabel="이름" style={styles.renameInput} />
-      <Text style={[styles.endText, !!error && { color: Colors.danger }]} accessibilityRole={error ? 'alert' : undefined}>
-        {error || '이 이름은 나에게만 보여요'}
-      </Text>
-      <BigButton title="저장" busy={busy} onPress={() => { void save(); }} />
-      <BigButton title="취소" tone="text" onPress={onClose} />
-    </CenterDialog>
-  );
-}
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
@@ -494,8 +480,4 @@ const styles = StyleSheet.create({
   selectDelete: { height: 44, justifyContent: 'center', paddingHorizontal: 22 },
   selectDeleteText: { fontFamily: Fonts.sansBold, fontSize: 16, color: '#FF8A65' },
   menuTitle: { fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
-  renameInput: {
-    height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.borderStrong, paddingHorizontal: 14,
-    fontFamily: Fonts.sans, fontSize: 16, color: Colors.text, backgroundColor: Colors.bgCard,
-  },
 });

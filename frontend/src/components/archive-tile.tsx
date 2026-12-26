@@ -31,11 +31,14 @@ export const ArchiveTile = memo(function ArchiveTile({ item, width, token, today
   const sub = item.kind === 'video'
     ? `${isSampleRun(item.result.run) ? '샘플 기록 · ' : ''}${dayText(item.day)}`
     : `${periodText(item.board)} · ${item.board.filled}명`;
+  // 안 본 응원은 `완성` 자리에 보인다. 둘 다 한 번 열어 보면 사라진다
+  const cheers = item.kind === 'board' ? item.board.newCheers ?? 0 : 0;
+  const badge = cheers > 0 ? `새 응원 ${cheers}` : fresh ? '완성' : null;
   return (
     <View style={{ width }}>
       <Pressable onPress={() => onPress(item)} accessibilityRole={picked === null ? 'button' : 'checkbox'}
         accessibilityState={picked === null ? undefined : { checked: picked }}
-        accessibilityLabel={`${item.kind === 'video' ? '내 영상' : '러너리즈'} ${title}, ${sub}${fresh ? ', 완성' : ''}`}>
+        accessibilityLabel={`${item.kind === 'video' ? '내 영상' : '러너리즈'} ${title}, ${sub}${badge ? `, ${badge}` : ''}`}>
         <View style={[styles.thumb, { width, height }]}>
           {item.kind === 'video' ? (
             <RouteThumbnail points={item.result.track.coordinates} preset={item.result.preset} routeStyle={item.result.routeStyle}
@@ -48,7 +51,7 @@ export const ArchiveTile = memo(function ArchiveTile({ item, width, token, today
             <View style={[styles.check, picked && styles.checkOn]}>
               {picked && <SymbolView name="checkmark" size={13} weight="heavy" tintColor={Colors.accentText} />}
             </View>
-          ) : fresh && <Text style={styles.badge}>완성</Text>}
+          ) : badge && <Text style={styles.badge}>{badge}</Text>}
         </View>
       </Pressable>
       <View style={styles.meta}>

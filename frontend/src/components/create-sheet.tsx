@@ -3,33 +3,37 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { createBoard, errorText, type BoardView } from '@/lib/drawing';
+import { createBoard, errorText, startAgain, type BoardView } from '@/lib/drawing';
 import {
-  MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, koreaToday, quickOf, thisMonth, thisWeek, withStart, type Period,
+  MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, koreaToday, nameList, quickOf, thisMonth, thisWeek, withStart, type Period,
 } from '@/lib/runaries';
 import { CALENDAR_WIDTH, PeriodCalendar, type PeriodSide } from './period-calendar';
 import { BigButton, BottomSheet } from './sheet';
 
-// FRD: docs/specs/frd/group-drawing.md §2 만들기
+// FRD: docs/specs/frd/group-drawing.md §2 만들기, §8 같은 친구들과 한 번 더
 // 아래 셋 중 하나를 누를 때 만들어진다. 열어만 보고 닫으면 아무것도 만들어지지 않는다.
 // 창의 높이는 이름을 고치거나 달력을 열어도 바뀌지 않는다.
 
-/** 만든 뒤에 할 일. copied면 다음 화면에서 복사했다고 알리고, pick이면 바로 올리기로 간다. */
-export type CreatedNext = 'open' | 'copied' | 'pick';
+/**
+ * 만든 뒤에 할 일. copied면 다음 화면에서 복사했다고 알리고, pick이면 바로 올리기로 간다.
+ * again은 한 번 더 시작한 것, already는 친구가 먼저 시작한 것이다.
+ */
+export type CreatedNext = 'open' | 'copied' | 'pick' | 'again' | 'already';
+/** 끝난 것에서 이어 갈 때. 친구가 모두 바로 들어가므로 초대하는 버튼이 없다. */
+export type Again = { id: string; name: string | null; friends: string[] };
+type Props = { onClose: () => void; onCreated: (board: BoardView, next: CreatedNext) => void; again?: Again };
 
-export function CreateSheet({ visible, onClose, onCreated }: {
-  visible: boolean; onClose: () => void; onCreated: (board: BoardView, next: CreatedNext) => void;
-}) {
+export function CreateSheet({ visible, ...props }: Props & { visible: boolean }) {
   // 닫았다 다시 열면 처음 값에서 시작한다
-  return visible ? <Sheet onClose={onClose} onCreated={onCreated} /> : null;
+  return visible ? <Sheet {...props} /> : null;
 }
 
 const SIDES: PeriodSide[] = ['startDate', 'endDate'];
 
-function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board: BoardView, next: CreatedNext) => void }) {
+function Sheet({ onClose, onCreated, again }: Props) {
   const [today] = useState(() => koreaToday());
   const [period, setPeriod] = useState<Period>(() => thisWeek(today));
-  const [name, setName] = useState('');
+  const [name, setName] = useState(again?.name ?? '');
   const [naming, setNaming] = useState(false);
   const [side, setSide] = useState<PeriodSide | null>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
@@ -59,6 +63,11 @@ function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board:
     if (working.current) return;
     working.current = true; setBusy(next); setError(''); setSide(null);
     try {
+      if (again) {
+        const started = await startAgain(again.id, { name: name.trim(), ...period });
+        if (alive.current) onCreated(started.board, started.created ? 'again' : 'already');
+        return;
+      }
       const board = await createBoard({ name: name.trim(), ...period });
       // 이미 만들어졌으므로 보내기나 복사에 실패해도 만든 것을 연다
       const message = inviteMessage(board, today);
@@ -87,7 +96,13 @@ function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board:
           </View>
         </View>
       )}>
-      <Text style={styles.title}>누구와 함께할까요?</Text>
+      <Text style={styles.title}>{again ? '한 번 더 함께할까요?' : '누구와 함께할까요?'}</Text>
+      {again && (
+        <View style={styles.row}>
+          <Text style={styles.label}>친구</Text>
+          <Text numberOfLines={1} style={styles.friends}>{nameList(again.friends)}</Text>
+        </View>
+      )}
       <View style={styles.row}>
         <Text style={styles.label}>이름</Text>
         {naming ? (
@@ -110,9 +125,13 @@ function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board:
       </View>
       {/* 오류가 나와도 창의 높이가 바뀌지 않게 자리를 비워 둔다 */}
       <Text accessibilityRole={error ? 'alert' : undefined} numberOfLines={1} adjustsFontSizeToFit style={styles.error}>{error}</Text>
-      <BigButton title="초대 보내기" busy={busy === 'open'} disabled={!!busy && busy !== 'open'} onPress={() => { void create('open'); }} />
-      <BigButton title="링크 복사" tone="gray" busy={busy === 'copied'} disabled={!!busy && busy !== 'copied'} onPress={() => { void create('copied'); }} />
-      <BigButton title="내 러닝부터 올릴게요" tone="text" busy={busy === 'pick'} disabled={future || (!!busy && busy !== 'pick')} onPress={() => { void create('pick'); }} />
+      {again ? <BigButton title="시작할게요" busy={!!busy} onPress={() => { void create('again'); }} /> : (
+        <>
+          <BigButton title="초대 보내기" busy={busy === 'open'} disabled={!!busy && busy !== 'open'} onPress={() => { void create('open'); }} />
+          <BigButton title="링크 복사" tone="gray" busy={busy === 'copied'} disabled={!!busy && busy !== 'copied'} onPress={() => { void create('copied'); }} />
+          <BigButton title="내 러닝부터 올릴게요" tone="text" busy={busy === 'pick'} disabled={future || (!!busy && busy !== 'pick')} onPress={() => { void create('pick'); }} />
+        </>
+      )}
     </BottomSheet>
   );
 }
@@ -144,6 +163,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: Fonts.sansBold, fontSize: 22, color: Colors.text, marginBottom: 2 },
   row: { height: ROW, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   label: { fontFamily: Fonts.sansBold, fontSize: 15, color: Colors.text },
+  friends: { flexShrink: 1, marginLeft: 20, fontFamily: Fonts.sans, fontSize: 14, color: Colors.textMuted },
   nameChip: { maxWidth: 260, height: 32, borderRadius: 16, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: 'rgba(237,241,245,0.08)' },
   input: {
     width: 230, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.accent, paddingHorizontal: 13, paddingVertical: 0,
