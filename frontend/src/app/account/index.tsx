@@ -10,6 +10,7 @@ import { Colors, Fonts, Radius } from '@/constants/theme';
 import { fetchMe, forgetSession, getSavedToken, type Me } from '@/lib/account';
 import { stopBackup, useBackupState } from '@/lib/backup';
 import { goToLogin } from '@/lib/navigation';
+import { forgetPush } from '@/lib/push';
 
 // 로그인 FRD §2-1 내 계정 화면. 시안 05b(로그인 후).
 // 로그인이 필수라 로그인한 사람만 온다. 서버가 로그인을 거절하면 로그인 수단 선택으로 보낸다.
@@ -54,6 +55,8 @@ export default function AccountScreen() {
       { text: '취소', style: 'cancel' },
       { text: '로그아웃', style: 'destructive', onPress: () => { void (async () => {
         await stopBackup();
+        // 합동 그리기 FRD §16. 로그아웃한 기기로는 알림을 보내지 않는다
+        await forgetPush();
         await forgetSession();
         goToLogin();
       })(); } },

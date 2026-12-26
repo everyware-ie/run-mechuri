@@ -1,9 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { createBoard, errorText, startAgain, type BoardView } from '@/lib/drawing';
+import { shareInvite } from '@/lib/invite-share';
 import {
   MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, koreaToday, nameList, quickOf, thisMonth, thisWeek, withStart, type Period,
 } from '@/lib/runaries';
@@ -70,9 +71,8 @@ function Sheet({ onClose, onCreated, again }: Props) {
       }
       const board = await createBoard({ name: name.trim(), ...period });
       // 이미 만들어졌으므로 보내기나 복사에 실패해도 만든 것을 연다
-      const message = inviteMessage(board, today);
-      if (next === 'open') await Share.share({ message }).catch(() => {});
-      const copied = next === 'copied' && await Clipboard.setStringAsync(message).catch(() => false);
+      if (next === 'open') await shareInvite(board, today);
+      const copied = next === 'copied' && await Clipboard.setStringAsync(inviteMessage(board, today)).catch(() => false);
       if (alive.current) onCreated(board, next === 'copied' && !copied ? 'open' : next);
     } catch (e) {
       if (alive.current) { setError(errorText(e)); setBusy(null); }
@@ -127,7 +127,7 @@ function Sheet({ onClose, onCreated, again }: Props) {
       <Text accessibilityRole={error ? 'alert' : undefined} numberOfLines={1} adjustsFontSizeToFit style={styles.error}>{error}</Text>
       {again ? <BigButton title="시작할게요" busy={!!busy} onPress={() => { void create('again'); }} /> : (
         <>
-          <BigButton title="초대 보내기" busy={busy === 'open'} disabled={!!busy && busy !== 'open'} onPress={() => { void create('open'); }} />
+          <BigButton title="카카오톡으로 초대" busy={busy === 'open'} disabled={!!busy && busy !== 'open'} onPress={() => { void create('open'); }} />
           <BigButton title="링크 복사" tone="gray" busy={busy === 'copied'} disabled={!!busy && busy !== 'copied'} onPress={() => { void create('copied'); }} />
           <BigButton title="내 러닝부터 올릴게요" tone="text" busy={busy === 'pick'} disabled={future || (!!busy && busy !== 'pick')} onPress={() => { void create('pick'); }} />
         </>

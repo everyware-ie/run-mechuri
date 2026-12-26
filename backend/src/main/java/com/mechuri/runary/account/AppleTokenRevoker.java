@@ -91,7 +91,7 @@ public class AppleTokenRevoker {
         return jwt.serialize();
     }
 
-    static ECPrivateKey readKey(Path p8) {
+    public static ECPrivateKey readKey(Path p8) {
         try {
             String pem = Files.readString(p8).replaceAll("-----[A-Z ]+-----", "").replaceAll("\\s", "");
             return (ECPrivateKey) KeyFactory.getInstance("EC").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(pem)));

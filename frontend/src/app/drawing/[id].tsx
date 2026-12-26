@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BoardCell, HIDDEN_HEIGHT, Seat, cellHeight } from '@/components/board-cell';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
 import { InviteSheet } from '@/components/invite-sheet';
+import { PushAskSheet } from '@/components/push-ask-sheet';
 import { RenameDialog } from '@/components/rename-dialog';
 import { HeaderMore, ScreenHeader } from '@/components/screen-header';
 import { BigButton, BottomSheet, CenterDialog, DialogText, MenuRow } from '@/components/sheet';
@@ -20,10 +21,11 @@ import {
 import { forgetCachedBoard } from '@/lib/drawing-cache';
 import { goHome } from '@/lib/navigation';
 import { requestDelete } from '@/lib/pending-delete';
+import { allowPush, claimPushAsk } from '@/lib/push';
 import { boardName, boardStatus, dayText, koreaToday, notStarted, revealed, seatText } from '@/lib/runaries';
 import { markSeen } from '@/lib/seen-boards';
 
-// FRD: docs/specs/frd/group-drawing.md §4 모인 화면, §7 이름 바꾸기와 나가기, §8 같은 친구들과 한 번 더, §10 숨기기
+// FRD: docs/specs/frd/group-drawing.md §4 모인 화면, §7 이름 바꾸기와 나가기, §8 같은 친구들과 한 번 더, §10 숨기기, §16 알림
 
 const GAP = 12;
 const PAD = Spacing.md;
@@ -38,19 +40,19 @@ async function openBoard(id: string): Promise<BoardView> {
   return board;
 }
 
-type Open = 'menu' | 'rename' | 'leave' | 'invite' | 'again' | 'new' | { hidden: number } | null;
+type Open = 'menu' | 'rename' | 'leave' | 'invite' | 'again' | 'new' | 'push' | { hidden: number } | null;
 /** 만들고 들어왔을 때 알릴 것 */
 const ARRIVED: Partial<Record<CreatedNext, string>> = {
-  copied: '초대를 복사했어요', again: '시작. 친구들도 바로 함께해요', already: '친구가 먼저 시작했어요',
+  copied: '초대를 복사했어요', again: '시작. 친구들에게도 알렸어요', already: '친구가 먼저 시작했어요',
 };
 
 export default function BoardScreen() {
-  const { id, copied, arrived } = useLocalSearchParams<{ id: string; copied?: string; arrived?: CreatedNext }>();
+  const { id, copied, arrived, uploaded } = useLocalSearchParams<{ id: string; copied?: string; arrived?: CreatedNext; uploaded?: string }>();
   // 다른 러너리즈로 바꿔 열면 스크롤, 메뉴, 알림을 처음부터 시작한다
-  return <Board key={id} id={id} arrived={arrived ?? (copied ? 'copied' : undefined)} />;
+  return <Board key={id} id={id} arrived={arrived ?? (copied ? 'copied' : undefined)} uploaded={!!uploaded} />;
 }
 
-function Board({ id, arrived }: { id: string; arrived?: CreatedNext }) {
+function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; uploaded: boolean }) {
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { board, token, error, reload } = useBoard(id, openBoard);
@@ -71,14 +73,23 @@ function Board({ id, arrived }: { id: string; arrived?: CreatedNext }) {
   };
   const showAgainRef = useRef(showAgain);
   useEffect(() => { showAgainRef.current = showAgain; });
-  // 친구 러닝 화면에서 숨기고 돌아왔다
+  // 처음 올리고 돌아왔다. 다른 창을 열었으면 그 위에 겹치지 않는다
+  useEffect(() => {
+    if (!uploaded) return;
+    let alive = true;
+    void claimPushAsk(id).then((ask) => { if (ask && alive) setOpen((now) => now ?? 'push'); });
+    return () => { alive = false; };
+  }, [uploaded, id]);
+  // 친구 러닝 화면에서 숨기고 돌아왔거나, 보는 중에 알림이 왔다
   useEffect(() => onBoardChange((change) => {
-    if (change.id !== id || change.type !== 'hidden') return;
+    if (change.id !== id) return;
+    if (change.type === 'news') { void reload(); return; }
+    if (change.type !== 'hidden') return;
     setToast({
       key: ++toastKey.current, title: `${change.name}님의 러닝 숨김`, icon: 'none', actionLabel: '되돌리기',
       onAction: () => { void showAgainRef.current(change.slot); },
     });
-  }), [id]);
+  }), [id, reload]);
 
   // 화면에 들어온 칸부터 한 번씩 그린다. 스크롤해서 처음 보이는 칸은 그때 그린다
   const width = screenWidth - PAD * 2;
@@ -223,6 +234,7 @@ function Board({ id, arrived }: { id: string; arrived?: CreatedNext }) {
         onCopied={(ok) => show(ok ? { title: '초대를 복사했어요' } : { title: '초대를 복사하지 못했어요', icon: 'alert' })} />
       <CreateSheet visible={open === 'again' || open === 'new'} again={open === 'again' ? { id, name: board.name, friends } : undefined}
         onClose={() => setOpen(null)} onCreated={created} />
+      <PushAskSheet visible={open === 'push'} onAnswer={(yes) => { setOpen(null); if (yes) void allowPush(); }} />
       <BottomToast toast={toast} onHide={(key) => setToast((now) => (now?.key === key ? null : now))} bottomOffset={footer - insets.bottom} />
     </View>
   );

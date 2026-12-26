@@ -32,9 +32,9 @@ describe('App Store 제공 언어', () => {
   });
 });
 
-// 계정 입구(src/lib/account.ts)와 Apple 로그인 권한은 서버 주소가 있는 빌드에만 들어간다.
-// 권한이 들어간 앱은 Sign in with Apple을 포함한 배포 프로파일이 있어야 서명된다. docs/ops/build-and-dev-commands.md 2026-12-12 기록
-describe('Apple 로그인 권한', () => {
+// 계정 입구(src/lib/account.ts)와 Apple 로그인, 알림 권한은 서버 주소가 있는 빌드에만 들어간다.
+// 권한이 들어간 앱은 Sign in with Apple과 Push Notifications를 포함한 배포 프로파일이 있어야 서명된다. docs/ops/build-and-dev-commands.md 2026-12-12 기록
+describe('Apple 로그인과 알림 권한', () => {
   const { getPrebuildConfigAsync } = require('@expo/prebuild-config');
   const { compileModsAsync } = require('@expo/config-plugins');
   const projectRoot = require('node:path').dirname(require.resolve('./app.config'));
@@ -52,12 +52,16 @@ describe('Apple 로그인 권한', () => {
 
   test('서버 주소가 없는 빌드에는 넣지 않는다', async () => {
     delete process.env.EXPO_PUBLIC_API_URL;
-    expect(await entitlements()).not.toHaveProperty(['com.apple.developer.applesignin']);
+    const without = await entitlements();
+    expect(without).not.toHaveProperty(['com.apple.developer.applesignin']);
+    expect(without).not.toHaveProperty(['aps-environment']);
   }, 30000);
 
   test('서버 주소가 있는 빌드에는 넣는다', async () => {
     process.env.EXPO_PUBLIC_API_URL = 'https://api.example.com';
-    expect(await entitlements()).toHaveProperty(['com.apple.developer.applesignin'], ['Default']);
+    const withServer = await entitlements();
+    expect(withServer).toHaveProperty(['com.apple.developer.applesignin'], ['Default']);
+    expect(withServer).toHaveProperty(['aps-environment']);
   }, 30000);
 });
 
@@ -73,5 +77,19 @@ describe('초대 링크 주소', () => {
     const schemes = result._internal.modResults.ios.infoPlist.CFBundleURLTypes.flatMap((type) => type.CFBundleURLSchemes);
     expect(schemes).toEqual(expect.arrayContaining(['runary', 'frontend', 'fb1057312323881185']));
     expect(exp.scheme).toEqual(['runary', 'frontend']);
+  }, 30000);
+
+  test('카카오 키가 있는 빌드는 카카오톡을 열고, 카드에서 여는 주소를 받는다', async () => {
+    const prior = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY;
+    process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY = 'testkey';
+    try {
+      const { exp } = await getPrebuildConfigAsync(projectRoot, { platforms: ['ios'] });
+      const { infoPlist } = (await compileModsAsync(exp, { projectRoot, platforms: ['ios'], introspect: true, assertMissingModProviders: false }))._internal.modResults.ios;
+      expect(infoPlist.CFBundleURLTypes.flatMap((type) => type.CFBundleURLSchemes)).toContain('kakaotestkey');
+      expect(infoPlist.LSApplicationQueriesSchemes).toEqual(expect.arrayContaining(['kakaolink', 'instagram-stories']));
+    } finally {
+      if (prior === undefined) delete process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY;
+      else process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY = prior;
+    }
   }, 30000);
 });

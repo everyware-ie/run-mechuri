@@ -42,13 +42,18 @@ export async function signInWithApple(): Promise<ProviderCredential | null> {
   }
 }
 
-async function kakaoUser() {
-  if (!KAKAO_KEY) throw new Error('EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY가 없습니다');
+/** 카카오 SDK를 쓸 수 있게 한다. 앱 키가 없는 빌드면 false. */
+export async function initKakao(): Promise<boolean> {
+  if (!KAKAO_KEY) return false;
   const { initializeKakaoSDK } = kakaoCore();
-  const user = kakaoUserModule();
   kakaoReady ??= initializeKakaoSDK(KAKAO_KEY).catch((e) => { kakaoReady = null; throw e; });
   await kakaoReady;
-  return user;
+  return true;
+}
+
+async function kakaoUser() {
+  if (!(await initKakao())) throw new Error('EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY가 없습니다');
+  return kakaoUserModule();
 }
 
 /** 사용자가 취소하면 null. 그 외 실패는 throw. */

@@ -157,7 +157,8 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
         },
       });
       await saveCachedBoard(done);
-      router.dismissTo({ pathname: '/drawing/[id]', params: { id: board.id } });
+      // 처음 올렸으면 모인 화면에서 알림을 받을지 묻는다(FRD §16)
+      router.dismissTo({ pathname: '/drawing/[id]', params: { id: board.id, ...(mine ? {} : { uploaded: '1' }) } });
     } catch (e) {
       setUpload(null);
       if (abort.signal.aborted) return;
