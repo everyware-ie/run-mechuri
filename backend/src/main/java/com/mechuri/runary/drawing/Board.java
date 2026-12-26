@@ -10,7 +10,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 
-/** 합동 그리기 FRD §2 판. 일요일부터 토요일까지 한 주, 칸 배치는 만들 때 정해지고 바뀌지 않는다. */
+/** 합동 그리기 FRD §2 한 장. 고른 기간 동안 함께 채운다. 기간과 칸 배치는 만들 때 정해지고 바뀌지 않는다. */
 @Entity
 class Board {
 
@@ -31,7 +31,7 @@ class Board {
     @Column(nullable = false)
     private Layout layout;
 
-    // 이 주의 일요일(한국 시간)
+    // 시작하는 날이 속한 주의 일요일(한국 시간). 이미 나간 앱이 쓴다. 새 코드는 startDate를 쓴다
     @Column(nullable = false)
     private LocalDate weekStart;
 
@@ -41,13 +41,27 @@ class Board {
     @Column(nullable = false)
     private Instant createdAt;
 
+    // 고른 기간(한국 날짜, 양 끝을 포함한다). FRD §2 기간
+    private LocalDate startDate;
+    private LocalDate endDate;
+
+    // 만든 사람이 정한 처음 이름. 정하지 않았으면 null이고 앱이 기간으로 만들어 보여 준다
+    @Column(length = 80)
+    private String name;
+
+    // "한 번 더"로 시작했으면 앞의 것(FRD §8). 하나에서 하나만 이어진다
+    @Column(length = 36, unique = true)
+    private String previousBoardId;
+
     protected Board() {
     }
 
-    Board(String id, Layout layout, LocalDate weekStart, Long createdBy) {
+    Board(String id, Layout layout, String name, LocalDate startDate, LocalDate endDate, String previousBoardId, Long createdBy) {
         this.id = id;
         this.layout = layout;
-        this.weekStart = weekStart;
+        this.name = name;
+        setPeriod(startDate, endDate);
+        this.previousBoardId = previousBoardId;
         this.createdBy = createdBy;
         this.createdAt = Instant.now();
     }
@@ -57,9 +71,9 @@ class Board {
         return day.minusDays(day.getDayOfWeek().getValue() % 7);
     }
 
-    /** 토요일 24:00, 곧 다음 일요일 0시(한국 시간). FRD §8 */
+    /** 끝나는 날의 24:00(한국 시간). FRD §8 */
     Instant closesAt() {
-        return weekStart.plusDays(7).atStartOfDay(KST).toInstant();
+        return getEndDate().plusDays(1).atStartOfDay(KST).toInstant();
     }
 
     boolean isClosed(Instant now) {
@@ -70,5 +84,15 @@ class Board {
     Layout getLayout() { return layout; }
     LocalDate getWeekStart() { return weekStart; }
     Long getCreatedBy() { return createdBy; }
-    void setWeekStart(LocalDate weekStart) { this.weekStart = weekStart; }
+    // 이전 서버가 넣은 행은 비어 있을 수 있다. 그때는 한 주로 본다
+    LocalDate getStartDate() { return startDate == null ? weekStart : startDate; }
+    LocalDate getEndDate() { return endDate == null ? weekStart.plusDays(6) : endDate; }
+    String getName() { return name; }
+    String getPreviousBoardId() { return previousBoardId; }
+
+    void setPeriod(LocalDate startDate, LocalDate endDate) {
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.weekStart = sundayOf(startDate);
+    }
 }

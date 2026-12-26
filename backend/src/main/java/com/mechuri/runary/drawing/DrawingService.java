@@ -20,9 +20,12 @@ import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.mechuri.runary.account.Account;
 import com.mechuri.runary.account.AccountRepository;
@@ -36,17 +39,20 @@ class DrawingService {
     static final int MAX_NAME = 10;
     static final int MAX_POINTS = 20000;
     static final int MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-    // FRD §8 마감 뒤 30일이 지나면 사진과 좌표를 지운다
-    static final int RETENTION_DAYS = 30;
     private static final Pattern DEFAULT_BACKGROUND = Pattern.compile("default-[1-6]");
     // FRD §5 러닝 데이터 모양 네 가지와 크기 세 단계
     static final int MAX_CAPTION = 20;
     static final double MIN_ROUTE_SCALE = 0.5;
     static final double MAX_ROUTE_SCALE = 1.0;
     static final double DEFAULT_ROUTE_SCALE = 0.8;
-    // FRD §5 경로 선 스타일: 기본, 네온, 점선
+    static final int MAX_BOARD_NAME = 20;
+    static final int MAX_PAGE = 50;
+    // 보관함의 작은 그림 하나에 쓰는 점 수
+    static final int THUMB_POINTS = 48;
+    // FRD §5 경로 프리셋. 앞의 셋은 이미 나간 앱이 보내는 옛 선 모양이다
     static final String DEFAULT_ROUTE_STYLE = "plain";
-    private static final Set<String> ROUTE_STYLES = Set.of("plain", "neon", "dash");
+    private static final Set<String> ROUTE_STYLES = Set.of("plain", "neon", "dash",
+            "default-drawing", "light-runner", "trace", "segment-lighting", "spark-particles", "footprint-glow", "quail-runner");
     private static final Set<String> REASONS = Set.of("INAPPROPRIATE", "HARASSMENT", "PRIVACY", "OTHER");
 
     record Point(double latitude, double longitude) {}
@@ -57,10 +63,20 @@ class DrawingService {
     record CellView(int slot, boolean mine, boolean hidden, String name, String background, Double cropX, Double cropY,
                     String photoUrl, CellRecord record, String caption, Double routeScale, Boolean showTime,
                     Boolean showPace, String routeStyle) {}
-    record BoardView(String id, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
-                     int filled, int members, int slots, List<CellView> cells) {}
-    record Preview(String inviter, Board.Layout layout, LocalDate weekStart, Instant closesAt, boolean closed,
-                   int filled, int members, boolean full, boolean member) {}
+    /** 함께하지만 아직 안 올린 사람. key는 앱이 그날의 문구를 고를 때 쓴다. 계정 번호는 주지 않는다. */
+    record Waiting(String key, String name) {}
+    /** weekStart와 slots는 이미 나간 앱이 쓴다. waiting과 nextBoardId는 하나를 열 때만 채운다. */
+    record BoardView(String id, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate, LocalDate weekStart,
+                     Instant closesAt, boolean closed, int filled, int members, int slots, List<CellView> cells,
+                     List<Waiting> waiting, String nextBoardId) {}
+    record Preview(String inviter, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate, LocalDate weekStart,
+                   Instant closesAt, boolean closed, int filled, int members, boolean full, boolean member) {}
+    /** 보관함의 작은 그림 한 줄. 경로는 점을 줄여서 준다. */
+    record Thumb(int slot, String background, Double cropX, Double cropY, String photoUrl, String routeStyle, List<Point> points) {}
+    record BoardSummary(String id, String name, LocalDate startDate, LocalDate endDate, Instant closesAt, boolean closed,
+                        int filled, int members, boolean mine, List<Thumb> thumbs) {}
+    record BoardPage(List<BoardSummary> ongoing, List<BoardSummary> ended, String next) {}
+    record Again(BoardView board, boolean created) {}
 
     private final BoardRepository boards;
     private final BoardMemberRepository members;
@@ -70,10 +86,12 @@ class DrawingService {
     private final AccountRepository accounts;
     private final ObjectMapper json;
     private final Path photoDir;
+    private final TransactionTemplate tx;
 
     DrawingService(BoardRepository boards, BoardMemberRepository members, BoardCellRepository cells,
                    CellReportRepository reports, AccountHideRepository hides, AccountRepository accounts,
-                   ObjectMapper json, @Value("${app.photo-dir:./data/photos}") String photoDir) {
+                   ObjectMapper json, @Value("${app.photo-dir:./data/photos}") String photoDir,
+                   PlatformTransactionManager transactions) {
         this.boards = boards;
         this.members = members;
         this.cells = cells;
@@ -82,16 +100,43 @@ class DrawingService {
         this.accounts = accounts;
         this.json = json;
         this.photoDir = Path.of(photoDir);
+        this.tx = new TransactionTemplate(transactions);
     }
 
     @Transactional
-    BoardView create(Long me, Board.Layout layout) {
+    BoardView create(Long me, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate) {
         if (layout == null) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_LAYOUT");
         }
-        Board board = boards.save(new Board(UUID.randomUUID().toString(), layout,
-                Board.sundayOf(LocalDate.now(Board.KST)), me));
+        Board board = boards.save(newBoard(me, layout, name, startDate, endDate, null));
         members.save(new BoardMember(board.getId(), me));
+        return view(board, me);
+    }
+
+    /** 기간을 비우면 이번 주(일요일부터 토요일까지)다. 시작하는 날과 길이는 제한하지 않는다(FRD §2 기간). */
+    private Board newBoard(Long me, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate, String previousBoardId) {
+        LocalDate today = LocalDate.now(Board.KST);
+        LocalDate start = startDate == null ? Board.sundayOf(today) : startDate;
+        LocalDate end = endDate == null ? start.plusDays(6) : endDate;
+        if (end.isBefore(start) || end.isBefore(today)) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_PERIOD");
+        }
+        return new Board(UUID.randomUUID().toString(), layout, boardName(name), start, end, previousBoardId, me);
+    }
+
+    /** 앞뒤 공백을 걷고, 비었으면 null. 20자까지다(FRD §2 이름). */
+    private static String boardName(String raw) {
+        String name = caption(raw);
+        if (name != null && name.codePointCount(0, name.length()) > MAX_BOARD_NAME) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_BOARD_NAME");
+        }
+        return name;
+    }
+
+    @Transactional
+    BoardView rename(Long me, String boardId, String name) {
+        Board board = board(boardId);
+        member(boardId, me).setCustomName(boardName(name));
         return view(board, me);
     }
 
@@ -99,17 +144,30 @@ class DrawingService {
     Preview preview(Long me, String boardId) {
         Board board = board(boardId);
         int filled = (int) cells.countByBoardId(boardId);
-        int memberCount = (int) members.countByBoardId(boardId);
-        String inviter = accounts.findById(board.getCreatedBy()).map(Account::getNickname).orElse("");
-        return new Preview(inviter, board.getLayout(), board.getWeekStart(), board.closesAt(),
-                board.isClosed(Instant.now()), filled, memberCount, memberCount >= Board.MAX_CELLS,
-                members.existsByBoardIdAndAccountId(boardId, me));
+        List<BoardMember> all = members.findByBoardId(boardId);
+        return new Preview(inviter(board, all), board.getLayout(), board.getName(), board.getStartDate(), board.getEndDate(),
+                board.getWeekStart(), board.closesAt(), board.isClosed(Instant.now()), filled, all.size(),
+                all.size() >= Board.MAX_CELLS, me != null && all.stream().anyMatch(m -> m.getAccountId().equals(me)));
+    }
+
+    /** 처음 만든 사람의 닉네임. 나갔거나 탈퇴했으면 남은 사람 가운데 가장 먼저 들어온 사람이다(FRD §3). */
+    private String inviter(Board board, List<BoardMember> all) {
+        Long who = all.stream().map(BoardMember::getAccountId).filter(board.getCreatedBy()::equals).findFirst()
+                .or(() -> all.stream()
+                        .min(Comparator.comparing(BoardMember::getJoinedAt, Comparator.nullsFirst(Comparator.naturalOrder()))
+                                .thenComparing(BoardMember::getId))
+                        .map(BoardMember::getAccountId))
+                .orElse(board.getCreatedBy());
+        return accounts.findById(who).map(Account::getNickname).orElse("");
     }
 
     @Transactional
     void join(Long me, String boardId) {
         Board board = board(boardId);
-        if (members.existsByBoardIdAndAccountId(boardId, me)) {
+        Optional<BoardMember> already = members.findByBoardIdAndAccountId(boardId, me);
+        if (already.isPresent()) {
+            // 내 목록에서 지웠던 것을 링크로 다시 열면 목록에 돌아온다(FRD §3)
+            already.get().setRemovedAt(null);
             return;
         }
         if (board.isClosed(Instant.now())) {
@@ -152,7 +210,7 @@ class DrawingService {
         members.countByBoardIds(ids).forEach(m -> memberCounts.put(m.getBoardId(), m.getCount()));
         Set<Long> hidden = hiddenBy(me);
         return joined.stream()
-                .map(b -> view(b, me, cellsByBoard.getOrDefault(b.getId(), List.of()), hidden,
+                .map(b -> view(b, me, b.getName(), cellsByBoard.getOrDefault(b.getId(), List.of()), hidden,
                         memberCounts.getOrDefault(b.getId(), 0L).intValue()))
                 .toList();
     }
@@ -178,7 +236,7 @@ class DrawingService {
             cell.setPhotoFile(null);
         }
         cell.fill(req.name().trim(), req.background(), photo ? req.cropX() : null, photo ? req.cropY() : null,
-                json.writeValueAsString(req.record()),
+                json.writeValueAsString(shapeOf(req.record())),
                 caption(req.caption()),
                 req.routeScale() == null ? DEFAULT_ROUTE_SCALE : req.routeScale(),
                 req.showTime() == null || req.showTime(), req.showPace() != null && req.showPace(),
@@ -289,6 +347,157 @@ class DrawingService {
         }
     }
 
+    /** FRD §7 나가기. 내 칸과 사진, 자리가 사라진다. 아무도 남지 않으면 지운다. */
+    @Transactional
+    void leave(Long me, String boardId) {
+        Board board = board(boardId);
+        BoardMember member = member(boardId, me);
+        if (board.isClosed(Instant.now())) {
+            throw new DrawingException(HttpStatus.CONFLICT, "CLOSED");
+        }
+        cells.findByBoardIdAndAccountId(boardId, me).ifPresent(cell -> {
+            deletePhoto(cell);
+            cells.delete(cell);
+        });
+        members.delete(member);
+        members.flush();
+        deleteIfAbandoned(board);
+    }
+
+    /** FRD §1 끝난 것을 내 목록에서만 지운다. 친구들에게는 그대로 남고, 모두 지웠으면 서버에서도 지운다. */
+    @Transactional
+    void removeFromList(Long me, String boardId) {
+        Board board = board(boardId);
+        BoardMember member = member(boardId, me);
+        if (!board.isClosed(Instant.now())) {
+            throw new DrawingException(HttpStatus.CONFLICT, "STILL_OPEN");
+        }
+        member.setRemovedAt(Instant.now());
+        deleteIfAbandoned(board);
+    }
+
+    private void deleteIfAbandoned(Board board) {
+        if (members.findByBoardId(board.getId()).stream().allMatch(BoardMember::isRemoved)) {
+            deleteBoard(board);
+        }
+    }
+
+    private void deleteBoard(Board board) {
+        cells.findByBoardIdOrderBySlot(board.getId()).forEach(this::deletePhoto);
+        deleteDirectory(photoDir.resolve(board.getId()));
+        cells.deleteByBoardId(board.getId());
+        members.deleteByBoardId(board.getId());
+        boards.delete(board);
+    }
+
+    /**
+     * FRD §8 같은 친구들과 한 번 더. 하나에서 하나만 이어지게 previousBoardId를 유일하게 둔다.
+     * 동시에 눌러 늦은 쪽은 저장이 거절되므로, 거래를 새로 열어 먼저 만들어진 것을 돌려준다.
+     */
+    Again again(Long me, String boardId, String name, LocalDate startDate, LocalDate endDate) {
+        try {
+            return tx.execute(s -> startAgain(me, boardId, name, startDate, endDate));
+        } catch (DataIntegrityViolationException e) {
+            return tx.execute(s -> startAgain(me, boardId, name, startDate, endDate));
+        }
+    }
+
+    private Again startAgain(Long me, String boardId, String name, LocalDate startDate, LocalDate endDate) {
+        Board before = board(boardId);
+        requireMember(boardId, me);
+        if (!before.isClosed(Instant.now())) {
+            throw new DrawingException(HttpStatus.CONFLICT, "STILL_OPEN");
+        }
+        Optional<Board> started = boards.findByPreviousBoardId(boardId);
+        if (started.isPresent() && members.existsByBoardIdAndAccountId(started.get().getId(), me)) {
+            return new Again(view(started.get(), me), false);
+        }
+        // 어느 한쪽이라도 숨긴 사이면 넣지 않는다. 나간 사람과 탈퇴한 사람은 이미 참여자가 아니다
+        Set<Long> apart = hiddenBy(me);
+        hides.findByHiddenAccountId(me).forEach(h -> apart.add(h.getAccountId()));
+        // 다른 친구가 먼저 시작했지만 나는 들어 있지 않은 때(숨긴 사이 등)는 이어지지 않은 새것으로 시작한다
+        Board board = boards.saveAndFlush(newBoard(me, before.getLayout(), name, startDate, endDate,
+                started.isPresent() ? null : boardId));
+        members.save(new BoardMember(board.getId(), me));
+        members.findByBoardId(boardId).stream().map(BoardMember::getAccountId)
+                .filter(id -> !id.equals(me) && !apart.contains(id))
+                .forEach(id -> members.save(new BoardMember(board.getId(), id)));
+        members.flush();
+        return new Again(view(board, me), true);
+    }
+
+    /** FRD §1 보관함. 개수가 늘어도 조회 횟수는 같다. */
+    @Transactional(readOnly = true)
+    BoardPage mine(Long me, String before, int limit) {
+        int size = Math.clamp(limit, 1, MAX_PAGE);
+        LocalDate today = LocalDate.now(Board.KST);
+        // 첫 묶음은 앞으로 올 어떤 날보다도 늦은 곳에서 시작한다
+        LocalDate beforeDate = LocalDate.of(9999, 12, 31);
+        String beforeId = "";
+        if (before != null) {
+            try {
+                beforeDate = LocalDate.parse(before.substring(0, 10));
+                beforeId = before.substring(11);
+            } catch (RuntimeException e) {
+                throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CURSOR");
+            }
+        }
+        List<Board> ongoing = before == null ? boards.findOngoing(me, today) : List.of();
+        List<Board> ended = boards.findEnded(me, today, beforeDate, beforeId, Limit.of(size + 1));
+        boolean more = ended.size() > size;
+        List<Board> page = more ? ended.subList(0, size) : ended;
+
+        List<String> ids = Stream.concat(ongoing.stream(), page.stream()).map(Board::getId).toList();
+        if (ids.isEmpty()) {
+            return new BoardPage(List.of(), List.of(), null);
+        }
+        Map<String, List<BoardCell>> cellsByBoard = new HashMap<>();
+        cells.findByBoardIdInOrderBySlot(ids).forEach(c -> cellsByBoard.computeIfAbsent(c.getBoardId(), k -> new ArrayList<>()).add(c));
+        Map<String, Long> memberCounts = new HashMap<>();
+        members.countByBoardIds(ids).forEach(m -> memberCounts.put(m.getBoardId(), m.getCount()));
+        Map<String, String> names = new HashMap<>();
+        members.findByAccountIdAndBoardIdIn(me, ids).forEach(m -> names.put(m.getBoardId(), m.getCustomName()));
+        Set<Long> hidden = hiddenBy(me);
+        java.util.function.Function<Board, BoardSummary> summary = b -> summary(b, me, names.get(b.getId()),
+                cellsByBoard.getOrDefault(b.getId(), List.of()), memberCounts.getOrDefault(b.getId(), 0L).intValue(), hidden);
+        Board last = more ? page.getLast() : null;
+        return new BoardPage(ongoing.stream().map(summary).toList(), page.stream().map(summary).toList(),
+                last == null ? null : last.getStartDate() + "_" + last.getId());
+    }
+
+    private BoardSummary summary(Board board, Long me, String customName, List<BoardCell> filled, int memberCount, Set<Long> hidden) {
+        List<Thumb> thumbs = filled.stream()
+                .filter(c -> c.getAccountId().equals(me) || !hidden.contains(c.getAccountId()))
+                .map(c -> new Thumb(c.getSlot(), c.getBackground(), c.getCropX(), c.getCropY(), photoUrl(c), c.getRouteStyle(),
+                        RouteShape.thin(record(c).points(), THUMB_POINTS)))
+                .toList();
+        return new BoardSummary(board.getId(), customName == null ? board.getName() : customName, board.getStartDate(),
+                board.getEndDate(), board.closesAt(), board.isClosed(Instant.now()), filled.size(), memberCount,
+                filled.stream().anyMatch(c -> c.getAccountId().equals(me)), thumbs);
+    }
+
+    /** 이전 서버가 넣어 기간이 비어 있는 것을 한 주로 채운다. */
+    @Transactional
+    void fillMissingPeriods() {
+        boards.findWithoutPeriod().forEach(b -> b.setPeriod(b.getStartDate(), b.getEndDate()));
+    }
+
+    /** 실제 좌표가 남아 있는 경로를 모양으로 바꾼다. 한 번에 50개씩 나눠 저장한다. */
+    int convertRealRoutes() {
+        int total = 0;
+        while (true) {
+            Integer changed = tx.execute(s -> {
+                List<BoardCell> batch = cells.findWithRealRoute(Limit.of(50));
+                batch.forEach(c -> c.setRecord(json.writeValueAsString(record(c)), true));
+                return batch.size();
+            });
+            if (changed == null || changed == 0) {
+                return total;
+            }
+            total += changed;
+        }
+    }
+
     /** FRD §7 탈퇴하면 내 칸이 지워진다. */
     @Transactional
     void removeAccount(Long accountId) {
@@ -301,25 +510,23 @@ class DrawingService {
         hides.deleteByHiddenAccountId(accountId);
     }
 
-    /** FRD §8 마감 30일 뒤 판과 사진을 지운다. */
+    /** FRD §8 끝난 판도 계속 보관한다. 모두 나갔거나, 목록에서 지웠거나, 탈퇴한 것만 사진과 함께 지운다. */
     @Transactional
-    int purgeExpired(LocalDate today) {
-        // 마감은 weekStart + 7일 0시. 거기서 30일이 지난 판
-        List<Board> expired = boards.findByWeekStartLessThan(today.minusDays(7L + RETENTION_DAYS - 1));
-        for (Board board : expired) {
-            cells.findByBoardIdOrderBySlot(board.getId()).forEach(this::deletePhoto);
-            deleteDirectory(photoDir.resolve(board.getId()));
-            cells.deleteByBoardId(board.getId());
-            members.deleteByBoardId(board.getId());
-            boards.delete(board);
-        }
-        return expired.size();
+    int purgeAbandoned() {
+        List<Board> abandoned = boards.findAbandoned();
+        abandoned.forEach(this::deleteBoard);
+        return abandoned.size();
     }
 
     // ---- 내부 ----
 
     private Board board(String id) {
         return boards.findById(id).orElseThrow(() -> new DrawingException(HttpStatus.NOT_FOUND, "NO_BOARD"));
+    }
+
+    private BoardMember member(String boardId, Long me) {
+        return members.findByBoardIdAndAccountId(boardId, me)
+                .orElseThrow(() -> new DrawingException(HttpStatus.FORBIDDEN, "NOT_MEMBER"));
     }
 
     private void requireMember(String boardId, Long me) {
@@ -358,9 +565,9 @@ class DrawingService {
         if (record.points().isEmpty() || record.points().size() > MAX_POINTS) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_RECORD");
         }
-        // FRD §5 이번 주(일~토)에 시작한 기록만 올린다
+        // FRD §5 고른 기간에 시작한 기록만 올린다. 코드 이름은 이미 나간 앱이 알아보게 그대로 둔다
         Instant start = Instant.ofEpochSecond((long) record.startedAt());
-        Instant from = board.getWeekStart().atStartOfDay(Board.KST).toInstant();
+        Instant from = board.getStartDate().atStartOfDay(Board.KST).toInstant();
         if (start.isBefore(from) || !start.isBefore(board.closesAt())) {
             throw new DrawingException(HttpStatus.BAD_REQUEST, "OUT_OF_WEEK");
         }
@@ -377,9 +584,44 @@ class DrawingService {
         return v != null && v >= 0 && v <= 1;
     }
 
+    /** 하나를 열 때의 응답. 아직 안 올린 사람과 이어진 다음 것까지 담는다. */
     private BoardView view(Board board, Long me) {
-        return view(board, me, cells.findByBoardIdOrderBySlot(board.getId()), hiddenBy(me),
-                (int) members.countByBoardId(board.getId()));
+        List<BoardCell> filled = cells.findByBoardIdOrderBySlot(board.getId());
+        List<BoardMember> all = members.findByBoardId(board.getId());
+        Set<Long> hidden = hiddenBy(me);
+        String name = all.stream().filter(m -> m.getAccountId().equals(me)).map(BoardMember::getCustomName)
+                .filter(java.util.Objects::nonNull).findFirst().orElse(board.getName());
+        BoardView v = view(board, me, name, filled, hidden, all.size());
+        String next = v.closed() ? boards.findByPreviousBoardId(board.getId()).map(Board::getId)
+                .filter(id -> members.existsByBoardIdAndAccountId(id, me)).orElse(null) : null;
+        return new BoardView(v.id(), v.layout(), v.name(), v.startDate(), v.endDate(), v.weekStart(), v.closesAt(), v.closed(),
+                v.filled(), v.members(), v.slots(), v.cells(), waiting(me, filled, all, hidden), next);
+    }
+
+    private List<Waiting> waiting(Long me, List<BoardCell> filled, List<BoardMember> all, Set<Long> hidden) {
+        Set<Long> done = new HashSet<>();
+        filled.forEach(c -> done.add(c.getAccountId()));
+        List<BoardMember> left = all.stream()
+                .filter(m -> !m.getAccountId().equals(me) && !done.contains(m.getAccountId()) && !hidden.contains(m.getAccountId()))
+                .sorted(Comparator.comparing(BoardMember::getId)).toList();
+        Map<Long, String> nicknames = new HashMap<>();
+        accounts.findAllById(left.stream().map(BoardMember::getAccountId).toList()).forEach(a -> nicknames.put(a.getId(), a.getNickname()));
+        return left.stream().map(m -> new Waiting(String.valueOf(m.getId()), nicknames.get(m.getAccountId())))
+                .filter(w -> w.name() != null).toList();
+    }
+
+    private static String photoUrl(BoardCell c) {
+        return c.getPhotoFile() == null ? null : "/boards/" + c.getBoardId() + "/cells/" + c.getSlot() + "/photo";
+    }
+
+    /** 저장된 기록. 아직 바꾸지 않은 옛 행이라도 실제 좌표는 밖으로 나가지 않는다. */
+    private CellRecord record(BoardCell c) {
+        CellRecord r = json.readValue(c.getRecord(), CellRecord.class);
+        return c.isShapeOnly() ? r : shapeOf(r);
+    }
+
+    private static CellRecord shapeOf(CellRecord r) {
+        return new CellRecord(r.startedAt(), r.durationSeconds(), r.distanceMeters(), RouteShape.of(r.points()));
     }
 
     private Set<Long> hiddenBy(Long me) {
@@ -389,7 +631,7 @@ class DrawingService {
     }
 
     /** 이미 가져온 칸, 숨김, 인원으로 응답을 만든다. 여기서는 DB를 다시 조회하지 않는다. */
-    private BoardView view(Board board, Long me, List<BoardCell> filled, Set<Long> hidden, int memberCount) {
+    private BoardView view(Board board, Long me, String name, List<BoardCell> filled, Set<Long> hidden, int memberCount) {
         List<CellView> views = new ArrayList<>();
         for (BoardCell c : filled) {
             boolean mine = c.getAccountId().equals(me);
@@ -398,16 +640,14 @@ class DrawingService {
                 views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null, null));
                 continue;
             }
-            String photoUrl = c.getPhotoFile() == null ? null
-                    : "/boards/" + board.getId() + "/cells/" + c.getSlot() + "/photo";
             views.add(new CellView(c.getSlot(), mine, false, c.getDisplayName(), c.getBackground(), c.getCropX(),
-                    c.getCropY(), photoUrl, json.readValue(c.getRecord(), CellRecord.class), c.getCaption(),
+                    c.getCropY(), photoUrl(c), record(c), c.getCaption(),
                     c.getRouteScale(), c.isShowTime(), c.isShowPace(), c.getRouteStyle()));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         boolean closed = board.isClosed(Instant.now());
-        return new BoardView(board.getId(), board.getLayout(), board.getWeekStart(), board.closesAt(),
-                closed, filled.size(), memberCount, slotCount(filled, closed), views);
+        return new BoardView(board.getId(), board.getLayout(), name, board.getStartDate(), board.getEndDate(), board.getWeekStart(),
+                board.closesAt(), closed, filled.size(), memberCount, slotCount(filled, closed), views, null, null);
     }
 
     /**

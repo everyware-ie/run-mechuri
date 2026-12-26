@@ -70,7 +70,7 @@
 | 보관 | `RETENTION_DAYS = 30`, 매일 04:30 정리 | 30일 삭제를 없앤다. 아무도 갖고 있지 않은 한 장만 정리한다. **개인정보 처리방침을 고친 뒤 배포한다** |
 | 알림 | 없음 | 기기 토큰 저장과 삭제, 보낼 일 목록, APNs 발송. Cloud Run은 쓰는 사람이 없으면 꺼지므로 하루 세 번(아침 8시 밤사이 모음, 아침 9시 완성, 저녁 8시 50분 전날) Cloud Scheduler로 깨운다. 낮에 올린 것은 올리는 요청에서 바로 보내고, 한 시간 안의 것은 `apns-collapse-id`로 앞의 알림을 바꾼다 |
 
-DB는 Flyway로 바꾼다(`V4`부터). 사진은 운영에서 서울 Cloud Storage에 둔다([PR #174](https://github.com/everyware-ie/run-mechuri/pull/174)).
+DB는 Flyway로 바꾼다(`V4`는 1번, `V5`는 2번). 사진은 운영에서 서울 Cloud Storage에 둔다([PR #174](https://github.com/everyware-ie/run-mechuri/pull/174)).
 
 ### 앱
 
@@ -96,11 +96,28 @@ DB는 Flyway로 바꾼다(`V4`부터). 사진은 운영에서 서울 Cloud Stora
 
 **사람이 해야 하는 것.** 애플 개발자 계정의 알림 키, 카카오 개발자 사이트의 메시지 설정, 개인정보 처리방침과 App Store 개인정보 표시 개정, 더 큰 기본 배경 사진 고르기.
 
+### 서버에서 구현한 것 (2026-12-26, 순서 2번)
+
+| 요청 | 하는 일 |
+|---|---|
+| `POST /boards` | `name`, `startDate`, `endDate`를 받는다. 비우면 이번 주다. 옛 앱은 `layout`만 보낸다 |
+| `GET /boards/mine?before=&limit=` | 보관함 목록. 첫 요청에만 `ongoing`(끝나는 날이 가까운 순)이 있고, `ended`는 `next`로 이어 받는다. 경로는 48점으로 줄인다 |
+| `GET /boards/{id}` | `name`(내가 바꾼 이름이 먼저), 기간, `waiting`(아직 안 올린 사람), `nextBoardId`(내가 들어 있는 다음 것)가 늘었다 |
+| `GET /boards/{id}/preview` | 로그인 없이 열린다. 만든 사람이 나갔으면 남은 사람 가운데 가장 먼저 들어온 사람의 닉네임을 준다 |
+| `PUT /boards/{id}/name` | 나에게만 보이는 이름. 비우면 처음 이름으로 돌아간다 |
+| `DELETE /boards/{id}/membership` | 나가기. 끝났으면 `CLOSED` |
+| `DELETE /boards/{id}/listing` | 끝난 것을 내 목록에서 삭제. 진행 중이면 `STILL_OPEN`. 링크로 다시 참여하면 돌아온다 |
+| `POST /boards/{id}/again` | 한 번 더. 새로 만들면 201, 친구가 먼저 시작했으면 그것을 200으로 준다 |
+
+- **`/boards/current`와 `weekStart`, `slots`는 그대로 둔다.** 옛 앱을 막을 때 지운다
+- **실제 좌표는 응답에도 나가지 않는다.** `RouteShape`가 저장하기 전에 모양만 남긴다. 옛 행은 `RouteShapeBackfill`이 서버가 켜질 때 바꾸고, 바꾸기 전이라도 읽을 때 모양으로 준다. 옛 서버로 되돌렸다가 다시 올려도 그 사이의 행이 바뀌는 것을 Postgres에서 확인했다
+- **마이그레이션은 자동 테스트로 확인되지 않는다.** 테스트는 H2다. `V4`, `V5`를 고치면 버리는 Postgres에서 직접 돌려 본다
+
 ### 먼저 막을 것 (2026-12-26 검토)
 
 - **자동 삭제를 먼저 멈춘다.** 서버는 시작한 주가 36일보다 앞선 것을 매일 새벽 지운다(`purgeExpired`). 12월 13일 주의 것은 2027년 1월 19일부터 대상이다. 개편이 그 전에 끝나지 않으면 이것만 따로 먼저 배포한다
 - **이미 나간 앱과 함께 돌아가야 한다.** `main`에 머지하면 운영 서버가 바뀐다. 심사에 낸 1.1.0(59)과 TestFlight 앱은 `weekStart`, `/boards/current`, 옛 `routeStyle` 값을 쓴다. 새 앱이 나가고 옛 앱을 막을 때까지 옛 값도 받고 준다
-- **DB는 되돌아가지 않는다.** `V4`는 열을 더하기만 하고, 옛 열을 지우는 것은 다음 배포에서 한다
+- **DB는 되돌아가지 않는다.** `V5`는 열을 더하기만 하고, 옛 열을 지우는 것은 다음 배포에서 한다
 
 ### 순서
 
@@ -135,6 +152,7 @@ DB는 Flyway로 바꾼다(`V4`부터). 사진은 운영에서 서울 Cloud Stora
 
 - **경로 선 스타일(2026-12-14).** 서버 `BoardCell.routeStyle`(plain, neon, dash, 옛 행은 plain)와 `INVALID_ROUTE_STYLE` 검사. 앱은 `RouteStroke`(`drawing-board.tsx`)가 스타일별 SVG 선을 그리고 칸 채우기 시트에서 고른다. 영상은 `BoardClipCell.style`을 받아 `BoardClip.swift strokeRoute`가 같은 굵기·색으로 그린다. 기존 프리셋(불빛 러너 등)은 쓰지 않는다
 
+- **내린 칸의 경로가 DB에 남던 문제(2026-12-26).** `board_cell.record`는 Postgres에서 `oid`라 내용이 큰 객체(large object)에 따로 있다. 칸을 내리거나, 바꾸거나, 탈퇴해도 행만 지워지고 경로는 DB에 남았다. API로는 볼 수 없었다. `V4`가 이미 남은 것을 지우고, DB 트리거가 앞으로 함께 지운다. 테스트는 H2라 이 문제를 잡지 못한다. 버리는 Postgres에서 내리기, 다시 올리기, 탈퇴를 확인했다
 - **보관함 카드 목록(2026-12-14).** 카드(`drawing-entry.tsx`)는 정렬한 함께 그리기 2개까지만 `DrawingBoardRow`로 보이고, 3개 이상이면 `전체 보기 (N)`로 `drawing/list`(이번 주 함께 그리기 전체, 세로 스크롤)에 보낸다. 정렬과 행의 글은 `drawing.ts`의 `sortBoards`, `boardTitle`, `boardDots`, `boardSummary`, `boardAction`이 정하고 단위 테스트가 있다. 서버 목록(`/boards/current`)은 이번 주 함께 그리기 전체를 주고 정렬은 앱이 한다. 지난 주 함께 그리기와 `같은 멤버로 다시 만들기`는 서버에 지난 함께 그리기를 주는 길이 없어 후속이다. 시뮬레이터에서 함께 그리기 6개로 확인했다
 
 - **운영 서버 응답이 느리다(2026-12-16).** 1.1.0 출시 뒤 Cloud Run + Neon 운영 서버에서 함께 그리기 목록이 늦게 떠 이상하게 보였다. 운영 로그(12/12~12/16, 요청 376건)로 쟀다

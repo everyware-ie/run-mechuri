@@ -274,7 +274,7 @@ class DrawingControllerTest {
         String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
-        b.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14));
+        b.setPeriod(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14), Board.sundayOf(LocalDate.now(Board.KST)).minusDays(8));
         boards.save(b);
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
                 .andExpect(jsonPath("$.closed").value(true));
@@ -358,16 +358,36 @@ class DrawingControllerTest {
     }
 
     @Test
-    void 마감_30일이_지난_판은_지운다() throws Exception {
-        String a = login("d-purge");
+    void 끝난_지_오래된_판도_계속_보관한다() throws Exception {
+        String a = login("d-keep");
         String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
-        // 마감은 weekStart + 7일. 30일이 지난 날로 정리를 돌린다
-        LocalDate today = b.getWeekStart().plusDays(7 + DrawingService.RETENTION_DAYS);
-        service.purgeExpired(today.minusDays(2));
+        b.setPeriod(b.getStartDate().minusYears(1), b.getEndDate().minusYears(1));
+        boards.save(b);
+
+        service.purgeAbandoned();
+
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.closed").value(true))
+                .andExpect(jsonPath("$.cells[0].name").value("지응"));
+    }
+
+    @Test
+    void 아무도_남지_않은_판만_지운다() throws Exception {
+        String a = login("d-last-a");
+        String b = login("d-last-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
+
+        mvc.perform(delete("/me").header("Authorization", bearer(a))).andExpect(status().isNoContent());
+        service.purgeAbandoned();
         assertThat(boards.findById(board)).isPresent();
-        service.purgeExpired(today.plusDays(1));
+
+        mvc.perform(delete("/me").header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        service.purgeAbandoned();
         assertThat(boards.findById(board)).isEmpty();
     }
 
@@ -382,7 +402,7 @@ class DrawingControllerTest {
         String second = newBoard(a, "ROWS_4");
         String lastWeek = newBoard(a, "ROWS_4");
         Board old = boards.findById(lastWeek).orElseThrow();
-        old.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(7));
+        old.setPeriod(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(7), Board.sundayOf(LocalDate.now(Board.KST)).minusDays(1));
         boards.save(old);
         String othersOnly = newBoard(b, "ROWS_4");
         mvc.perform(post("/boards/" + first + "/cells/0/hide").header("Authorization", bearer(a)))
