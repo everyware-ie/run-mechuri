@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RunningQuailIcon } from '@/components/running-quail-icon';
 import { Colors, Fonts } from '@/constants/theme';
 import { runStatus } from '@/lib/tracking-display';
-import { HomeTabsContext, type HomeRunStatus } from '@/state/home-tabs';
+import { HomeTabsContext, TAB_BAR_HEIGHT, type HomeRunStatus } from '@/state/home-tabs';
 import { Tracking, trackingEnabled } from '../../modules/run-tracking/src/RunTracking';
 
 function RunTabIcon({ color, active }: { color: ColorValue; active: boolean }) {
@@ -23,7 +23,8 @@ export function HomeTabs() {
   const reportRunStatus = useCallback((next: HomeRunStatus) => {
     if (runSelectedRef.current) setStatus(next);
   }, []);
-  const context = useMemo(() => ({ reportRunStatus }), [reportRunStatus]);
+  const [selecting, setSelecting] = useState(false);
+  const context = useMemo(() => ({ reportRunStatus, setSelecting }), [reportRunStatus]);
 
   useFocusEffect(useCallback(() => {
     if (!trackingEnabled || runSelected) return;
@@ -44,13 +45,13 @@ export function HomeTabs() {
 
   const active = status != null && status !== 'completed';
   const label = active ? runStatus[status] : '러닝';
-  const visible = trackingEnabled && (!runSelected || status === null);
+  const visible = trackingEnabled && !selecting && (!runSelected || status === null);
   return <HomeTabsContext.Provider value={context}>
     <Tabs initialRouteName="index" backBehavior="initialRoute" screenOptions={{
       headerShown: false,
       lazy: true,
       sceneStyle: { backgroundColor: Colors.bg },
-      tabBarStyle: [styles.bar, { height: 58 + insets.bottom, display: visible ? 'flex' : 'none' }],
+      tabBarStyle: [styles.bar, { height: TAB_BAR_HEIGHT + insets.bottom, display: visible ? 'flex' : 'none' }],
       tabBarActiveTintColor: Colors.accent,
       tabBarInactiveTintColor: Colors.textMuted,
       tabBarLabelPosition: 'below-icon',

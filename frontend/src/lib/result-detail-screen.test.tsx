@@ -29,6 +29,10 @@ jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ loadDraft:
 jest.mock('@/hooks/use-instagram-share', () => ({ useInstagramShare: () => ({ sharing: false, share: jest.fn() }) }));
 jest.mock('@/hooks/use-save-to-photos', () => ({ useSaveToPhotos: () => ({ saving: false, notice: null, dismissNotice: jest.fn(), saveToPhotos: jest.fn() }) }));
 jest.mock('./results-store', () => ({ getResult: jest.fn(), deleteResult: jest.fn() }));
+const mockRequestDelete = jest.fn();
+jest.mock('@/lib/pending-delete', () => ({ requestDelete: (...a: unknown[]) => mockRequestDelete(...a) }));
+const mockGoHome = jest.fn();
+jest.mock('@/lib/navigation', () => ({ goHome: () => mockGoHome() }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let renderer: ReactTestRenderer;
 const result = (id: string): SavedResult => ({ id, distanceMeters: 5000, runDate: '2026-10-19', outputPath: `file:///${id}.mp4`, backgroundImagePath: '',
@@ -74,7 +78,7 @@ it('다시 편집 준비 중 나가면 초안과 화면을 바꾸지 않는다',
   expect(router.push).not.toHaveBeenCalled();
 });
 
-it('같은 기록으로 새로 만들기와 아래 삭제 버튼은 없고, 삭제는 위 휴지통에서 확인을 받는다 (2026-12-05)', async () => {
+it('같은 기록으로 새로 만들기와 아래 삭제 버튼은 없고, 위 휴지통은 확인 창 없이 보관함으로 돌아가 되돌릴 수 있게 한다 (2026-12-26)', async () => {
   jest.mocked(getResult).mockResolvedValueOnce(result('first'));
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await act(async () => { renderer = create(<ResultDetailScreen />); });
@@ -83,7 +87,9 @@ it('같은 기록으로 새로 만들기와 아래 삭제 버튼은 없고, 삭�
   expect(titles).not.toContain('삭제');
   const trash = mockHeader.mock.calls.at(-1)?.[0].right;
   await act(async () => { trash?.props.onPress(); });
-  expect(Alert.alert).toHaveBeenCalledWith('결과물을 삭제할까요?', '되돌릴 수 없어요.', expect.any(Array));
+  expect(Alert.alert).not.toHaveBeenCalled();
+  expect(mockRequestDelete).toHaveBeenCalledWith([{ kind: 'video', id: 'first' }]);
+  expect(mockGoHome).toHaveBeenCalledTimes(1);
 });
 
 it('이전 기본 배경 파일이 없으면 원래 소재를 복원해 같은 편집값으로 연다', async () => {

@@ -7,13 +7,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { RUN_SAMPLE, SampleArt } from '@/components/runaries-art';
 import { Colors, Fonts } from '@/constants/theme';
 import {
   completeLogin, loginToServer, setPendingToken, signInWithApple, signInWithKakao, skipLoginThisLaunch,
   type ProviderCredential,
 } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
-import { goBackOrHome, goHome } from '@/lib/navigation';
+import { goAfterLogin } from '@/lib/after-login';
+import { goBackOrHome, startFromHome } from '@/lib/navigation';
+import { getPendingInvite, type PendingInvite } from '@/lib/pending-invite';
+import { directionJosa } from '@/lib/runaries';
 
 // 로그인 FRD §2 로그인 입구, §3-1 로그인 수단 선택, §3-2 흐름. 시안 02a·03(2026-11-20 계정 화면 시안).
 // 로그인이 필수라 관문으로 열리면(홈이 스택에 없음) 닫기 버튼이 없다. "나중에 하기"로만 이번 실행을 넘긴다.
@@ -32,6 +36,9 @@ export default function LoginScreen() {
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
   const closable = router.canGoBack();
+  // 초대에서 `함께할게요`를 누르고 왔으면 무엇으로 이어지는지 보인다(합동 그리기 FRD §3)
+  const [invite, setInvite] = useState<PendingInvite | null>(null);
+  useEffect(() => { getPendingInvite().then((value) => { if (mounted.current) setInvite(value); }); }, []);
 
   const run = async (signIn: SignIn) => {
     if (busy.current) return;
@@ -45,7 +52,7 @@ export default function LoginScreen() {
       if (nickname) {
         await completeLogin(token);
         void startBackup();
-        goHome();
+        await goAfterLogin();
       } else {
         setPendingToken(token);
         router.replace('/account/nickname');
@@ -68,7 +75,13 @@ export default function LoginScreen() {
         )}
       </View>
       <ScrollView contentContainerStyle={styles.body}>
-        <View style={[styles.hero, failed && styles.heroDimmed]}>
+        {invite ? (
+          <View style={[styles.hero, failed && styles.heroDimmed]}>
+            <SampleArt rows={RUN_SAMPLE} width={failed ? 90 : 150} height={failed ? 124 : 206} />
+            <Text style={styles.inviteTitle}>로그인하면{'\n'}바로 함께할 수 있어요</Text>
+            <Text style={styles.inviteSub}>{invite.title}{directionJosa(invite.title)} 이어져요</Text>
+          </View>
+        ) : <View style={[styles.hero, failed && styles.heroDimmed]}>
           <Svg width={220} height={150} viewBox="0 0 220 150">
             {failed ? (
               <Path d={ROUTE_PATH} fill="none" stroke={Colors.textMuted} strokeWidth={2.4} strokeLinecap="round" strokeDasharray="3 7" />
@@ -82,7 +95,7 @@ export default function LoginScreen() {
           </Svg>
           <Text style={styles.brand}>Runary</Text>
           <Text style={styles.tagline}>러닝 기록을 나만의 스토리로</Text>
-        </View>
+        </View>}
 
         {failed && (
           <View style={styles.notice} accessibilityRole="alert">
@@ -95,7 +108,7 @@ export default function LoginScreen() {
               <Text style={styles.retryText}>다시 시도</Text>
             </Pressable>
             {/* 네트워크가 없거나 서버가 응답하지 않아도 앱은 쓸 수 있어야 한다. 다음에 앱을 열 때 다시 묻는다(로그인 FRD §2) */}
-            <Pressable onPress={() => { skipLoginThisLaunch(); goHome(); }} accessibilityRole="button"
+            <Pressable onPress={() => { skipLoginThisLaunch(); startFromHome(); }} accessibilityRole="button"
               style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
               <Text style={styles.laterText}>나중에 하기</Text>
             </Pressable>
@@ -143,6 +156,8 @@ const styles = StyleSheet.create({
   heroDimmed: { opacity: 0.35 },
   brand: { fontFamily: 'SpaceGrotesk_700Bold', fontSize: 40, letterSpacing: -1.6, color: Colors.text },
   tagline: { fontFamily: Fonts.sans, fontSize: 16, color: Colors.textMuted, marginTop: -6 },
+  inviteTitle: { fontFamily: Fonts.sansBold, fontSize: 26, lineHeight: 34, color: Colors.text, textAlign: 'center' },
+  inviteSub: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textMuted, textAlign: 'center', marginTop: -8 },
   notice: {
     borderRadius: 18, backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: 'rgba(255,90,43,0.45)',
     padding: 16, gap: 12, marginBottom: 16,

@@ -15,6 +15,7 @@ const cell = (slot: number, over: Partial<CellView> = {}): CellView => ({
 const board = (cells: CellView[], slots = cells.length): BoardView => ({
   id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
   filled: cells.length, members: slots, slots, cells,
+  startDate: '2026-11-29', endDate: '2026-12-05', name: null, waiting: null, nextBoardId: null,
 });
 
 describe('영상 합성에 넘기는 칸', () => {

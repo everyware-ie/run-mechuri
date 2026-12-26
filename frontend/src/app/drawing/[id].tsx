@@ -5,24 +5,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DrawingBoard } from '@/components/drawing-board';
 import { ScreenHeader } from '@/components/screen-header';
+import { BottomToast, type ToastContent } from '@/components/toast';
 import { getSavedToken } from '@/lib/account';
-import { loadCachedBoard, updateCachedBoard } from '@/lib/drawing-cache';
+import { loadCachedBoard, saveCachedBoard } from '@/lib/drawing-cache';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
-  REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, inviteLink, myCell, remainingText,
+  REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, myCell,
   removeCell, reportCell, type BoardView, type CellView,
 } from '@/lib/drawing';
+import { boardName, dayText, inviteMessage, koreaToday, leftText, notStarted, periodText } from '@/lib/runaries';
+import { markSeen } from '@/lib/seen-boards';
 
 // FRD: docs/specs/frd/group-drawing.md §4 판 화면, §7 칸 바꾸기와 빼기, §10 신고·숨기기·문의
 // 문의 연락처는 팀 공용 메일이다. 공개 개인정보 처리방침의 문의 주소와 같다(FRD §10, 2026-12-15).
 const CONTACT_URL = 'mailto:team.mechuri@gmail.com';
 
 export default function DrawingBoardScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, copied } = useLocalSearchParams<{ id: string; copied?: string }>();
   const { width: screenWidth } = useWindowDimensions();
   const [board, setBoard] = useState<BoardView | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [today] = useState(() => koreaToday());
+  // 만들면서 링크를 복사했으면 여기서 알린다
+  const [toast, setToast] = useState<ToastContent | null>(copied ? { key: 1, title: '초대를 복사했어요' } : null);
 
   const load = useCallback(async () => {
     setError('');
@@ -33,7 +39,9 @@ export default function DrawingBoardScreen() {
       if (cached) setBoard((now) => now ?? cached);
       const fresh = await getBoard(id);
       setBoard(fresh);
-      void updateCachedBoard(fresh);
+      void saveCachedBoard(fresh);
+      // 끝난 것을 한 번 열어 봤다. 보관함에서 `완성` 표시를 뗀다
+      if (fresh.closed) void markSeen(id);
     } catch (e) {
       setError(errorText(e));
     }
@@ -45,7 +53,7 @@ export default function DrawingBoardScreen() {
   if (!board) {
     return (
       <SafeAreaView style={styles.safe}>
-        <ScreenHeader title="함께 그리기" />
+        <ScreenHeader title="러너리즈" />
         <View style={styles.center}>
           {error ? (
             <>
@@ -60,6 +68,7 @@ export default function DrawingBoardScreen() {
 
   const mine = myCell(board);
   const canEdit = !board.closed;
+  const waiting = notStarted(board, today);
 
   const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot) } });
   const confirmRemove = (slot: number) =>
@@ -79,7 +88,8 @@ export default function DrawingBoardScreen() {
 
   const onCell = (slot: number, cell: CellView | undefined) => {
     if (!cell) {
-      if (board.closed) return Alert.alert('마감됐어요', '마감돼서 더 올릴 수 없어요');
+      if (board.closed) return Alert.alert('끝난 러너리즈라 더 올릴 수 없어요');
+      if (waiting) return Alert.alert(`${dayText(board.startDate)}부터 올릴 수 있어요`);
       if (mine) return Alert.alert('이미 내 칸이 있어요', '함께 그리기 하나에는 한 칸만 채울 수 있어요.');
       // 어느 빈 칸을 눌러도 가장 위의 빈 칸에 들어간다(FRD §5)
       return openPick(nextSlot(board));
@@ -102,34 +112,34 @@ export default function DrawingBoardScreen() {
   };
 
   const boardWidth = screenWidth - Spacing.md * 2;
-  const closeDate = new Date(board.closesAt);
-  closeDate.setDate(closeDate.getDate() - 1);
-  const period = `${board.weekStart.slice(5).replace('-', '.')} – ${String(closeDate.getMonth() + 1).padStart(2, '0')}.${String(closeDate.getDate()).padStart(2, '0')}`;
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader title="함께 그리기" />
+      <ScreenHeader title="러너리즈" />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>이번 주 함께 그리기</Text>
-        <Text style={styles.sub}>{period}</Text>
+        <Text style={styles.title}>{boardName(board, today)}</Text>
+        <Text style={styles.sub}>{periodText(board)}</Text>
         <View style={styles.status}>
-          <Text style={styles.statusText}>{board.closed ? `마감 · ${board.members}명 · ${board.filled}칸 채움` : `${board.members}명 참여 · ${board.filled}칸 채움`}</Text>
-          {!board.closed && <Text style={styles.statusText}>{remainingText(board.closesAt)}</Text>}
+          <Text style={styles.statusText}>
+            {waiting ? `${board.members}명 함께 · ${dayText(board.startDate)} 시작`
+              : `${board.members}명 중 ${board.filled}명 올림${board.closed ? '' : ` · ${leftText(board.endDate, today)}`}`}
+          </Text>
         </View>
         <View style={{ alignSelf: 'center' }}>
           <DrawingBoard slots={board.slots} cells={board.cells} width={boardWidth} token={token} boardId={board.id}
             onCell={onCell} card />
         </View>
         <Text style={styles.hint}>
-          {board.closed ? '마감돼서 더 올릴 수 없어요'
-            : mine ? '마감 전까지 내 기록과 배경을 바꿀 수 있어요'
-            : '빈 칸의 +를 눌러 이번 주 기록을 올려요'}
+          {board.closed ? '끝난 러너리즈라 더 올릴 수 없어요'
+            : waiting ? `${dayText(board.startDate)}부터 올릴 수 있어요`
+            : mine ? '끝나기 전까지 내 기록과 배경을 바꿀 수 있어요'
+            : '빈 칸의 +를 눌러 내 러닝을 올려요'}
         </Text>
       </ScrollView>
       <View style={styles.footer}>
         {canInvite(board) && (
           <Pressable style={canShare(board) ? styles.secondary : styles.cta} accessibilityRole="button"
-            onPress={() => void Share.share({ message: `Runary 함께 그리기에 참여해 주세요\n${inviteLink(board.id)}` })}>
+            onPress={() => void Share.share({ message: inviteMessage(board, today) })}>
             <Text style={canShare(board) ? styles.secondaryText : styles.ctaText}>초대 링크 보내기</Text>
           </Pressable>
         )}
@@ -145,6 +155,7 @@ export default function DrawingBoardScreen() {
           </Pressable>
         )}
       </View>
+      <BottomToast toast={toast} onHide={() => setToast(null)} bottomOffset={110} />
     </SafeAreaView>
   );
 }

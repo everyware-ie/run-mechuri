@@ -12,6 +12,15 @@ export function goHome() {
   else router.replace('/');
 }
 
+/**
+ * 홈부터 다시 쌓는다. 로그인 관문은 홈을 대신해 맨 아래에 깔리므로, 그 위에서 초대를 열고 로그인하면
+ * 아래까지 비워야 뒤로 갔을 때 로그인 화면이 다시 나오지 않는다.
+ */
+export function startFromHome() {
+  if (router.canDismiss()) router.dismissAll();
+  router.replace('/');
+}
+
 /** 로그아웃·탈퇴 뒤: 쌓인 화면을 닫고 로그인 수단 선택으로. 로그인이 필수라 홈으로 가지 않는다(로그인 FRD §6, §7). */
 export function goToLogin() {
   if (router.canDismiss()) router.dismissAll();

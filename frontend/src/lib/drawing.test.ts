@@ -1,5 +1,5 @@
-import { inviteLink, inviteIdFromText, boardAction, boardDots, boardSummary, boardTitle, sortBoards, nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, isThisWeek, CARD_RECT, canInvite, canShare, cardRects, columnsFor, remainingText, thinPoints, visibleRegion,
-  weekStartOf, type BoardView } from '@/lib/drawing';
+import { inviteIdFromText, nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
+  type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
 const mockToken = jest.fn();
@@ -7,23 +7,18 @@ jest.mock('@/lib/account', () => ({ getSavedToken: () => mockToken(), request: (
 
 const board = (over: Partial<BoardView>): BoardView => ({
   id: 'b', layout: 'ROWS_4', weekStart: '2026-11-29', closesAt: '2026-12-06T15:00:00Z', closed: false,
-  filled: 0, members: 1, slots: 2, cells: [], ...over,
+  filled: 0, members: 1, slots: 2, cells: [], startDate: '2026-11-29', endDate: '2026-12-05', name: null, waiting: null, nextBoardId: null, ...over,
 });
 
-describe('주 계산', () => {
-  const sunday = new Date(2026, 10, 29, 9, 0);
-  const saturday = new Date(2026, 11, 5, 23, 59);
+describe('올릴 수 있는 기록 (FRD §2 기간)', () => {
+  const period = { startDate: '2026-11-29', endDate: '2026-12-05' };
 
-  test('일요일에 시작해 토요일에 끝난다', () => {
-    expect(weekStartOf(saturday)).toEqual(new Date(2026, 10, 29));
-    expect(isThisWeek(new Date(2026, 10, 29, 0, 0).toISOString(), saturday)).toBe(true);
-    expect(isThisWeek(new Date(2026, 11, 5, 23, 59).toISOString(), sunday)).toBe(true);
-  });
-
-  test('지난주 토요일과 다음 주 일요일은 이번 주가 아니다', () => {
-    expect(isThisWeek(new Date(2026, 10, 28, 23, 59).toISOString(), sunday)).toBe(false);
-    expect(isThisWeek(new Date(2026, 11, 6, 0, 0).toISOString(), sunday)).toBe(false);
-    expect(isThisWeek('잘못된 값', sunday)).toBe(false);
+  test('기간의 첫날 0시부터 마지막 날 24시 전까지, 한국 날짜로 본다', () => {
+    expect(isInPeriod('2026-11-28T15:00:00Z', period)).toBe(true); // 한국 11월 29일 0시
+    expect(isInPeriod('2026-12-05T14:59:59Z', period)).toBe(true); // 한국 12월 5일 23:59:59
+    expect(isInPeriod('2026-11-28T14:59:59Z', period)).toBe(false);
+    expect(isInPeriod('2026-12-05T15:00:00Z', period)).toBe(false);
+    expect(isInPeriod('잘못된 값', period)).toBe(false);
   });
 });
 
@@ -158,14 +153,6 @@ describe('아래 버튼', () => {
   });
 });
 
-test('남은 시간 문구', () => {
-  const now = Date.parse('2026-12-01T00:00:00Z');
-  expect(remainingText('2026-12-03T05:00:00Z', now)).toBe('2일 5시간 남음');
-  expect(remainingText('2026-12-01T03:00:00Z', now)).toBe('3시간 남음');
-  expect(remainingText('2026-12-01T00:20:00Z', now)).toBe('20분 남음');
-  expect(remainingText('2026-11-30T00:00:00Z', now)).toBe('마감');
-});
-
 test('거리와 시간 표시', () => {
   expect(formatCellStats(5230, 1700)).toEqual({ distance: '5.23km', time: '28:20' });
   expect(formatCellStats(10000, 3725).time).toBe('1:02:05');
@@ -179,8 +166,23 @@ describe('서버 호출', () => {
 
   test('토큰을 붙여 보내고 본문을 돌려 준다', async () => {
     mockRequest.mockResolvedValue({ ok: true, status: 201, json: async () => ({ id: 'b1' }) });
-    await expect(createBoard('ROWS_4')).resolves.toEqual({ id: 'b1' });
+    await expect(createBoard({ name: '', startDate: '2026-12-20', endDate: '2026-12-26' })).resolves.toEqual({ id: 'b1' });
     expect(mockRequest).toHaveBeenCalledWith('/boards', expect.objectContaining({ method: 'POST', token: 'tok' }));
+    expect(JSON.parse(mockRequest.mock.calls[0][1].body)).toEqual({ layout: 'ROWS_4', name: '', startDate: '2026-12-20', endDate: '2026-12-26' });
+  });
+
+  test('초대 미리보기는 로그인하지 않아도 부른다', async () => {
+    mockToken.mockResolvedValue(null);
+    mockRequest.mockResolvedValue({ ok: true, status: 200, json: async () => ({ inviter: '민준' }) });
+    await expect(getPreview('b1')).resolves.toEqual({ inviter: '민준' });
+    expect(mockRequest.mock.calls[0][1].token).toBeUndefined();
+  });
+
+  test('저장된 로그인이 만료됐으면 초대 미리보기를 로그인 없이 다시 부른다', async () => {
+    mockRequest.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ inviter: '민준' }) });
+    await expect(getPreview('b1')).resolves.toEqual({ inviter: '민준' });
+    expect(mockRequest.mock.calls.map((c) => c[1].token)).toEqual(['tok', undefined]);
   });
 
   test('서버가 준 오류 코드를 문구로 바꾼다', async () => {
@@ -188,13 +190,13 @@ describe('서버 호출', () => {
     const err = await fillCell('b1', 0, {} as never).catch((e) => e);
     expect(err).toBeInstanceOf(DrawingError);
     expect(err.code).toBe('FULL');
-    expect(errorText(err)).toBe('이미 10명이 다 찼어요');
+    expect(errorText(err)).toBe('자리가 모두 찼어요. 최대 10명까지예요');
     expect(errorText(new Error('x'))).toBe('잠시 뒤에 다시 시도해 주세요');
   });
 
   test('로그인하지 않았으면 서버를 부르지 않는다', async () => {
     mockToken.mockResolvedValue(null);
-    await expect(createBoard('ROWS_4')).rejects.toMatchObject({ code: 'NO_LOGIN' });
+    await expect(createBoard({ name: '', startDate: '2026-12-20', endDate: '2026-12-26' })).rejects.toMatchObject({ code: 'NO_LOGIN' });
     expect(mockRequest).not.toHaveBeenCalled();
   });
 });
@@ -315,68 +317,13 @@ describe('새로 채우는 칸', () => {
   });
 });
 
-describe('보관함 카드와 전체 보기의 판', () => {
-  const cell = (slot: number, over: Record<string, unknown> = {}) =>
-    ({ slot, mine: false, hidden: false, name: `러너${slot}`, record: { points: [] }, ...over }) as never;
-  const b = (id: string, over: Partial<BoardView> = {}) =>
-    board({ id, filled: 0, members: 3, cells: [], closesAt: '2026-12-19T15:00:00Z', ...over });
-
-  it('내 칸을 아직 안 올린 판이 먼저, 그다음 올린 판, 마감된 판은 맨 뒤이고 묶음 안에서는 마감이 가까운 순이다', () => {
-    const todoLate = b('todo-late', { closesAt: '2026-12-19T15:00:00Z' });
-    const todoSoon = b('todo-soon', { closesAt: '2026-12-17T15:00:00Z' });
-    const doneSoon = b('done-soon', { closesAt: '2026-12-16T15:00:00Z', cells: [cell(0, { mine: true })], filled: 1 });
-    const doneLate = b('done-late', { closesAt: '2026-12-18T15:00:00Z', cells: [cell(0, { mine: true })], filled: 1 });
-    const closed = b('closed', { closed: true, closesAt: '2026-12-10T15:00:00Z' });
-    expect(sortBoards([closed, doneLate, todoLate, doneSoon, todoSoon]).map((x) => x.id))
-      .toEqual(['todo-soon', 'todo-late', 'done-soon', 'done-late', 'closed']);
-  });
-
-  it('원래 배열은 바꾸지 않는다', () => {
-    const list = [b('a', { closed: true }), b('b')];
-    sortBoards(list);
-    expect(list.map((x) => x.id)).toEqual(['a', 'b']);
-  });
-
-  it('판의 이름은 먼저 올린 두 사람과 나머지 인원이다', () => {
-    expect(boardTitle(b('x', { members: 4, cells: [cell(1), cell(0), cell(2)] }))).toBe('러너0, 러너1 외 2명');
-    expect(boardTitle(b('x', { members: 2, cells: [cell(0), cell(1)] }))).toBe('러너0, 러너1');
-    expect(boardTitle(b('x', { members: 1, cells: [cell(0)] }))).toBe('러너0');
-    expect(boardTitle(b('x', { members: 3, cells: [] }))).toBe('새 함께 그리기 · 3명');
-  });
-
-  it('숨긴 칸의 이름은 판 이름에 쓰지 않는다', () => {
-    expect(boardTitle(b('x', { members: 2, cells: [cell(0, { hidden: true, name: null }), cell(1)] }))).toBe('러너1 외 1명');
-  });
-
-  it('막대는 채운 칸에 내 칸 표시가 붙고 열려 있으면 끝에 빈 칸이 하나 붙는다', () => {
-    expect(boardDots(b('x', { cells: [cell(0), cell(1, { mine: true })] }))).toEqual(['filled', 'mine', 'add']);
-    expect(boardDots(b('x', { closed: true, cells: [cell(0)] }))).toEqual(['filled']);
-    const ten = Array.from({ length: 10 }, (_, i) => cell(i));
-    expect(boardDots(b('x', { cells: ten }))).toHaveLength(10);
-  });
-
-  it('상태 글은 칸 수와 내 칸 상태이고 마감이면 내 칸 상태가 없다', () => {
-    expect(boardSummary(b('x', { filled: 3 }))).toEqual({ count: '3칸 채움', mine: 'todo' });
-    expect(boardSummary(b('x', { filled: 2, cells: [cell(0, { mine: true })] }))).toEqual({ count: '2칸 채움', mine: 'done' });
-    expect(boardSummary(b('x', { filled: 10, closed: true }))).toEqual({ count: '10칸 모두 채움', mine: null });
-  });
-
-  it('버튼은 내 칸을 안 올렸으면 채우기, 마감이거나 다 찼으면 이미지·영상 만들기이고 그 밖에는 없다', () => {
-    expect(boardAction(b('x'))).toBe('fill');
-    const mine = [cell(0, { mine: true })];
-    expect(boardAction(b('x', { filled: 1, cells: mine }))).toBeNull();
-    expect(boardAction(b('x', { filled: 2, closed: true, cells: mine }))).toBe('make');
-    expect(boardAction(b('x', { filled: 1, closed: true, cells: mine }))).toBeNull();
-    expect(boardAction(b('x', { filled: 10, cells: mine }))).toBe('make');
-  });
-});
-
 describe('붙여 넣은 초대에서 판 찾기', () => {
   const id = '8b2ac57e-f764-497d-b432-6f1ff7bbb933';
 
   it('공유 글 전체, 링크, id만 있어도 찾는다', () => {
     expect(inviteIdFromText(`Runary 함께 그리기에 참여해 주세요\nfrontend://drawing/invite/${id}`)).toBe(id);
     expect(inviteIdFromText(`frontend://drawing/invite/${id}`)).toBe(id);
+    expect(inviteIdFromText(`runary://drawing/invite/${id}`)).toBe(id);
     expect(inviteIdFromText(`https://example.com/invite/${id}?x=1`)).toBe(id);
     expect(inviteIdFromText(`  ${id}  `)).toBe(id);
   });
@@ -389,9 +336,5 @@ describe('붙여 넣은 초대에서 판 찾기', () => {
     expect(inviteIdFromText('')).toBeNull();
     expect(inviteIdFromText('초대 링크 좀 보내줘')).toBeNull();
     expect(inviteIdFromText('8b2ac57e-f764-497d-b432')).toBeNull();
-  });
-
-  it('inviteLink가 만든 링크에서 같은 id를 찾는다', () => {
-    expect(inviteIdFromText(inviteLink(id))).toBe(id);
   });
 });

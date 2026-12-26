@@ -16,7 +16,9 @@ import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { defaultBackgroundForPath } from '@/constants/default-backgrounds';
 import { persistDefaultBackground } from '@/lib/background-storage';
-import { deleteResult, getResult, type SavedResult } from '@/lib/results-store';
+import { goHome } from '@/lib/navigation';
+import { requestDelete } from '@/lib/pending-delete';
+import { getResult, type SavedResult } from '@/lib/results-store';
 import { isSampleRun } from '@/lib/sample-run';
 import { saveNoticeToast } from '@/lib/save-notice';
 import { useCreationFlow } from '@/state/creation-flow';
@@ -153,17 +155,9 @@ export default function ResultDetailScreen() {
   const handleDelete = () => {
     if (!result) return;
     editEpoch.current++;
-    Alert.alert('결과물을 삭제할까요?', '되돌릴 수 없어요.', [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '삭제',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteResult(result.id);
-          router.replace('/');
-        },
-      },
-    ]);
+    // 확인 창 없이 보관함으로 돌아가고, 거기서 5초 동안 되돌릴 수 있다(home-and-library §2-2)
+    requestDelete([{ kind: 'video', id: result.id }]);
+    goHome();
   };
 
   if (result === undefined) return <SafeAreaView style={styles.safeArea}>

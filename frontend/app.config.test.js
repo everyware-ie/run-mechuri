@@ -60,3 +60,18 @@ describe('Apple 로그인 권한', () => {
     expect(await entitlements()).toHaveProperty(['com.apple.developer.applesignin'], ['Default']);
   }, 30000);
 });
+
+// 러너리즈 초대 링크(group-drawing FRD §3). infoPlist에 CFBundleURLTypes를 직접 적으면 expo의 scheme 값은 Info.plist에 들어가지 않는다.
+// 그래서 두 곳에 모두 적고, 빌드될 Info.plist로 확인한다. frontend는 1.1.0까지 보낸 링크다.
+describe('초대 링크 주소', () => {
+  const { getPrebuildConfigAsync } = require('@expo/prebuild-config');
+  const { compileModsAsync } = require('@expo/config-plugins');
+  const projectRoot = require('node:path').dirname(require.resolve('./app.config'));
+  test('공개 빌드의 앱이 runary://와 frontend://를 연다', async () => {
+    const { exp } = await getPrebuildConfigAsync(projectRoot, { platforms: ['ios'] });
+    const result = await compileModsAsync(exp, { projectRoot, platforms: ['ios'], introspect: true, assertMissingModProviders: false });
+    const schemes = result._internal.modResults.ios.infoPlist.CFBundleURLTypes.flatMap((type) => type.CFBundleURLSchemes);
+    expect(schemes).toEqual(expect.arrayContaining(['runary', 'frontend', 'fb1057312323881185']));
+    expect(exp.scheme).toEqual(['runary', 'frontend']);
+  }, 30000);
+});
