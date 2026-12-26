@@ -1,20 +1,20 @@
 package com.mechuri.runary.drawing;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 interface BoardRepository extends JpaRepository<Board, String> {
-    List<Board> findByWeekStartLessThan(LocalDate weekStart);
+    @Query("select b from Board b where not exists (select m.id from BoardMember m where m.boardId = b.id)")
+    List<Board> findWithoutMembers();
 }
 
 interface BoardMemberRepository extends JpaRepository<BoardMember, Long> {
     boolean existsByBoardIdAndAccountId(String boardId, Long accountId);
     long countByBoardId(String boardId);
     List<BoardMember> findByAccountId(Long accountId);
-    void deleteByBoardId(String boardId);
     void deleteByAccountId(Long accountId);
 }
 

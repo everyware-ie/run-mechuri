@@ -1,12 +1,10 @@
 package com.mechuri.runary.drawing;
 
-import java.time.LocalDate;
-
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** 다른 패키지가 쓰는 입구와 정리 작업. 탈퇴(FRD §7)와 마감 30일 뒤 삭제(FRD §8). */
+/** 다른 패키지가 쓰는 입구와 정리 작업. 탈퇴(FRD §7)와 아무도 남지 않은 판 정리(FRD §8). */
 @Component
 @EnableScheduling
 public class DrawingCleanup {
@@ -23,7 +21,7 @@ public class DrawingCleanup {
     }
 
     @Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")
-    void purgeExpired() {
-        service.purgeExpired(LocalDate.now(Board.KST));
+    void purgeAbandoned() {
+        service.purgeAbandoned();
     }
 }

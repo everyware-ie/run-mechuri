@@ -119,7 +119,6 @@ export default function DrawingBoardScreen() {
             : mine ? '마감 전까지 내 기록과 배경을 바꿀 수 있어요'
             : '빈 칸의 +를 눌러 이번 주 기록을 올려요'}
         </Text>
-        <Text style={styles.retention}>올린 사진과 경로는 마감 후 30일이 지나면 서버에서 지워져요.</Text>
       </ScrollView>
       <View style={styles.footer}>
         {canInvite(board) && (
@@ -153,7 +152,6 @@ const styles = StyleSheet.create({
   status: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.sm },
   statusText: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
   hint: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text, textAlign: 'center', marginTop: Spacing.sm },
-  retention: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted, textAlign: 'center' },
   footer: { padding: Spacing.md, gap: Spacing.sm },
   cta: { height: 56, borderRadius: Radius.pill + 2, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   ctaText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.accentText },

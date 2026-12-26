@@ -9,7 +9,7 @@
 
 | 파일 | 역할 |
 |---|---|
-| `backend/.../drawing/DrawingService.java` | 판·칸 규칙을 모두 판단한다. 참여, 이번 주 기록만, 한 사람 한 칸, 참여 10명 상한, 마감, 사진 저장, 신고·숨기기, 탈퇴 시 삭제, 마감 30일 뒤 삭제 |
+| `backend/.../drawing/DrawingService.java` | 판·칸 규칙을 모두 판단한다. 참여, 이번 주 기록만, 한 사람 한 칸, 참여 10명 상한, 마감, 사진 저장, 신고·숨기기, 탈퇴 시 삭제, 아무도 남지 않은 판 정리 |
 | `backend/.../drawing/DrawingController.java` | `/boards` 아래 API. 오류는 `{"error": 코드}`로 준다 |
 | `backend/.../drawing/DrawingCleanup.java` | 탈퇴(`AccountController`)가 부르는 입구와 매일 04:30(KST) 정리 작업 |
 | `frontend/src/lib/drawing.ts` | 서버 호출, 주 계산, 칸 위치, 보일 부분, 경로 줄이기와 그리기. 화면과 무관한 순수 함수 |
