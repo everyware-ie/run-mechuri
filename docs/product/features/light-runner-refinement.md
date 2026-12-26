@@ -24,7 +24,7 @@
 
 - 미리보기: `frontend/src/components/route-preview.tsx`의 `LightRunnerLayer` (React Native Skia)
 - 썸네일: `frontend/src/components/route-thumbnail.tsx`. 마지막 정지 장면만 그리므로 끝점의 작은 점만 더한다
-- 저장 영상: `frontend/modules/route-renderer/ios/RouteRendererModule.swift`의 `.lightRunner`
+- 저장 영상: `frontend/modules/route-renderer/ios/PresetRoute.swift`의 `.lightRunner`
 
 수치는 1080×1920 캔버스 기준이다. 시안은 270 폭 캔버스라 4배로 옮겼다.
 

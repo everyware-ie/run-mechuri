@@ -17,15 +17,15 @@ export const cellHeight = (width: number) => width / ROW_ASPECT;
 export const HIDDEN_HEIGHT = 74;
 
 /** 올린 러닝 하나를 이 크기에 꽉 채운다. */
-export function RunFace({ cell, name, width, height, token, play, mine, corner }: {
-  cell: CellView; name: string; width: number; height: number; token: string | null; play: number | null; mine?: boolean; corner?: ReactNode;
+export function RunFace({ cell, name, width, height, token, play, loop, mine, corner }: {
+  cell: CellView; name: string; width: number; height: number; token: string | null; play: number | null; loop?: boolean; mine?: boolean; corner?: ReactNode;
 }) {
   if (!cell.record) return null;
   const photo = cell.photoUrl && apiBase && token ? { uri: `${apiBase}${cell.photoUrl}`, headers: { Authorization: `Bearer ${token}` } } : null;
   return (
     <CellFace width={width} height={height} name={name} caption={cell.caption ?? ''} record={cell.record} preset={presetOf(cell.routeStyle)}
       routeScale={cell.routeScale ?? DEFAULT_STAT.routeScale} showTime={cell.showTime ?? DEFAULT_STAT.showTime} showPace={cell.showPace ?? DEFAULT_STAT.showPace}
-      play={play} mine={mine} corner={corner}
+      play={play} loop={loop} mine={mine} corner={corner}
       background={<CellBackground background={cell.background} photo={photo} crop={{ x: cell.cropX ?? 0.5, y: cell.cropY ?? 0.5 }}
         rect={{ x: 0, y: 0, width: FRAME.width, height: FRAME.width * height / width }} width={width} />} />
   );

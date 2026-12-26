@@ -117,29 +117,32 @@ export type RenderClipResult = {
 };
 
 /** 합동 그리기 영상(FRD group-drawing §9). 좌표는 1080x1920 틀 기준이고 경로 좌표는 경로 상자(side) 안이다. */
-export type BoardClipCell = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
+export type BoardClipCell = Rect & {
+  /** 아직 안 올린 사람의 자리. 이름과 문구(sub)만 쓴다 */
+  seat: true;
+  name: string;
+  sub: string;
+} | Rect & {
+  seat?: undefined;
   kind: 'default' | 'photo';
   backgroundPath: string;
   cropX: number;
   cropY: number;
-  side: number;
-  /** 경로 선 스타일: plain, neon, dash */
-  style: 'plain' | 'neon' | 'dash';
-  /** x0, y0, x1, y1 ... */
+  preset: string;
+  /** 구간을 나누는 실제 거리 */
+  meters: number;
+  /** x0, y0, x1, y1 ... 칸 왼쪽 위가 0이고 칸 너비를 1080으로 본 좌표 */
   points: number[];
   name: string;
-  caption: string;
+  /** 나눈 줄 그대로 그린다 */
+  captionLines: string[];
   distance: string;
   sub: string;
 };
+type Rect = { x: number; y: number; width: number; height: number };
 
 export type RenderBoardClipOptions = {
   cells: BoardClipCell[];
-  mode: 'together' | 'sequence';
   outputFileName: string;
 };
 

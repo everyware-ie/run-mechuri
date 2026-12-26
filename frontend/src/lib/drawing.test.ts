@@ -1,4 +1,4 @@
-import { inviteIdFromText, cellProgress, cellRoute, movedCrop, presetOf, routePoints, shapeOf, strokeOf, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, startAgain, withHidden, withoutCell, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
+import { inviteIdFromText, cellRoute, movedCrop, presetOf, routePoints, shapeOf, strokeOf, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, startAgain, withHidden, withoutCell, isInPeriod, CARD_RECT, canInvite, canShare, columnsFor, thinPoints, visibleRegion,
   type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -33,24 +33,25 @@ describe('칸 위치', () => {
     }
   };
 
-  test('5칸까지는 한 줄 9:4이고 틀을 넘으면 높이를 줄인다', () => {
+  test('5칸까지는 한 줄이고 칸 수로 나눠 틀을 꽉 채운다', () => {
     for (const n of [1, 2, 3, 4, 5]) {
       const rects = cellRects(n);
       expect(rects).toHaveLength(n);
       expect(new Set(rects.map((r) => r.x)).size).toBe(1);
-      expect(new Set(rects.map((r) => r.y)).size).toBe(n);
+      for (const r of rects) {
+        expect(r.width).toBe(1080);
+        expect(r.height).toBeCloseTo((1920 - 6 * (n - 1)) / n, 6);
+      }
+      expect(bottom(rects)).toBeCloseTo(1920, 6);
       inFrame(rects);
     }
-    expect(cellRects(3)[0].height).toBeCloseTo(480, 6);
-    expect(cellRects(3)[0].width / cellRects(3)[0].height).toBeCloseTo(9 / 4, 6);
-    expect(cellRects(4)[0].height).toBeLessThan(480);
-    expect(cellRects(5)[0].height).toBeCloseTo((1920 - 6 * 4) / 5, 6);
   });
 
-  test('칸이 적어도 가운데로 모으지 않고 위에서부터 채운다', () => {
-    for (const n of [1, 2, 3, 6, 8]) expect(cellRects(n)[0].y).toBe(0);
-    // 2칸은 틀의 절반쯤만 쓰고 나머지는 비어 있다
-    expect(bottom(cellRects(2))).toBeLessThan(1920 / 2 + 20);
+  test('두 줄은 칸이 적어도 가운데로 모으지 않고 위에서부터 채운다', () => {
+    for (const n of [6, 8]) {
+      expect(cellRects(n)[0].y).toBe(0);
+      expect(bottom(cellRects(n))).toBeLessThan(1920);
+    }
   });
 
   test('6칸부터는 두 줄이고 칸 크기가 같고 겹치지 않는다', () => {
@@ -92,20 +93,8 @@ describe('칸 위치', () => {
   });
 });
 
-describe('판 화면의 칸', () => {
-  test('칸 수와 상관없이 항상 한 줄 9:4로 쌓는다', () => {
-    for (const n of [2, 6, 10]) {
-      const rects = cardRects(n, 24);
-      expect(rects).toHaveLength(n);
-      for (const [i, r] of rects.entries()) {
-        expect(r.x).toBe(0);
-        expect(r.width).toBe(1080);
-        expect(r.height).toBe(480);
-        expect(r.y).toBe(i * (480 + 24));
-      }
-    }
-    expect(CARD_RECT.width / CARD_RECT.height).toBeCloseTo(9 / 4, 6);
-  });
+test('판 화면의 칸은 칸 수와 상관없이 9:4다', () => {
+  expect(CARD_RECT.width / CARD_RECT.height).toBeCloseTo(9 / 4, 6);
 });
 
 describe('보일 부분', () => {
@@ -269,11 +258,6 @@ describe('칸에 보이는 것', () => {
     expect(paceSecPerKm(0, 100)).toBeNull();
     expect(statTexts({ ...record, distanceMeters: 0 }, '지응', { showTime: true, showPace: true }).pace).toBe('-');
   });
-
-  test('경로의 처음과 끝 점을 찾는다', () => {
-    expect(pathEnds('M10 20 L30 40 L50.5 60.5')).toEqual({ start: { x: 10, y: 20 }, end: { x: 50.5, y: 60.5 } });
-    expect(pathEnds('')).toBeNull();
-  });
 });
 
 describe('합동 그리기 기본 배경 에셋', () => {
@@ -285,26 +269,7 @@ describe('합동 그리기 기본 배경 에셋', () => {
   });
 });
 
-describe('영상에서 경로가 그려지는 방식', () => {
-  it('동시에는 모든 칸이 같은 비율로 그려진다', () => {
-    for (let i = 0; i < 4; i++) expect(cellProgress('together', i, 4, 0.5)).toBe(0.5);
-  });
-
-  it('차례로는 앞 칸이 끝나야 다음 칸이 시작한다', () => {
-    // 4칸이면 한 칸이 전체의 1/4을 쓴다
-    expect(cellProgress('sequence', 0, 4, 0.125)).toBeCloseTo(0.5);
-    expect(cellProgress('sequence', 1, 4, 0.125)).toBe(0);
-    expect(cellProgress('sequence', 0, 4, 0.25)).toBe(1);
-    expect(cellProgress('sequence', 1, 4, 0.375)).toBeCloseTo(0.5);
-    expect(cellProgress('sequence', 3, 4, 1)).toBe(1);
-  });
-
-  it('범위를 벗어난 시간과 한 칸짜리는 그대로 맞춘다', () => {
-    expect(cellProgress('sequence', 0, 1, 0.4)).toBe(0.4);
-    expect(cellProgress('together', 0, 3, -1)).toBe(0);
-    expect(cellProgress('together', 0, 3, 2)).toBe(1);
-  });
-
+describe('경로 좌표', () => {
   it('경로 좌표는 SVG 경로와 같은 점들이다', () => {
     const run = [{ latitude: 37.5, longitude: 127 }, { latitude: 37.51, longitude: 127.01 }, { latitude: 37.52, longitude: 127 }];
     const points = routePoints(run, 200, 200);

@@ -50,5 +50,5 @@ react-native-svg에서 **react-native-skia**로 바꿨다.
 ## 어긋남 기록
 
 - **미리보기(Skia)와 최종 mp4(Swift CoreGraphics)의 글로우가 아직 다르다** (2026-08-31). 미리보기를 시안
-  canvas에 맞췄는데 Swift `RouteRendererModule.swift`의 `strokePath` 글로우 반경·레이어는 그대로 — 실기기
+  canvas에 맞췄는데 Swift `PresetRoute.swift`의 `strokePath` 글로우 반경·레이어는 그대로 — 실기기
   확인 후 Swift도 같은 값으로 맞춰야 한다

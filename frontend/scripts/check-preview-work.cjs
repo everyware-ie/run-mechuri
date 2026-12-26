@@ -167,6 +167,21 @@ assert.equal(samples.at(-1), 1);
 assert.equal(samples.length, 271);
 assert(samples.every((value, i) => Math.abs(value - i / 270) < 1e-9));
 
+// videoRate moves the clock 30 times a second on 60Hz and 120Hz screens without losing time.
+for (const hz of [60, 120]) {
+  slots = [];
+  render(() => preview.useUIThreadProgress(false, true, () => {}, true));
+  let moves = 0;
+  for (let frame = 0; frame < hz * 2; frame++) {
+    const before = slots[0].value.value;
+    lastFrame.callback({ timeSincePreviousFrame: 1000 / hz });
+    if (slots[0].value.value !== before) moves++;
+  }
+  assert.equal(moves, 60, `${hz}Hz: the looping preview must draw 30 frames a second`);
+  assert(Math.abs(slots[0].value.value - 2) < 1e-6, `${hz}Hz: held time must not be lost`);
+}
+console.log('PASS: videoRate draws 30 frames a second and keeps time on 60Hz and 120Hz screens.');
+
 // Every text keeps its native viewport; dates/labels skip numeric rerenders.
 for (const { id: layout } of preview.STAMP_LAYOUTS) {
   slots = [];

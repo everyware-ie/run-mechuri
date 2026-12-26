@@ -27,7 +27,7 @@ FRD §3-3 같은 구간을 여러 번 지날 때도 "완성된 정지 화면에�
 
 ## 고친 것
 
-`modules/route-renderer/ios/RouteRendererModule.swift`의 `strokePath` 한 곳.\
+`modules/route-renderer/ios/PresetRoute.swift`의 `strokePath` 한 곳(2026-12-26에 `RouteRendererModule.swift`에서 옮겼다).\
 선을 그리는 대신 `copy(strokingWithWidth:lineCap:lineJoin:miterLimit:)`로 외곽선을 만들어 한 번에 채운다(0이 아닌 감김 규칙).\
 겹치는 곳도 한 번만 칠해져 미리보기와 같다.
 

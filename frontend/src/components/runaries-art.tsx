@@ -5,9 +5,8 @@ import Svg, { G, Path } from 'react-native-svg';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { Colors } from '@/constants/theme';
 import { apiBase } from '@/lib/account';
-import { columnsFor, defaultBackgroundIndex, routePath, strokeOf } from '@/lib/drawing';
+import { columnsFor, defaultBackgroundIndex, routePath, strokeOf, type RouteStyle } from '@/lib/drawing';
 import type { Thumb } from '@/lib/runaries';
-import { RouteStroke } from './drawing-board';
 
 // FRD: docs/specs/frd/group-drawing.md §1 보관함 카드(작은 그림), §3 초대받은 화면(샘플 그림)
 
@@ -105,6 +104,23 @@ function ThumbCell({ thumb, width, height, token }: Size & { thumb: Thumb; token
       </Svg>
     </View>
   );
+}
+
+/** 작은 그림의 경로선. 프리셋을 그대로 그리기에는 작아 선 두 가지로 줄인다. */
+function RouteStroke({ d, width, routeStyle }: { d: string; width: number; routeStyle: RouteStyle }) {
+  const round = { fill: 'none' as const, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+  switch (routeStyle) {
+    case 'neon':
+      return (
+        <>
+          <Path d={d} stroke="#FF5A2B" strokeOpacity={0.22} strokeWidth={width * 5} {...round} />
+          <Path d={d} stroke="#FF5A2B" strokeOpacity={0.5} strokeWidth={width * 2.6} {...round} />
+          <Path d={d} stroke="#fff" strokeWidth={width} {...round} />
+        </>
+      );
+    default:
+      return <Path d={d} stroke="#fff" strokeWidth={width} {...round} />;
+  }
 }
 
 const styles = StyleSheet.create({

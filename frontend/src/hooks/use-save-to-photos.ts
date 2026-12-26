@@ -17,7 +17,7 @@ export type SaveNotice = {
 };
 
 // 웹에서 화면만 열 때는 네이티브 모듈을 로드하지 않는다.
-async function loadPhotoLibrary(): Promise<PhotoLibrary> {
+export async function loadPhotoLibrary(): Promise<PhotoLibrary> {
   const { requestPermissionsAsync } = await import('expo-media-library');
   // SDK 57의 실제 파일 저장 함수는 legacy 진입점을 사용한다.
   const { saveToLibraryAsync } = await import('expo-media-library/legacy');
@@ -25,9 +25,9 @@ async function loadPhotoLibrary(): Promise<PhotoLibrary> {
 }
 
 // 영상 저장 뒤 썸네일을 기다리는 최대 시간. 넘으면 썸네일 없이 알린다.
-const THUMBNAIL_WAIT_MS = 800;
+export const THUMBNAIL_WAIT_MS = 800;
 
-function within<T>(promise: Promise<T> | undefined, ms: number): Promise<T | undefined> {
+export function within<T>(promise: Promise<T> | undefined, ms: number): Promise<T | undefined> {
   if (!promise) return Promise.resolve(undefined);
   return new Promise(resolve => {
     const timer = setTimeout(() => resolve(undefined), ms);
