@@ -90,6 +90,13 @@ export function untilText(endDate: string, today: string): string {
   if (left <= 0) return '오늘 밤 12시까지';
   return `${left <= 6 ? WEEKDAYS[weekdayOf(endDate)] : dayText(endDate)} 밤 12시까지`;
 }
+/** 올릴 러닝의 날짜: `오늘`, `어제`, 6일 안이면 `일요일`, 그 전은 `12월 3일`. 기간과 같이 한국 날짜로 센다. */
+export function agoText(iso: string, today: string): string {
+  const day = koreaToday(Date.parse(iso));
+  const ago = daysBetween(day, today);
+  if (ago <= 1) return ago === 1 ? '어제' : '오늘';
+  return ago <= 6 ? WEEKDAYS[weekdayOf(day)] : dayText(day);
+}
 /** 남은 시간: `5일 남음`, 끝나는 날은 `오늘 밤 12시까지`. */
 export const leftText = (endDate: string, today: string) => {
   const left = daysBetween(today, endDate);

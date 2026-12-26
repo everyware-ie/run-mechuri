@@ -111,7 +111,7 @@ export default function DrawingVideoScreen() {
                 </Pressable>
               ))}
             </View>
-            <DrawingBoard slots={board.slots} cells={board.cells} width={width} token={token} boardId={board.id}
+            <DrawingBoard slots={board.slots} cells={board.cells} width={width} token={token}
               cellProgressOf={(index) => cellProgress(mode, index, count, t)} />
             <Text style={styles.note}>{MODES.find((m) => m.id === mode)?.note}</Text>
             {!!notice && <Text style={styles.notice}>{notice}</Text>}

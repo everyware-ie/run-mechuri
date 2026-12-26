@@ -1,4 +1,4 @@
-import { inviteIdFromText, nextSlot, cellProgress, routePoints, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
+import { inviteIdFromText, cellProgress, cellRoute, movedCrop, presetOf, routePoints, shapeOf, strokeOf, DEFAULT_STAT, DrawingError, clampRouteScale, paceSecPerKm, pathEnds, statTexts, defaultBackgroundIndex, routePath, cellRects, createBoard, errorText, fillCell, formatCellStats, getPreview, isInPeriod, CARD_RECT, canInvite, canShare, cardRects, columnsFor, thinPoints, visibleRegion,
   type BoardView } from '@/lib/drawing';
 
 const mockRequest = jest.fn();
@@ -238,7 +238,7 @@ describe('칸에 보이는 것', () => {
   const record = { startedAt: 0, durationSeconds: 1700, distanceMeters: 5230, points: [] };
 
   test('기본은 글 없음, 경로 크기 0.8, 시간만 켠다', () => {
-    expect(DEFAULT_STAT).toEqual({ caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'plain' });
+    expect(DEFAULT_STAT).toEqual({ caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'default-drawing' });
   });
 
   test('경로 크기는 0.5에서 1 사이로 맞춘다', () => {
@@ -304,16 +304,59 @@ describe('영상에서 경로가 그려지는 방식', () => {
   });
 });
 
-describe('새로 채우는 칸', () => {
-  const filled = (...slots: number[]) => board({ cells: slots.map((slot) => ({ slot }) as never) });
-
-  it('가장 위의 빈 칸에 들어간다', () => {
-    expect(nextSlot(filled())).toBe(0);
-    expect(nextSlot(filled(0, 1, 2))).toBe(3);
+describe('경로 프리셋 (FRD §5)', () => {
+  it('1.1.0까지 올린 값과 모르는 값을 프리셋으로 바꾼다', () => {
+    expect(['plain', 'neon', 'dash'].map(presetOf)).toEqual(['default-drawing', 'light-runner', 'trace']);
+    expect(presetOf('footprint-glow')).toBe('footprint-glow');
+    expect(presetOf('quail-runner')).toBe('quail-runner');
+    expect([null, undefined, '나중에 생긴 것'].map(presetOf)).toEqual(['default-drawing', 'default-drawing', 'default-drawing']);
   });
 
-  it('빈자리가 있으면 그 자리가 먼저다', () => {
-    expect(nextSlot(filled(0, 2))).toBe(1);
+  it('작은 그림에서는 빛이 있는 프리셋만 빛나는 선이다', () => {
+    expect(['plain', 'dash', 'trace'].map(strokeOf)).toEqual(['plain', 'plain', 'plain']);
+    expect(['neon', 'segment-lighting', 'footprint-glow'].map(strokeOf)).toEqual(['neon', 'neon', 'neon']);
+  });
+});
+
+describe('올리는 경로 (FRD §5)', () => {
+  const run = [{ latitude: 37.5, longitude: 127 }, { latitude: 37.51, longitude: 127.02 }, { latitude: 37.52, longitude: 127 }];
+
+  it('실제 위치를 빼고 모양만 남긴다. 그려 보면 같은 그림이다', () => {
+    const shape = shapeOf(run);
+    for (const p of shape) {
+      expect(Math.abs(p.latitude)).toBeLessThan(0.011);
+      expect(Math.abs(p.longitude)).toBeLessThan(0.011);
+    }
+    const before = routePoints(run, 300, 300), after = routePoints(shape, 300, 300);
+    after.forEach((p, i) => {
+      expect(p.x).toBeCloseTo(before[i].x, 0);
+      expect(p.y).toBeCloseTo(before[i].y, 0);
+    });
+    expect(shapeOf([])).toEqual([]);
+  });
+
+  it('칸 가운데에 놓고, 크기를 키우면 칸 높이까지 커진다', () => {
+    for (const scale of [0.5, 0.8, 1]) {
+      const points = cellRoute(shapeOf(run), 360, 160, scale);
+      const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+      expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(180);
+      expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeCloseTo(80);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(160 * scale * 0.94);
+    }
+  });
+});
+
+describe('사진 옮기기 (FRD §5)', () => {
+  const photo = { width: 1200, height: 1600 };
+
+  it('끈 만큼 옮기고, 사진 밖은 보이지 않는다', () => {
+    const moved = movedCrop(photo, CARD_RECT, { x: 0.5, y: 0.5 }, 0, -120);
+    expect(moved.y).toBeGreaterThan(0.5);
+    const end = movedCrop(photo, CARD_RECT, moved, 0, -99_999);
+    const shown = visibleRegion(photo, CARD_RECT, end.x, end.y);
+    expect(shown.y + shown.height).toBeCloseTo(photo.height);
+    // 끝까지 간 뒤 반대로 끌면 바로 따라온다
+    expect(movedCrop(photo, CARD_RECT, end, 0, 30).y).toBeLessThan(end.y);
   });
 });
 

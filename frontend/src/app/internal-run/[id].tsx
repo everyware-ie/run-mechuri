@@ -9,6 +9,7 @@ import { RunDistanceSummary } from '@/components/run-measurement';
 import { useCreationFlow } from '@/state/creation-flow';
 import { runaryTrack } from '@/lib/runary-records';
 import { RunMap } from '@/components/run-map';
+import { RunUploads } from '@/components/run-uploads';
 import { ScreenHeader } from '@/components/screen-header';
 import { Card, ThemedButton } from '@/components/ui';
 import { Colors } from '@/constants/theme';
@@ -102,6 +103,7 @@ export default function RunDetail() {
         </View>
         <RunMap key={run.id} points={data?.points ?? []} overview visible={mapVisible} height={230} />
         <RunDistanceSummary run={run} completed />
+        {run.status === 'completed' && run.hasDrawableRoute ? <RunUploads recordID={run.id} startedAt={run.started} /> : null}
         {data?.heartChart?.length ? <View style={{ gap: 12 }}>
           <View style={styles.row}><Text style={styles.text}>심박</Text><Text style={styles.subtitle}>구간 평균 · 최대 {runNumber(run.maxHeartRate)} bpm</Text></View>
           <View accessibilityLabel="저장된 심박 추이" style={{ height: 76, position: 'relative', marginHorizontal: 4 }}>

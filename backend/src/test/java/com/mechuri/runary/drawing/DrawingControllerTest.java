@@ -298,12 +298,19 @@ class DrawingControllerTest {
         mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(a))
                         .contentType(MediaType.IMAGE_JPEG).content(JPEG))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
-                .andExpect(jsonPath("$.cells[0].photoUrl").value("/boards/" + board + "/cells/0/photo"))
-                .andExpect(jsonPath("$.cells[0].cropX").value(0.4));
-        mvc.perform(get("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(b)))
+        String seen = mvc.perform(get("/boards/" + board).header("Authorization", bearer(b)))
+                .andExpect(jsonPath("$.cells[0].cropX").value(0.4)).andReturn().getResponse().getContentAsString();
+        String photoUrl = JsonPath.read(seen, "$.cells[0].photoUrl");
+        assertThat(photoUrl).matches("/boards/" + board + "/cells/0/photo\\?v=[0-9a-f]{8}");
+        mvc.perform(get(photoUrl).header("Authorization", bearer(b)))
                 .andExpect(status().isOk()).andExpect(content().contentType(MediaType.IMAGE_JPEG))
                 .andExpect(content().bytes(JPEG));
+        // 사진을 바꾸면 주소도 바뀐다. 앱은 주소로 사진을 기억한다
+        mvc.perform(put("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(a))
+                        .contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isNoContent());
+        String again = mvc.perform(get("/boards/" + board).header("Authorization", bearer(b))).andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(again, "$.cells[0].photoUrl")).isNotEqualTo(photoUrl);
         mvc.perform(get("/boards/" + board + "/cells/0/photo").header("Authorization", bearer(outsider)))
                 .andExpect(status().isForbidden());
         // 남의 칸에는 사진을 올릴 수 없다

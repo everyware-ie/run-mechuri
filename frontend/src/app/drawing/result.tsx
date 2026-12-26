@@ -74,7 +74,7 @@ export default function DrawingResultScreen() {
       {board && (
         <View ref={captureRef} collapsable={false} pointerEvents="none"
           style={{ position: 'absolute', left: 0, top: 0, width: captureWidth, height: FRAME.height / ratio }}>
-          <DrawingBoard slots={board.slots} cells={board.cells} width={captureWidth} token={token} boardId={board.id}
+          <DrawingBoard slots={board.slots} cells={board.cells} width={captureWidth} token={token}
             onImageLoad={() => { loadedRef.current += 1; }} />
         </View>
       )}
@@ -83,7 +83,7 @@ export default function DrawingResultScreen() {
         <ScrollView contentContainerStyle={styles.body}>
           {board ? (
             <>
-              <DrawingBoard slots={board.slots} cells={board.cells} width={previewWidth} token={token} boardId={board.id} />
+              <DrawingBoard slots={board.slots} cells={board.cells} width={previewWidth} token={token} />
               <Text style={styles.note}>1080 × 1920 이미지로 저장돼요</Text>
               {!!notice && <Text style={styles.notice}>{notice}</Text>}
             </>

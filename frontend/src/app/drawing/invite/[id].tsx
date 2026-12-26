@@ -42,7 +42,7 @@ export default function InviteScreen() {
       router.replace(`/drawing/${id}`);
       // 모인 화면을 거치지 않고 바로 올리기로 간다. 뒤로 가면 모인 화면이다
       if (!p.member && !p.closed && !notStarted(p, today)) {
-        router.push({ pathname: '/drawing/pick', params: { id, slot: '0' } });
+        router.push({ pathname: '/drawing/pick', params: { id } });
       }
     } catch (e) {
       working.current = false; setBusy(false);
@@ -86,7 +86,7 @@ export default function InviteScreen() {
   const created = (board: BoardView, next: CreatedNext) => {
     setCreating(false);
     router.replace({ pathname: '/drawing/[id]', params: { id: board.id, ...(next === 'copied' ? { copied: '1' } : {}) } });
-    if (next === 'pick') router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: '0' } });
+    if (next === 'pick') router.push({ pathname: '/drawing/pick', params: { id: board.id } });
   };
 
   const artWidth = width - Spacing.md * 2;
