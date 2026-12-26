@@ -161,7 +161,7 @@ type CandidateInput = {
   lineColor: string; widthScale: number; recordDistanceMeters: number;
 };
 
-/** 경로와 그리기 값. 미리보기와 썸네일이 같은 값을 쓴다(영상은 RouteRendererModule.swift candidateEnv가 같은 값을 만든다). */
+/** 경로와 그리기 값. 미리보기와 썸네일이 같은 값을 쓴다(영상은 PresetRoute.swift makeCandidateEnv가 같은 값을 만든다). */
 function useCandidateInput({ projected, cumulative, totalDistance, drawSeconds, lineColor, widthScale,
   recordDistanceMeters }: CandidateInput) {
   const geo = useMemo<Geo>(() => ({

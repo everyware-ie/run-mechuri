@@ -28,11 +28,13 @@ type Props = {
   routeScale: number;
   /** 0이면 다 그려진 모습이다. 값이 커질 때마다 처음부터 한 번 그리고 멈춘다. null이면 그릴 차례를 기다리며 비워 둔다. */
   play?: number | null;
+  /** 저장 화면의 영상 미리보기. 멈추지 않고 되풀이한다 */
+  loop?: boolean;
   /** 화면 1dp에 해당하는 1080 캔버스의 길이를 바꾼다. 칸이 아니라 작은 그림에 쓸 때 준다. */
   unit?: number;
 };
 
-export const CellRoute = memo(function CellRoute({ points, distanceMeters, preset, width, height, routeScale, play: turn = 0, unit = width / CANVAS_WIDTH }: Props) {
+export const CellRoute = memo(function CellRoute({ points, distanceMeters, preset, width, height, routeScale, play: turn = 0, loop, unit = width / CANVAS_WIDTH }: Props) {
   const still = useReducedMotion();
   const play = turn ?? 0;
   const focused = useIsFocused();
@@ -48,10 +50,10 @@ export const CellRoute = memo(function CellRoute({ points, distanceMeters, prese
     return () => subscription.remove();
   }, []);
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || loop) return;
     const timer = setTimeout(() => setPlaying(false), ONCE_MS);
     return () => clearTimeout(timer);
-  }, [playing, play]);
+  }, [playing, play, loop]);
 
   const route = useMemo(() => {
     const projected = cellRoute(points, width / unit, height / unit, routeScale);
@@ -70,7 +72,7 @@ export const CellRoute = memo(function CellRoute({ points, distanceMeters, prese
         projected={route.projected} cumulative={route.cumulative} totalDistance={route.total} fullPath={route.path}
         recordDistanceMeters={meters} groupTransform={transform} selectionBounds={null}
         playing={playing && !still} pauseAnimation={!focused || !active} playToken={play} onProgressSample={ignore}
-        routeScale={one} routeRotationDeg={zero} kmLabels={false} />
+        routeScale={one} routeRotationDeg={zero} kmLabels={false} videoRate={loop} />
     </View>
   );
 });

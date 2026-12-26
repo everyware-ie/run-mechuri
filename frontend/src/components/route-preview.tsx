@@ -542,7 +542,7 @@ export function RoutePreview({
 // 프리셋 내부 memo 외에 Canvas 자체도 경계 안에 둬 경로 트리 갱신을 건너뛴다.
 export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
   preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, groupTransform,
-  pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg, kmLabels = true,
+  pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg, kmLabels = true, videoRate = false,
 }: {
   preset: RoutePreset;
 
@@ -562,6 +562,8 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
   onProgressSample: (progress: number) => void;
   /** 구간 점등의 km 글자. 합동 그리기의 칸은 작아서 뺀다(group-drawing §5 경로 프리셋). */
   kmLabels?: boolean;
+  /** 저장하는 영상과 같은 초당 30장으로 그린다. 여러 칸을 한 화면에서 되풀이할 때 쓴다 */
+  videoRate?: boolean;
 }) {
   return (
     <Canvas style={{ flex: 1 }}>
@@ -574,6 +576,7 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             recordDistanceMeters={recordDistanceMeters}
             fullPath={fullPath}
             isInteracting={pauseAnimation}
+            videoRate={videoRate}
             playing={playing}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
@@ -591,6 +594,7 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             totalDistance={totalDistance}
             recordDistanceMeters={recordDistanceMeters}
             isInteracting={pauseAnimation}
+            videoRate={videoRate}
             playing={playing}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
@@ -606,6 +610,7 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             totalDistance={totalDistance}
             fullPath={fullPath}
             isInteracting={pauseAnimation}
+            videoRate={videoRate}
             playing={playing}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
@@ -616,6 +621,7 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             startPoint={preset === 'trace' ? projected[0] : undefined}
             fullPath={fullPath}
             isInteracting={pauseAnimation}
+            videoRate={videoRate}
             playing={playing}
             onProgressSample={onProgressSample}
             lineStyle={lineStyle}
@@ -650,6 +656,7 @@ export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
 const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
   startPoint,
   fullPath,
+  videoRate,
   isInteracting,
   playing,
   onProgressSample,
@@ -657,12 +664,13 @@ const DefaultDrawingLayer = memo(function DefaultDrawingLayer({
 }: {
   startPoint?: CanvasPoint;
   fullPath: ReturnType<typeof skPath>;
+  videoRate?: boolean;
   isInteracting: boolean;
   playing: boolean;
   onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
-  const progress = useUIThreadProgress(isInteracting, playing, onProgressSample);
+  const progress = useUIThreadProgress(isInteracting, playing, onProgressSample, videoRate);
   if (startPoint) return <TraceRouteLayer path={fullPath} startPoint={startPoint} color={lineStyle.color}
     widthScale={lineStyle.widthScale} end={progress} />;
   return (
@@ -699,17 +707,20 @@ function reportPreviewFrames(stats: { frames: number; totalMs: number; maxMs: nu
 function useUIThreadProgress(
   isInteracting: boolean,
   playing: boolean,
-  onProgressSample: (progress: number) => void
+  onProgressSample: (progress: number) => void,
+  videoRate = false,
 ) {
-  return useUIThreadClock(isInteracting, playing, onProgressSample).progress;
+  return useUIThreadClock(isInteracting, playing, onProgressSample, videoRate).progress;
 }
 
 // 진행률과 함께 경과 시간(초)도 낸다. 불빛 러너의 마무리(§6-2)는 완주 뒤 시간을 쓴다.
 function useUIThreadClock(
   isInteracting: boolean,
   playing: boolean,
-  onProgressSample: (progress: number) => void
+  onProgressSample: (progress: number) => void,
+  videoRate = false,
 ) {
+  const held = useSharedValue(0);
   const elapsed = useSharedValue(0);
   const progress = useDerivedValue(() => Math.min(elapsed.value / DRAW_SECONDS, 1));
 
@@ -718,7 +729,10 @@ function useUIThreadClock(
     if (frameInfo.timeSincePreviousFrame === null) return;
     const ms = frameInfo.timeSincePreviousFrame;
     const before = elapsed.value;
-    const delta = Math.min(0.1, ms / 1000);
+    const delta = Math.min(0.1, ms / 1000) + held.value;
+    // 화면은 초당 60장이나 120장이다. 30분의 1초가 찰 때까지 모았다가 한 번에 옮긴다
+    if (videoRate && delta < 0.031) { held.value = delta; return; }
+    held.value = 0;
     elapsed.value = (before + delta) % CYCLE_SECONDS;
     if (__DEV__) {
       if (before < DRAW_SECONDS) {
@@ -781,6 +795,7 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   cumulative,
   totalDistance,
   fullPath,
+  videoRate,
   isInteracting,
   playing,
   onProgressSample,
@@ -790,13 +805,14 @@ const LightRunnerLayer = memo(function LightRunnerLayer({
   cumulative: number[];
   totalDistance: number;
   fullPath: ReturnType<typeof skPath>;
+  videoRate?: boolean;
   isInteracting: boolean;
   playing: boolean;
   onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
   const light = runnerLightColors(lineStyle.color);
-  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample, videoRate);
   const targetDistance = useDerivedValue(() => totalDistance * progress.value);
   const widthScale = lineStyle.widthScale;
   const coreColor = light.colored ? light.core : lineStyle.color;
@@ -927,12 +943,12 @@ const CometCore = memo(function CometCore({ index, targetDistance, totalDistance
 
 // 불꽃, 발자국, 메추리 효과. 다른 프리셋과 같은 UI 스레드 시계를 쓰고, 그리기는 preset-candidates.tsx에 있다.
 const CandidateRunner = memo(function CandidateRunner({ preset, projected, cumulative, totalDistance, recordDistanceMeters,
-  isInteracting, playing, onProgressSample, lineStyle }: {
+  videoRate, isInteracting, playing, onProgressSample, lineStyle }: {
   preset: CandidatePreset; projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
-  isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
+  videoRate?: boolean; isInteracting: boolean; playing: boolean; onProgressSample: (progress: number) => void;
   lineStyle: ReturnType<typeof resolveRouteStyle>;
 }) {
-  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample, videoRate);
   return <CandidatePresetLayer preset={preset} projected={projected} cumulative={cumulative} totalDistance={totalDistance}
     progress={progress} elapsed={elapsed} playing={playing} drawSeconds={DRAW_SECONDS} holdSeconds={HOLD_SECONDS}
     lineColor={lineStyle.color} widthScale={lineStyle.widthScale} recordDistanceMeters={recordDistanceMeters} />;
@@ -1019,13 +1035,13 @@ const SegmentHeadTip = memo(function SegmentHeadTip({ index, targetDistance, tot
 });
 
 const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDistance, recordDistanceMeters,
-  fullPath, isInteracting, playing, onProgressSample, lineStyle, routeScale, routeRotationDeg, kmLabels }: {
+  fullPath, videoRate, isInteracting, playing, onProgressSample, lineStyle, routeScale, routeRotationDeg, kmLabels }: {
   projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
-  fullPath: ReturnType<typeof skPath>; isInteracting: boolean; playing: boolean;
+  fullPath: ReturnType<typeof skPath>; videoRate?: boolean; isInteracting: boolean; playing: boolean;
   onProgressSample: (progress: number) => void; lineStyle: ReturnType<typeof resolveRouteStyle>;
   routeScale: SharedValue<number>; routeRotationDeg: SharedValue<number>; kmLabels: boolean;
 }) {
-  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
+  const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample, videoRate);
   // 정지 상태(재생 전·재생 끝)는 연출이 모두 끝난 모습이다.
   const clock = useDerivedValue(() => playing ? elapsed.value : CYCLE_SECONDS, [playing]);
   const hold = useDerivedValue(() => clock.value - DRAW_SECONDS);

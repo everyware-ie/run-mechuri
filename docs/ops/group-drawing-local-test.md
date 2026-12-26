@@ -175,13 +175,12 @@ xcrun simctl openurl booted "frontend://expo-development-client/?url=http%3A%2F%
 |---|---|
 | 함께 그리기 화면 | `frontend://drawing/<id>` |
 | 칸 채우기(`mine` 함께 그리기의 4번째 칸) | `frontend://drawing/pick?id=<id>&slot=3` |
-| 이미지·영상 만들기 | `frontend://drawing/result?id=<id>` |
-| 영상 만들기 | `frontend://drawing/video?id=<id>` |
+| 저장하고 공유하기 | `frontend://drawing/result?id=<id>` |
 
 - 시뮬레이터: `xcrun simctl openurl booted "<링크>"`
 - 실기기: `xcrun devicectl device process launch --device <식별자> --payload-url "<링크>" com.mechuri.runmechuri`. 앱 안에서 합동 그리기 카드로 들어가도 된다
 
-실기기에서는 직접 눌러서 확인한다. 칸 채우기에서 `mine` 함께 그리기의 `+`를 눌러 가짜 기록을 올리면 4번째 칸으로 들어가고, 그 아래에 새 `+`가 생긴다. `이미지·영상 만들기`에서 `이미지로 저장`, `인스타그램 스토리에 올리기`, 영상 두 방식을 눌러 본다.
+실기기에서는 직접 눌러서 확인한다. 칸 채우기에서 `mine` 함께 그리기의 `+`를 눌러 가짜 기록을 올리면 4번째 칸으로 들어가고, 그 아래에 새 `+`가 생긴다. `저장하고 공유하기`에서 영상과 사진의 저장, `인스타그램 스토리에 올리기`를 눌러 보고, 옆으로 넘겨 빈 자리까지 담은 것도 저장해 본다.
 
 ## 7. 끝나고 되돌리기
 

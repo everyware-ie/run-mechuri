@@ -10,7 +10,7 @@ import {
   CARD_RECT, MAX_CAPTION, MAX_NAME, clampRouteScale, movedCrop, type CellPreset, type CellRecord,
 } from '@/lib/drawing';
 import { CellBackground, type CellPhoto } from './cell-background';
-import { CellFace, NAME, useCaptionLines } from './cell-face';
+import { CellFace, NAME, SHADE, useCaptionLines } from './cell-face';
 
 // FRD: docs/specs/frd/group-drawing.md §5 칸 채우기 (미리보기, 한 줄 글의 줄바꿈), §6 칸보다 큰 사진의 보일 부분
 
@@ -113,12 +113,13 @@ function Head({ width, height, name, caption, record, routeScale, locked, onName
   const shown = layout.lines.length > 0 ? layout.width : textWidth(PLACEHOLDER);
   const top = CAPTION.top * u, line = CAPTION.line * u;
   const text = [styles.caption, { fontSize: CAPTION.size * u, lineHeight: line }];
+  const shade = { padding: SHADE * u, paddingTop: SHADE * u, margin: -SHADE * u };
   return (
     <View style={styles.fill} pointerEvents="box-none">
       <TextInput value={name} onChangeText={(v) => onName(v.slice(0, MAX_NAME))} maxLength={MAX_NAME} editable={!locked}
         placeholder="이름" placeholderTextColor="rgba(255,255,255,0.7)" accessibilityLabel="이름" returnKeyType="done" autoCorrect={false}
         onFocus={() => onTyping('name')} onBlur={() => onTyping(null)}
-        style={[styles.name, { left: CAPTION.left * u, top: (NAME.top - 6) * u, paddingTop: 6 * u, width: 200 * u, fontSize: NAME.size * u, height: (NAME.line + 6) * u }]} />
+        style={[styles.name, { left: (CAPTION.left - SHADE) * u, top: (NAME.top - SHADE) * u, padding: SHADE * u, width: (200 + SHADE) * u, fontSize: NAME.size * u, height: (NAME.line + SHADE * 2) * u }]} />
       {/* 쓰는 동안만 입력 칸을 보인다. 평소에는 나눈 줄을 그대로 그려서 친구에게 보이는 모습과 한 글자도 다르지 않다 */}
       <TextInput ref={input} value={caption} onChangeText={(v) => onCaption(cleanCaption(v, MAX_CAPTION))} maxLength={MAX_CAPTION} editable={!locked}
         multiline scrollEnabled={false} submitBehavior="blurAndSubmit" returnKeyType="done" autoCorrect={false}
@@ -134,8 +135,8 @@ function Head({ width, height, name, caption, record, routeScale, locked, onName
       {!typing && (
         <Pressable disabled={locked} onPress={() => input.current?.focus()} accessibilityRole="button" accessibilityLabel={`한 줄 글, ${caption.trim() || PLACEHOLDER}`}
           style={{ position: 'absolute', left: 0, top: top - 2, paddingLeft: CAPTION.left * u, paddingTop: 2, paddingBottom: 14, minWidth: 110 * u }}>
-          {caption.trim() ? lines.map((l, i) => <Text key={i} numberOfLines={1} style={text}>{l}</Text>)
-            : <Text style={[text, { color: 'rgba(255,255,255,0.8)' }]}>{PLACEHOLDER}</Text>}
+          {caption.trim() ? lines.map((l, i) => <Text key={i} numberOfLines={1} style={[text, shade]}>{l}</Text>)
+            : <Text style={[text, shade, { color: 'rgba(255,255,255,0.8)' }]}>{PLACEHOLDER}</Text>}
         </Pressable>
       )}
       <Svg pointerEvents="none" style={{ position: 'absolute', left: (CAPTION.left - 2) * u, top: top + lines.length * line + 2 }} width={(shown + 6) * u} height={2}>

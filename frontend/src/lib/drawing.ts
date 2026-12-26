@@ -286,29 +286,21 @@ export const columnsFor = (count: number) => (count <= 5 ? 1 : 2);
 /** 한 줄 칸의 비율은 9:4(가로 ÷ 세로 = 2.25)다. 기존 디자인의 칸이다. */
 export const ROW_ASPECT = 9 / 4;
 
-/** 앱 화면의 칸. 칸 수와 상관없이 항상 한 줄 9:4이고 틀 폭(1080)에 맞춘 값이다(FRD §4). */
+/** 앱 화면의 칸. 칸 수와 상관없이 항상 9:4이고 틀 폭(1080)에 맞춘 값이다(FRD §4). */
 export const CARD_RECT: Rect = { x: 0, y: 0, width: FRAME.width, height: FRAME.width / ROW_ASPECT };
-
-/** 앱 화면(판 화면)의 칸 위치. 항상 세로 한 줄로 쌓고 화면은 스크롤한다. */
-export function cardRects(count: number, gap = DIVIDER): Rect[] {
-  const n = Math.min(MAX_CELLS, Math.max(1, Math.floor(count)));
-  return Array.from({ length: n }, (_, i) => ({ ...CARD_RECT, y: i * (CARD_RECT.height + gap) }));
-}
 
 /**
  * 이미지와 영상의 9:16 틀 안의 칸 위치(위에서 아래로, 두 줄이면 왼쪽부터). 칸 사이는 gap만큼 비운다(FRD §9).
- * 5칸까지는 한 줄 9:4이고 틀을 넘으면 높이를 줄인다. 6칸부터는 두 줄이고 5행이 틀에 꽉 차는 크기(1.42:1) 하나로 둔다.
- * 칸이 적어도 가운데로 모으지 않고 위에서부터 채운다(2026-12-14 결정).
+ * 5칸까지는 한 줄이고 칸 수로 나눠 틀을 꽉 채운다. 6칸부터는 두 줄이고 5행이 틀에 꽉 차는 크기(1.42:1) 하나로 둔다.
+ * 두 줄일 때는 칸이 적어도 위에서부터 채운다.
  */
 export function cellRects(count: number, frame: { width: number; height: number } = FRAME, gap = DIVIDER): Rect[] {
   const n = Math.min(MAX_CELLS, Math.max(1, Math.floor(count)));
   const cols = columnsFor(n);
   const rows = Math.ceil(n / cols);
   const w = (frame.width - gap * (cols - 1)) / cols;
-  const maxRows = MAX_CELLS / 2;
-  const h = cols === 1
-    ? Math.min(w / ROW_ASPECT, (frame.height - gap * (rows - 1)) / rows)
-    : (frame.height - gap * (maxRows - 1)) / maxRows;
+  const shown = cols === 1 ? rows : MAX_CELLS / 2;
+  const h = (frame.height - gap * (shown - 1)) / shown;
   const rects: Rect[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -412,14 +404,6 @@ export const defaultBackgroundIndex = (background: string | null) => {
   return Number.isInteger(n) && n >= 1 && n <= 6 ? n - 1 : -1;
 };
 
-/** 경로 SVG path의 처음과 끝 점. 시작 점과 도착 깃발을 놓는 데 쓴다. */
-export function pathEnds(path: string): { start: { x: number; y: number }; end: { x: number; y: number } } | null {
-  const nums = path.match(/-?\d+(?:\.\d+)?/g);
-  if (!nums || nums.length < 4) return null;
-  const n = nums.map(Number);
-  return { start: { x: n[0], y: n[1] }, end: { x: n[n.length - 2], y: n[n.length - 1] } };
-}
-
 /** 경로 크기를 허용 범위 안으로 맞춘다. */
 export const clampRouteScale = (v: number) => Math.min(ROUTE_SCALE_MAX, Math.max(ROUTE_SCALE_MIN, v));
 
@@ -447,19 +431,3 @@ export function cellRoute(points: DrawingPoint[], width: number, height: number,
 /** 좌표를 SVG path 문자열로 만든다. */
 export const pathOf = (points: { x: number; y: number }[]) =>
   points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-
-/** 영상에서 경로가 그려지는 방식. 동시에: 모든 칸이 같은 시간에, 차례로: 한 칸씩 이어서(FRD §9). */
-export type ClipMode = 'together' | 'sequence';
-/** 영상 길이. 그리는 9초 뒤 완성된 장면을 3초 보여 준다(기존 영상과 같은 12초). */
-export const CLIP_DRAW_SECONDS = 9;
-export const CLIP_HOLD_SECONDS = 3;
-
-/**
- * 영상의 칸 하나가 지금까지 그려진 비율(0~1). t는 그리는 구간 안의 진행(0~1).
- * 차례로일 때 앞 칸이 끝나야 다음 칸이 시작한다. 네이티브(BoardClip.swift)가 같은 식을 쓴다.
- */
-export function cellProgress(mode: ClipMode, index: number, count: number, t: number): number {
-  const clamped = Math.min(1, Math.max(0, t));
-  if (mode === 'together' || count <= 1) return clamped;
-  return Math.min(1, Math.max(0, clamped * count - index));
-}

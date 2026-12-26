@@ -10,13 +10,15 @@ import { goBackOrHome } from '@/lib/navigation';
 
 type Props = {
   title?: string;
+  /** 제목 자리에 놓는 것(영상과 사진 전환). 줄이 그만큼 높아진다 */
+  center?: ReactNode;
   /** null이면 화살표를 숨긴다. 생략하면 기본 뒤로가기를 사용한다. */
   onBack?: (() => void) | null;
   /** 오른쪽 끝 요소(예: "다음", 메뉴). 없으면 좌우 균형용 빈 자리. */
   right?: ReactNode;
 };
 
-export function ScreenHeader({ title, onBack, right }: Props) {
+export function ScreenHeader({ title, center, onBack, right }: Props) {
   const showBack = onBack !== null;
   return (
     <View style={styles.row}>
@@ -31,7 +33,7 @@ export function ScreenHeader({ title, onBack, right }: Props) {
           </Pressable>
         )}
       </View>
-      {title ? <Text style={styles.title}>{title}</Text> : <View />}
+      {center ?? (title ? <Text style={styles.title}>{title}</Text> : <View />)}
       <View style={[styles.side, styles.sideRight]}>{right}</View>
     </View>
   );

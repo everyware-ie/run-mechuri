@@ -26,7 +26,7 @@
 - 썸네일: `frontend/src/components/route-thumbnail.tsx`. 마지막 정지 장면(작고 흐린 거리 글자)만 그린다
 - 수치와 계산: `frontend/src/lib/segment-lighting.ts`의 `SEGMENT_LIGHT`, `segmentLightingState`, `segmentLightColors`, `segmentLabel`
 - km 글자 글꼴: `frontend/src/hooks/use-segment-label-font.ts`. 앱 전체에서 한 번만 읽는다
-- 저장 영상: `frontend/modules/route-renderer/ios/RouteRendererModule.swift`의 `.segmentLighting`, 수치와 계산은 `PresetSpecs.swift`의 `SegmentLightSpec`. TS와 같은 이름, 같은 값인지 `src/lib/preset-spec-parity.test.ts`가 검사한다
+- 저장 영상: `frontend/modules/route-renderer/ios/PresetRoute.swift`의 `.segmentLighting`, 수치와 계산은 `PresetSpecs.swift`의 `SegmentLightSpec`. TS와 같은 이름, 같은 값인지 `src/lib/preset-spec-parity.test.ts`가 검사한다
 
 수치는 1080×1920 캔버스 기준이다. 시안은 270 폭 캔버스라 4배로 옮겼다.
 
