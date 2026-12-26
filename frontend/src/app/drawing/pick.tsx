@@ -18,15 +18,17 @@ import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { fetchMe, getSavedToken } from '@/lib/account';
 import {
   CARD_RECT, DEFAULT_STAT, FRAME, MAX_NAME, PHOTO_BACKGROUND, ROUTE_SCALE_MAX, ROUTE_SCALE_MIN, clampRouteScale, defaultBackgroundIndex,
-  DrawingError, ROUTE_STYLES, drawingPointsOf, errorText, fillCell, formatCellStats, isThisWeek, thinPoints, uploadCellPhoto, visibleRegion, type BoardView, type DrawingPoint,
+  DrawingError, ROUTE_STYLES, drawingPointsOf, errorText, fillCell, formatCellStats, getBoard, isInPeriod, thinPoints, uploadCellPhoto, visibleRegion, type BoardView, type DrawingPoint,
 } from '@/lib/drawing';
+import { loadCachedBoard } from '@/lib/drawing-cache';
+import { periodText, untilText, koreaToday, type Period } from '@/lib/runaries';
 import { mergeRunRecords, runaryRecord, runaryRecordID, runaryTrack } from '@/lib/runary-records';
 import { Tracking, trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
 import HealthKitBridge from '../../../modules/health-kit-bridge/src/HealthKitBridgeModule';
 import type { RunRecord, Track } from '../../../modules/health-kit-bridge/src/HealthKitBridge.types';
 
 // FRD: docs/specs/frd/group-drawing.md §5 칸 채우기, §6 칸보다 큰 사진의 보일 부분
-// 기록 목록은 이번 주(일~토)에 시작한 기록 중 경로가 있는 것만 보인다(기록 선택 FRD §2-2).
+// 기록 목록은 이 러너리즈의 기간에 시작한 기록 중 경로가 있는 것만 보인다(기록 선택 FRD §2-2).
 
 type Photo = { uri: string; width: number; height: number };
 
@@ -35,6 +37,7 @@ export default function PickScreen() {
   const slotNo = Number(slot);
   const { width: screenWidth } = useWindowDimensions();
   const [runs, setRuns] = useState<RunRecord[] | null>(null);
+  const [period, setPeriod] = useState<Period | null>(null);
   const [selected, setSelected] = useState<RunRecord | null>(null);
   const [name, setName] = useState('');
   const [background, setBackground] = useState<string>('default-1');
@@ -51,19 +54,22 @@ export default function PickScreen() {
   useFocusEffect(useCallback(() => {
     let alive = true;
     (async () => {
+      // 올릴 수 있는 것은 이 러너리즈의 기간에 뛴 기록이다. 열어 본 적이 있으면 기기에 있는 기간을 쓴다
+      const board: Period = (await loadCachedBoard(id)) ?? await getBoard(id);
+      if (alive) setPeriod({ startDate: board.startDate, endDate: board.endDate });
       const own = trackingEnabled && Tracking?.editorRoutes === true
         ? (await Tracking.records()).records.filter((r) => r.status === 'completed').map(runaryRecord) : [];
       let health: RunRecord[] = [];
       try {
         if (await HealthKitBridge.requestAuthorization()) health = await HealthKitBridge.getOutdoorRuns();
       } catch { /* 건강 앱을 못 읽어도 Runary 기록은 보인다 */ }
-      if (alive) setRuns(mergeRunRecords(health, own).filter((r) => r.hasRoute && isThisWeek(r.date)));
-    })().catch(() => { if (alive) setRuns([]); });
+      if (alive) setRuns(mergeRunRecords(health, own).filter((r) => r.hasRoute && isInPeriod(r.date, board)));
+    })().catch((e) => { if (alive) { setRuns([]); setError(errorText(e)); } });
     getSavedToken().then((t: string | null) => (t ? fetchMe(t) : null)).then((me: { nickname: string | null } | null) => {
       if (alive && me?.nickname) setName((n) => n || me.nickname!.slice(0, MAX_NAME));
     }).catch(() => {});
     return () => { alive = false; };
-  }, []));
+  }, [id]));
 
   const pickPhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
@@ -167,9 +173,9 @@ export default function PickScreen() {
             {selected ? <ActivityIndicator color={Colors.text} /> : <Text style={styles.note}>아래에서 기록을 고르면 칸이 보여요</Text>}
           </View>
         )}
-        <Text style={styles.label}>이번 주 기록</Text>
+        <Text style={styles.label}>{period ? `${periodText(period)} 기록` : '기록'}</Text>
         {runs === null ? <ActivityIndicator color={Colors.text} /> : runs.length === 0 ? (
-          <Text style={styles.empty}>이번 주에 뛴 경로 기록이 없어요</Text>
+          <Text style={styles.empty}>이 기간에 뛴 경로 기록이 없어요</Text>
         ) : runs.map((run) => {
           const stats = formatCellStats(run.distanceMeters, run.durationSeconds);
           const on = selected?.id === run.id;
@@ -251,7 +257,7 @@ export default function PickScreen() {
             <Text style={styles.note}>{FRAME.width}×{FRAME.height} 틀에서 이 칸이 보이는 범위가 주황 테두리예요.</Text>
           </>
         )}
-        <Text style={styles.note}>마감(토요일 자정) 전까지는 기록과 배경을 바꿀 수 있어요. 갤러리 사진은 서버에 올라가고 같은 함께 그리기에 참여한 사람의 폰에서 보여요.</Text>
+        <Text style={styles.note}>{period ? `${untilText(period.endDate, koreaToday())} 기록과 배경을 바꿀 수 있어요. ` : ''}내 사진은 Runary 서버에 저장되고 함께하는 친구에게 보여요.</Text>
       </ScrollView>
       <View style={styles.footer}>
         {/* 오류는 올리기 버튼 위에 둔다. 스크롤 안에 두면 위쪽을 보고 있을 때 반응이 없는 것처럼 보인다 */}

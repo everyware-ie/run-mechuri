@@ -52,6 +52,39 @@ it('버튼이 있으면 5초 동안 보이고 누르면 동작을 실행하고 �
   expect(onHide).toHaveBeenCalledTimes(1);
 });
 
+it('손을 대고 있는 동안은 남은 시간이 멈추고, 떼면 남은 만큼만 더 보인다 (common-rules §9)', async () => {
+  await act(async () => {
+    renderer = create(<BottomToast toast={{ key: 3, title: '영상 2개 삭제됨', icon: 'none', actionLabel: '되돌리기', onAction: jest.fn() }} onHide={onHide} />);
+  });
+  const card = renderer.root.findAll(node => typeof node.props.onTouchStart === 'function')[0];
+  await act(async () => { jest.advanceTimersByTime(3000); });
+  await act(async () => { card.props.onTouchStart(); });
+  await act(async () => { jest.advanceTimersByTime(20000); });
+  expect(onHide).not.toHaveBeenCalled();
+  await act(async () => { card.props.onTouchEnd(); });
+  await act(async () => { jest.advanceTimersByTime(1500); });
+  expect(onHide).not.toHaveBeenCalled();
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  expect(onHide).toHaveBeenCalledTimes(1);
+});
+
+it('VoiceOver가 읽는 동안은 시간이 가지 않는다 (common-rules §9)', async () => {
+  let finished = () => {};
+  jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+  jest.spyOn(AccessibilityInfo, 'addEventListener').mockImplementation(((name: string, callback: () => void) => {
+    if (name === 'announcementFinished') finished = callback;
+    return { remove: jest.fn() };
+  }) as never);
+  await act(async () => {
+    renderer = create(<BottomToast toast={{ key: 4, title: '영상 1개 삭제됨', actionLabel: '되돌리기', onAction: jest.fn() }} onHide={onHide} />);
+  });
+  await act(async () => { jest.advanceTimersByTime(7000); });
+  expect(onHide).not.toHaveBeenCalled();
+  await act(async () => { finished(); });
+  await act(async () => { jest.advanceTimersByTime(5500); });
+  expect(onHide).toHaveBeenCalledTimes(1);
+});
+
 it('알림이 없으면 아무것도 그리지 않는다', async () => {
   await act(async () => { renderer = create(<BottomToast toast={null} onHide={onHide} />); });
   expect(renderer.toJSON()).toBeNull();

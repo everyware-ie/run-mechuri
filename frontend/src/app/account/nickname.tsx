@@ -9,7 +9,7 @@ import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts } from '@/constants/theme';
 import { completeLogin, getPendingToken, getSavedToken, saveNickname, setPendingToken } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
-import { goBackOrHome, goHome } from '@/lib/navigation';
+import { goAfterLogin, goBackOrHome } from '@/lib/navigation';
 import {
   lowercaseNickname, nicknameError, nicknameLength, NICKNAME_MAX, NICKNAME_MESSAGES, type NicknameError,
 } from '@/lib/nickname';
@@ -55,7 +55,7 @@ export default function NicknameScreen() {
       // 가입은 닉네임까지 저장해야 끝난다. 그 전에 닫기·뒤로 스와이프·앱 종료로 나가면 로그인하지 않은 상태로 남는다(§4, §3-2 흐름)
       await completeLogin(token);
       void startBackup();
-      goHome();
+      await goAfterLogin();
     } catch (e) {
       console.warn('[account] nickname save failed', e);
       if (mounted.current) Alert.alert('닉네임을 저장하지 못했어요. 다시 시도해 주세요.', undefined, [

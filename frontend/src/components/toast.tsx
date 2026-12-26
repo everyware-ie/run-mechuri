@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors, Fonts } from '@/constants/theme';
@@ -22,11 +22,12 @@ export type ToastContent = {
 
 const SHOW_MS = 3000;
 const SHOW_WITH_ACTION_MS = 5000;
+const VOICE_HOLD_MAX_MS = 8000;
 const DISMISS_DRAG = 24;
 
 // FRD: common-rules §9 알림 (토스트)
 // 방금 누른 버튼의 결과를 화면 아래, 안전 영역 위에 잠깐 띄운다. 한 번에 하나만 보이고,
-// 3초(버튼이 있으면 5초) 뒤 사라지며 아래로 끌어 바로 닫을 수 있다.
+// 3초(버튼이 있으면 5초) 뒤 사라지며 아래로 끌어 바로 닫을 수 있다. 버튼이 있으면 남은 시간 막대를 보인다.
 // 화면의 SafeAreaView 바깥, 맨 위 View의 마지막 자식으로 둔다. 하단 탭 바나 아래에 붙은
 // 주 버튼이 있는 화면은 그 높이를 bottomOffset으로 넘겨 가리지 않게 한다.
 export function BottomToast({ toast, onHide, bottomOffset = 0 }: {
@@ -67,9 +68,50 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
   useEffect(() => {
     Animated.spring(appear, { toValue: 1, speed: 18, bounciness: 4, useNativeDriver: true }).start();
     AccessibilityInfo.announceForAccessibility([shown.title, shown.messageParts?.join(' ') ?? shown.message].filter(Boolean).join(', '));
-    const timer = setTimeout(close, shown.actionLabel ? SHOW_WITH_ACTION_MS : SHOW_MS);
-    return () => clearTimeout(timer);
-  }, [appear, close, shown]);
+  }, [appear, shown]);
+
+  // 남은 시간. 손을 대고 있거나 VoiceOver가 읽는 동안은 막대와 함께 멈춘다(common-rules §9)
+  const total = shown.actionLabel ? SHOW_WITH_ACTION_MS : SHOW_MS;
+  const [bar] = useState(() => new Animated.Value(1));
+  const [holds] = useState(() => new Set<'touch' | 'voice'>());
+  const clock = useRef<{ left: number; startedAt: number; timer: ReturnType<typeof setTimeout> | null }>({ left: total, startedAt: 0, timer: null });
+  const resume = useCallback(() => {
+    const c = clock.current;
+    if (holds.size > 0 || c.timer || closing.current) return;
+    c.startedAt = Date.now();
+    c.timer = setTimeout(close, c.left);
+    Animated.timing(bar, { toValue: 0, duration: c.left, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [bar, close, holds]);
+  const pause = useCallback(() => {
+    const c = clock.current;
+    if (!c.timer) return;
+    clearTimeout(c.timer);
+    c.timer = null;
+    c.left = Math.max(0, c.left - (Date.now() - c.startedAt));
+    bar.stopAnimation();
+    bar.setValue(c.left / total);
+  }, [bar, total]);
+  const hold = useCallback((why: 'touch' | 'voice', on: boolean) => {
+    if (on) { holds.add(why); pause(); } else { holds.delete(why); resume(); }
+  }, [holds, pause, resume]);
+  useEffect(() => {
+    resume();
+    return pause;
+  }, [pause, resume]);
+  useEffect(() => {
+    if (!shown.actionLabel) return;
+    let done = false;
+    let fallback: ReturnType<typeof setTimeout> | undefined;
+    const release = () => { done = true; clearTimeout(fallback); hold('voice', false); };
+    const finished = AccessibilityInfo.addEventListener('announcementFinished', release);
+    void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
+      if (!on || done) return;
+      hold('voice', true);
+      // 다 읽었다는 신호를 못 받아도 계속 멈춰 있지 않게 한다
+      fallback = setTimeout(release, VOICE_HOLD_MAX_MS);
+    });
+    return () => { done = true; clearTimeout(fallback); finished.remove(); };
+  }, [hold, shown]);
 
   const [pan] = useState(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 4,
@@ -83,6 +125,9 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
   return (
     <Animated.View
       {...pan.panHandlers}
+      onTouchStart={() => hold('touch', true)}
+      onTouchEnd={() => hold('touch', false)}
+      onTouchCancel={() => hold('touch', false)}
       accessibilityLiveRegion="polite"
       style={[styles.wrap, { bottom: insets.bottom + 12 + bottomOffset, opacity: appear, transform: [{ translateY }] }]}>
       <View style={styles.card}>
@@ -116,6 +161,13 @@ function ToastCard({ toast, onHide, bottomOffset }: { toast: ToastContent; onHid
             style={styles.action}>
             <Text style={styles.actionText}>{toast.actionLabel}</Text>
           </Pressable>
+        ) : null}
+        {shown.actionLabel ? (
+          <View style={styles.barClip} pointerEvents="none" accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={styles.barTrack}>
+              <Animated.View style={[styles.bar, { transform: [{ scaleX: bar }] }]} />
+            </View>
+          </View>
         ) : null}
       </View>
     </Animated.View>
@@ -168,5 +220,9 @@ const styles = StyleSheet.create({
   messageParts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 3 },
   message: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
   action: { paddingVertical: 6, paddingHorizontal: 4 },
+  // 카드에 overflow를 주면 그림자가 잘려서 막대만 카드 모양으로 자른다
+  barClip: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, overflow: 'hidden', justifyContent: 'flex-end' },
+  barTrack: { height: 3, backgroundColor: 'rgba(237,241,245,0.12)' },
+  bar: { height: 3, backgroundColor: Colors.accent, transformOrigin: 'left' },
   actionText: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.text },
 });

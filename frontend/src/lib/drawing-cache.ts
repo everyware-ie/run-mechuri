@@ -1,26 +1,23 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getSavedToken } from '@/lib/account';
-import { weekStartOf, type BoardView, type CellRecord } from '@/lib/drawing';
+import type { BoardPage, BoardView } from '@/lib/drawing';
+import { isOver, koreaToday } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md §1 진입 (불러오는 동안)
-// 운영 서버가 쉬다가 깨어나면 응답이 20초 넘게 걸린다(2026-12-16 측정). 마지막으로 받은 이번 주 목록을
-// 기기에 하나만 저장해 두고 화면을 열 때 먼저 보인 뒤, 서버 응답이 오면 바꾼다.
-// - 키 하나에 덮어쓴다. 쌓이지 않는다
-// - 지난 주 것이면 버린다
+// 운영 서버가 쉬다가 깨어나면 응답이 20초 넘게 걸린다(2026-12-16 측정). 마지막으로 받은 목록의 첫 묶음과
+// 최근에 연 것 몇 개를 기기에 두고 화면을 열 때 먼저 보인 뒤, 서버 응답이 오면 바꾼다.
+// - 키마다 하나씩 덮어쓴다. 쌓이지 않는다
 // - 로그인 토큰이 바뀌면(로그아웃, 다른 계정) 버린다. 토큰 자체는 저장하지 않고 짧은 지문만 둔다
-// - 1MB를 넘으면 경로 좌표를 빼고 저장한다. 그때 판 화면은 서버 응답을 기다린다
+// - 1MB를 넘지 않게 뒤의 것부터 뺀다
 
-const KEY = 'drawing.boards.v1';
+const LIST_KEY = 'drawing.mine.v1';
+const BOARD_KEY = 'drawing.opened.v1';
+/** 1.1.0까지 쓰던 이번 주 목록. 실제 좌표가 들어 있어 남겨 두지 않는다. */
+const OLD_KEY = 'drawing.boards.v1';
 export const MAX_CACHE_CHARS = 1_000_000;
-
-type Saved = { owner: string; week: string; boards: BoardView[] };
-
-/** 기기 시간대의 이번 주 일요일(YYYY-MM-DD). */
-export function weekKey(now: Date): string {
-  const d = weekStartOf(now);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+const KEEP_BOARDS = 5;
+const KEEP_ENDED_WHEN_BIG = 10;
 
 /** 토큰을 그대로 두지 않으려고 쓰는 짧은 지문(FNV-1a). 보안용이 아니라 계정이 바뀌었는지 알아보는 용도다. */
 export function ownerOf(token: string): string {
@@ -32,64 +29,66 @@ export function ownerOf(token: string): string {
   return (h >>> 0).toString(16);
 }
 
-/** 좌표가 빠진 칸이 있으면 판 화면에서 쓸 수 없다. */
-export const hasRoutes = (board: BoardView) => board.cells.every((c) => c.hidden || !!c.record?.points);
-
-/** 저장할 글. 이번 주 것만 남기고, 너무 크면 좌표를 뺀다. */
-export function encodeCache(boards: BoardView[], owner: string, now: Date): string {
-  const week = weekKey(now);
-  const thisWeek = boards.filter((b) => b.weekStart === week);
-  const full = JSON.stringify({ owner, week, boards: thisWeek } satisfies Saved);
+export function encodeList(page: BoardPage, owner: string): string {
+  const full = JSON.stringify({ owner, page });
   if (full.length <= MAX_CACHE_CHARS) return full;
-  const slim = thisWeek.map((b) => ({
-    ...b,
-    // 카드는 거리·시간만 쓰므로 좌표를 뺀다. 좌표가 없는 칸은 hasRoutes로 걸러 판 화면에 쓰지 않는다
-    cells: b.cells.map((c) => (c.record ? { ...c, record: { ...c.record, points: undefined } as unknown as CellRecord } : c)),
-  }));
-  return JSON.stringify({ owner, week, boards: slim } satisfies Saved);
+  const ended = page.ended.slice(0, KEEP_ENDED_WHEN_BIG);
+  const last = ended[ended.length - 1];
+  // 잘라 낸 뒤부터 다시 받도록 다음 자리를 마지막으로 남긴 것에 맞춘다
+  const next = ended.length < page.ended.length && last ? `${last.startDate}_${last.id}` : page.next;
+  return JSON.stringify({ owner, page: { ...page, ended, next } });
 }
-
-/** 저장된 글을 읽는다. 다른 계정, 지난 주, 깨진 글이면 null. */
-export function decodeCache(raw: string | null, owner: string, now: Date): BoardView[] | null {
+export function encodeBoards(boards: BoardView[], owner: string): string {
+  let keep = boards.slice(0, KEEP_BOARDS);
+  let text = JSON.stringify({ owner, boards: keep });
+  while (text.length > MAX_CACHE_CHARS && keep.length > 0) {
+    keep = keep.slice(0, -1);
+    text = JSON.stringify({ owner, boards: keep });
+  }
+  return text;
+}
+function decode<T>(raw: string | null, owner: string, key: string): T | null {
   if (!raw) return null;
   try {
-    const saved = JSON.parse(raw) as Saved;
-    if (saved.owner !== owner || saved.week !== weekKey(now) || !Array.isArray(saved.boards)) return null;
-    return saved.boards;
+    const saved = JSON.parse(raw);
+    return saved?.owner === owner && saved[key] ? saved[key] as T : null;
   } catch {
     return null;
   }
 }
+/** 저장된 글을 읽는다. 다른 계정이거나 깨진 글이면 null. */
+export function decodeList(raw: string | null, owner: string): BoardPage | null {
+  const page = decode<BoardPage>(raw, owner, 'page');
+  return page && Array.isArray(page.ongoing) && Array.isArray(page.ended) ? page : null;
+}
+export function decodeBoards(raw: string | null, owner: string): BoardView[] {
+  const boards = decode<BoardView[]>(raw, owner, 'boards');
+  return Array.isArray(boards) ? boards : [];
+}
 
-export async function loadCachedBoards(now = new Date()): Promise<BoardView[] | null> {
+async function withOwner<T>(fallback: T, work: (owner: string) => Promise<T>): Promise<T> {
   try {
     const token = await getSavedToken();
-    if (!token) return null;
-    return decodeCache(await AsyncStorage.getItem(KEY), ownerOf(token), now);
+    return token ? await work(ownerOf(token)) : fallback;
   } catch {
-    return null;
+    // 저장하거나 읽지 못해도 화면은 서버 응답으로 그대로 동작한다
+    return fallback;
   }
 }
 
-export async function saveCachedBoards(boards: BoardView[], now = new Date()): Promise<void> {
-  try {
-    const token = await getSavedToken();
-    if (!token) return;
-    await AsyncStorage.setItem(KEY, encodeCache(boards, ownerOf(token), now));
-  } catch {
-    // 저장하지 못해도 화면은 서버 응답으로 그대로 동작한다
-  }
-}
+export const loadCachedList = () =>
+  withOwner<BoardPage | null>(null, async (owner) => decodeList(await AsyncStorage.getItem(LIST_KEY), owner));
+export const saveCachedList = (page: BoardPage) => withOwner<void>(undefined, async (owner) => {
+  await AsyncStorage.setItem(LIST_KEY, encodeList(page, owner));
+  await AsyncStorage.removeItem(OLD_KEY);
+});
 
-/** 판 화면을 열 때 먼저 보일 것. 좌표가 빠진 채 저장됐으면 쓰지 않는다. */
-export async function loadCachedBoard(id: string): Promise<BoardView | null> {
-  const board = (await loadCachedBoards())?.find((b) => b.id === id) ?? null;
-  return board && hasRoutes(board) ? board : null;
-}
-
-/** 판 하나를 새로 받았으면 저장된 목록에서도 바꿔 둔다. 목록에 없던 것은 넣지 않는다. */
-export async function updateCachedBoard(board: BoardView): Promise<void> {
-  const boards = await loadCachedBoards();
-  if (!boards?.some((b) => b.id === board.id)) return;
-  await saveCachedBoards(boards.map((b) => (b.id === board.id ? board : b)));
-}
+/** 모인 화면을 열 때 먼저 보일 것. 끝났는지는 기기의 기간으로 다시 본다. */
+export const loadCachedBoard = (id: string, today = koreaToday()) => withOwner<BoardView | null>(null, async (owner) => {
+  const board = decodeBoards(await AsyncStorage.getItem(BOARD_KEY), owner).find((b) => b.id === id);
+  return board ? { ...board, closed: board.closed || isOver(board, today) } : null;
+});
+export const saveCachedBoard = (board: BoardView) => withOwner<void>(undefined, async (owner) => {
+  const others = decodeBoards(await AsyncStorage.getItem(BOARD_KEY), owner).filter((b) => b.id !== board.id);
+  await AsyncStorage.setItem(BOARD_KEY, encodeBoards([board, ...others], owner));
+});

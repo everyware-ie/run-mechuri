@@ -5,7 +5,10 @@
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "frontend",
+    "scheme": [
+      "runary",
+      "frontend"
+    ],
     "userInterfaceStyle": "automatic",
     "locales": {
       "ko": "./locales/ko.json"

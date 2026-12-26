@@ -1,4 +1,5 @@
 import { getSavedToken, request } from '@/lib/account';
+import type { BoardSummary, Period } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md
 // 규칙은 서버가 판단하고, 이 파일은 서버 호출과 화면이 쓰는 순수 계산(주, 칸 위치, 보일 부분, 경로 줄이기)만 둔다.
@@ -46,9 +47,13 @@ export type CellView = {
   showPace: boolean | null;
   routeStyle: string | null;
 };
-export type BoardView = {
+/** 함께하지만 아직 안 올린 사람. key는 그날의 문구를 고를 때 쓴다. */
+export type Waiting = { key: string; name: string };
+export type BoardView = Period & {
   id: string;
   layout: Layout;
+  /** 내가 바꾼 이름, 없으면 만든 사람이 정한 이름. 정하지 않았으면 null */
+  name: string | null;
   weekStart: string;
   closesAt: string;
   closed: boolean;
@@ -58,10 +63,16 @@ export type BoardView = {
   /** 보이는 칸 수. 참여한 사람 수만큼이고 2~10칸이다 */
   slots: number;
   cells: CellView[];
+  waiting: Waiting[] | null;
+  /** 같은 친구들과 한 번 더 시작한 것. 내가 들어 있을 때만 온다 */
+  nextBoardId: string | null;
 };
-export type Preview = {
+/** 진행 중인 것은 첫 묶음에만 온다. next가 있으면 끝난 것이 더 있다. */
+export type BoardPage = { ongoing: BoardSummary[]; ended: BoardSummary[]; next: string | null };
+export type Preview = Period & {
   inviter: string;
   layout: Layout;
+  name: string | null;
   weekStart: string;
   closesAt: string;
   closed: boolean;
@@ -93,18 +104,22 @@ export class DrawingError extends Error {
   }
 }
 
+// FRD §14 안 될 때
 const ERROR_TEXT: Record<string, string> = {
-  CLOSED: '마감돼서 더 올릴 수 없어요',
-  FULL: '이미 10명이 다 찼어요',
-  SLOT_TAKEN: '다른 사람과 동시에 올렸어요. 다시 올려 주세요',
-  ALREADY_HAS_CELL: '이 함께 그리기에는 이미 내 칸이 있어요',
-  OUT_OF_WEEK: '이번 주에 뛴 기록만 올릴 수 있어요',
+  CLOSED: '끝난 러너리즈라 더 올릴 수 없어요',
+  FULL: '자리가 모두 찼어요. 최대 10명까지예요',
+  SLOT_TAKEN: '친구와 동시에 올렸어요. 한 번 더 눌러 주세요',
+  ALREADY_HAS_CELL: '이미 올렸어요',
+  OUT_OF_WEEK: '기간 안에 뛴 러닝만 올릴 수 있어요',
+  INVALID_PERIOD: '끝나는 날을 오늘이나 그 뒤로 골라 주세요',
+  INVALID_BOARD_NAME: '이름은 20자까지 쓸 수 있어요',
+  STILL_OPEN: '아직 진행 중이에요',
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
   INVALID_CAPTION: `한 줄 글은 ${MAX_CAPTION}자까지 적을 수 있어요`,
   INVALID_ROUTE_SCALE: '경로 크기를 다시 골라 주세요',
-  NOT_MEMBER: '참여한 함께 그리기가 아니에요',
-  NO_BOARD: '찾을 수 없는 함께 그리기예요',
-  TIMEOUT: '서버 응답이 늦어요. 잠시 뒤에 다시 시도해 주세요',
+  NOT_MEMBER: '함께하는 친구만 볼 수 있어요. 초대 링크로 들어와 주세요',
+  NO_BOARD: '러너리즈를 찾을 수 없어요. 링크를 다시 받아 주세요',
+  TIMEOUT: '연결이 늦어지고 있어요. 잠시 뒤 다시 시도해 주세요',
 };
 export const errorText = (e: unknown) =>
   (e instanceof DrawingError && ERROR_TEXT[e.code]) || '잠시 뒤에 다시 시도해 주세요';
@@ -117,14 +132,14 @@ export const REQUEST_TIMEOUT_MS = 45_000;
 /** 이보다 오래 걸리면 화면에 기다리는 이유를 알린다(FRD §1). */
 export const SLOW_AFTER_MS = 3_000;
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = await getSavedToken();
-  if (!token) throw new DrawingError('NO_LOGIN', 401);
+async function call<T>(path: string, init: RequestInit = {}, needsLogin = true, anonymous = false): Promise<T> {
+  const token = anonymous ? null : await getSavedToken();
+  if (!token && needsLogin) throw new DrawingError('NO_LOGIN', 401);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
-    res = await request(path, { ...init, token, signal: abort.signal });
+    res = await request(path, { ...init, token: token ?? undefined, signal: abort.signal });
   } catch (e) {
     if (abort.signal.aborted) throw new DrawingError('TIMEOUT', 0);
     throw e;
@@ -139,10 +154,26 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 const json = (v: unknown) => JSON.stringify(v);
 
-export const createBoard = (layout: Layout) => call<BoardView>('/boards', { method: 'POST', body: json({ layout }) });
-export const currentBoards = () => call<BoardView[]>('/boards/current');
+export const createBoard = (board: Period & { name: string }) =>
+  call<BoardView>('/boards', { method: 'POST', body: json({ layout: 'ROWS_4' satisfies Layout, ...board }) });
+/** 보관함 목록. before는 앞에서 받은 next다. */
+export const myBoards = (before?: string) => call<BoardPage>(`/boards/mine${before ? `?before=${encodeURIComponent(before)}` : ''}`);
+/** 나에게만 보이는 이름. 비우면 처음 이름으로 돌아간다. */
+export const renameBoard = (id: string, name: string) => call<BoardView>(`/boards/${id}/name`, { method: 'PUT', body: json({ name }) });
+/** 끝난 것을 내 목록에서만 지운다. */
+export const removeFromList = (id: string) => call<void>(`/boards/${id}/listing`, { method: 'DELETE' });
 export const getBoard = (id: string) => call<BoardView>(`/boards/${id}`);
-export const getPreview = (id: string) => call<Preview>(`/boards/${id}/preview`);
+/** 초대받은 화면. 로그인하지 않아도 볼 수 있다. 로그인했으면 이미 함께하는지도 온다. */
+export async function getPreview(id: string): Promise<Preview> {
+  const path = `/boards/${id}/preview`;
+  try {
+    return await call<Preview>(path, {}, false);
+  } catch (e) {
+    // 저장된 로그인이 만료됐으면 서버가 401을 준다. 로그인하지 않은 사람처럼 다시 묻는다
+    if (!(e instanceof DrawingError) || e.status !== 401) throw e;
+    return call<Preview>(path, {}, false, true);
+  }
+}
 export const joinBoard = (id: string) => call<void>(`/boards/${id}/join`, { method: 'POST' });
 export const fillCell = (id: string, slot: number, body: CellRequest) =>
   call<BoardView>(`/boards/${id}/cells/${slot}`, { method: 'PUT', body: json(body) });
@@ -185,29 +216,12 @@ export const nextSlot = (board: BoardView) => {
 
 export const canInvite = (board: BoardView) => !board.closed && board.members < MAX_CELLS;
 
-/** 마감까지 남은 시간 문구. */
-export function remainingText(closesAt: string, now = Date.now()): string {
-  const ms = new Date(closesAt).getTime() - now;
-  if (ms <= 0) return '마감';
-  const hours = Math.floor(ms / 3_600_000);
-  if (hours >= 24) return `${Math.floor(hours / 24)}일 ${hours % 24}시간 남음`;
-  if (hours >= 1) return `${hours}시간 남음`;
-  return `${Math.max(1, Math.floor(ms / 60_000))}분 남음`;
-}
-
-/** FRD §5 이번 주(일~토)에 시작한 기록만 올린다. 기기의 시간대 기준이다. */
-export function weekStartOf(now: Date): Date {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  d.setDate(d.getDate() - d.getDay());
-  return d;
-}
-export function isThisWeek(startedAtIso: string, now = new Date()): boolean {
+/** FRD §5 기간 안에 시작한 기록만 올린다. 서버와 같게 한국 날짜로 본다. */
+export function isInPeriod(startedAtIso: string, period: Period): boolean {
   const t = new Date(startedAtIso).getTime();
   if (Number.isNaN(t)) return false;
-  const from = weekStartOf(now);
-  const to = new Date(from);
-  to.setDate(to.getDate() + 7);
-  return t >= from.getTime() && t < to.getTime();
+  const day = new Date(t + 9 * 3_600_000).toISOString().slice(0, 10);
+  return day >= period.startDate && day <= period.endDate;
 }
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -311,9 +325,6 @@ export function inviteIdFromText(text: string): string | null {
   return found ? found[0].toLowerCase() : null;
 }
 
-/** 초대 링크. 스킴은 앱 설정(app.json scheme)을 따른다. 앱 미설치자 처리는 팀 확정 전이다(FRD §3). */
-export const inviteLink = (id: string) => `frontend://drawing/invite/${id}`;
-
 /** 경로를 칸 안에 맞춰 놓은 좌표들. 비율은 유지하고 가운데에 둔다. 영상 합성도 이 좌표를 그대로 쓴다. */
 export function routePoints(points: DrawingPoint[], width: number, height: number, pad = 0.12): { x: number; y: number }[] {
   if (points.length < 2 || width <= 0 || height <= 0) return [];
@@ -373,52 +384,4 @@ export function cellProgress(mode: ClipMode, index: number, count: number, t: nu
   const clamped = Math.min(1, Math.max(0, t));
   if (mode === 'together' || count <= 1) return clamped;
   return Math.min(1, Math.max(0, clamped * count - index));
-}
-
-// FRD §1 진입: 보관함 카드와 전체 보기가 판을 보이는 방법
-
-/**
- * 판을 보이는 순서. 내 칸을 아직 안 올린 열린 판이 먼저(지금 할 일), 그다음 내 칸을 올린 열린 판,
- * 마감된 판은 맨 뒤다. 같은 묶음 안에서는 마감이 가까운 순이다.
- */
-export function sortBoards(boards: BoardView[]): BoardView[] {
-  const rank = (b: BoardView) => (b.closed ? 2 : myCell(b) ? 1 : 0);
-  return [...boards].sort((a, b) => rank(a) - rank(b) || new Date(a.closesAt).getTime() - new Date(b.closesAt).getTime());
-}
-
-/** 판의 이름: 먼저 올린 두 사람과 나머지 인원(`서연, 민준 외 2명`). 아무도 안 올렸으면 인원만 보인다. */
-export function boardTitle(board: BoardView): string {
-  const names = board.cells
-    .filter((c) => !c.hidden && !!c.name)
-    .sort((a, b) => a.slot - b.slot)
-    .slice(0, 2)
-    .map((c) => c.name as string);
-  if (names.length === 0) return `새 함께 그리기 · ${board.members}명`;
-  const rest = Math.max(0, board.members - names.length);
-  return rest > 0 ? `${names.join(', ')} 외 ${rest}명` : names.join(', ');
-}
-
-/** 채운 칸을 막대로 보이는 점들. 내 칸은 따로 칠하고, 열려 있으면 새로 채울 빈 칸이 끝에 붙는다. */
-export type BoardDot = 'filled' | 'mine' | 'add';
-export function boardDots(board: BoardView): BoardDot[] {
-  const dots: BoardDot[] = [...board.cells].sort((a, b) => a.slot - b.slot).map((c) => (c.mine ? 'mine' : 'filled'));
-  if (!board.closed && board.cells.length < MAX_CELLS) dots.push('add');
-  return dots;
-}
-
-/** 행의 상태 글: `3칸 채움`과 내 칸 상태. 마감이거나 10칸이 다 차면 내 칸 상태는 보이지 않는다. */
-export function boardSummary(board: BoardView): { count: string; mine: 'todo' | 'done' | null } {
-  const count = board.filled >= MAX_CELLS ? `${MAX_CELLS}칸 모두 채움` : `${board.filled}칸 채움`;
-  if (board.closed) return { count, mine: null };
-  return { count, mine: myCell(board) ? 'done' : 'todo' };
-}
-
-/**
- * 행에 붙는 버튼. 내 칸을 아직 안 올린 열린 판은 `내 칸 채우기`, 마감됐거나 다 찬 판은
- * 결과물을 만들 수 있을 때 `이미지·영상 만들기`다. 그 밖에는 버튼이 없다.
- */
-export function boardAction(board: BoardView): 'fill' | 'make' | null {
-  if (!board.closed && !myCell(board)) return 'fill';
-  if ((board.closed || board.filled >= MAX_CELLS) && canShare(board)) return 'make';
-  return null;
 }
