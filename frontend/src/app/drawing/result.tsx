@@ -13,11 +13,12 @@ import { BottomToast, type ToastContent } from '@/components/toast';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useBoard } from '@/hooks/use-board';
 import { THUMBNAIL_WAIT_MS, loadPhotoLibrary, within } from '@/hooks/use-save-to-photos';
+import { useToday } from '@/hooks/use-on-show';
 import type { ExportFormat } from '@/hooks/use-still-image';
 import { fetchMe } from '@/lib/account';
 import { FRAME, myCell, type BoardView } from '@/lib/drawing';
 import { posterTiles, renderBoardPhoto, renderBoardVideo, type PosterSeat } from '@/lib/drawing-export';
-import { koreaToday, seatText } from '@/lib/runaries';
+import { seatText } from '@/lib/runaries';
 import InstagramStoryShare from '../../../modules/instagram-story-share/src/InstagramStoryShareModule';
 import RouteRenderer from '../../../modules/route-renderer/src/RouteRendererModule';
 
@@ -40,7 +41,7 @@ export default function DrawingResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { board, token, error, reload } = useBoard(id);
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
   const [nickname, setNickname] = useState<string | null>(null);
   // 들어올 때마다 영상과 꽉 채운 것에서 시작한다. 안 올린 친구의 이름이 모르고 나가지 않게 고른 것을 기억하지 않는다
   const [format, setFormat] = useState<ExportFormat>('video');

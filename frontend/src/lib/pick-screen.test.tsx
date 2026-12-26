@@ -7,7 +7,7 @@ import PickScreen from '../app/drawing/pick';
 // FRD: group-drawing §5 칸 채우기, §7 다시 꾸미기
 const mockRouter = { dismissTo: jest.fn(), push: jest.fn() };
 let mockParams: { id: string; run?: string } = { id: 'b1' };
-jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null } }));
+jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null }, useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 const mockPick = jest.fn();
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: () => mockPick() }));
@@ -89,7 +89,7 @@ it('다시 꾸미기는 올려 둔 것을 모두 채우고, 사진을 바꾸지 
     photo: { uri: 'https://api/boards/b1/cells/2/photo?v=1', headers: { Authorization: 'Bearer tok' } },
   });
   await press('올리기');
-  expect(mockUpload.mock.calls[0][0]).toMatchObject({ photo: null, mine: { slot: 2 }, body: { background: 'photo', cropX: 0.5, cropY: 0.7 } });
+  expect(mockUpload.mock.calls[0][0]).toMatchObject({ photo: null, body: { background: 'photo', cropX: 0.5, cropY: 0.7 } });
 });
 
 it('사진은 1600px로 줄여 올리고, 다른 배경을 봐도 고른 사진을 기억한다', async () => {
@@ -134,6 +134,33 @@ it('올리는 동안 얼마나 올렸는지 보이고, 취소하면 알림 없�
   await act(async () => { fail(new DrawingError('CANCELLED', 0)); });
   expect(texts()).toContain('올리기');
   expect(texts()).not.toContain('올리지 못했어요');
+});
+
+it('칸을 바꾸기 시작하면 취소할 수 없다', async () => {
+  mockUpload.mockImplementationOnce(() => new Promise(() => {}));
+  await open();
+  await press('올리기');
+  const cancel = () => renderer.root.findAll((n) => n.props.title === '올리기 취소')[0].props.disabled;
+  expect(cancel()).toBeFalsy();
+  await act(async () => { mockUpload.mock.calls[0][0].onSaving(); });
+  expect(cancel()).toBe(true);
+});
+
+it('꾸미는 사이 새 러닝이 들어와도 고른 러닝이 바뀌지 않는다', async () => {
+  await open();
+  expect(props(RunRow).selected).toBe('a');
+  mockState = { ...mockState, runs: [run('c', 40), ...mockState.runs] };
+  await act(async () => { renderer.update(<PickScreen />); });
+  expect(props(RunRow).selected).toBe('a');
+});
+
+it('올려 둔 사진이 없어졌으면 이유를 알리고 사진을 다시 고르게 한다', async () => {
+  mockState = { board: board([mine]), runs: [run('b', 20)] };
+  await open();
+  mockUpload.mockRejectedValueOnce(new DrawingError('PHOTO_GONE', 400));
+  await press('올리기');
+  expect(texts()).toContain('전에 올린 사진이 없어요. 사진을 다시 골라 주세요');
+  expect(props(BackgroundRow).photo).toBeNull();
 });
 
 it('이름을 비우면 올리지 않고 알린다', async () => {

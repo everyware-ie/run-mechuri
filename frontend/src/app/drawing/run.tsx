@@ -12,9 +12,9 @@ import { CONTACT_URL } from '@/constants/contact';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useBoard } from '@/hooks/use-board';
 import { tellBoardChange } from '@/lib/board-changes';
-import { cheersOf, myCheer, sendCheer, withMyCheer } from '@/lib/cheer';
+import { cheersOf, isSameCell, myCheer, sendCheer, withMyCheer } from '@/lib/cheer';
 import {
-  REPORT_REASONS, errorText, getBoard, hideCell, myCell, removeCell, reportCell, seeCheers, withHidden, withoutCell, type CheerKind, type ReportReason,
+  DrawingError, REPORT_REASONS, errorText, getBoard, hideCell, myCell, removeCell, reportCell, seeCheers, withHidden, withoutCell, type CheerKind, type ReportReason,
 } from '@/lib/drawing';
 import { saveCachedBoard } from '@/lib/drawing-cache';
 
@@ -31,8 +31,10 @@ async function openMine(id: string) {
 type Open = 'menu' | 'reasons' | 'takeDown' | null;
 
 export default function RunScreen() {
-  const { id, slot } = useLocalSearchParams<{ id: string; slot: string }>();
+  const { id, slot, cell: key } = useLocalSearchParams<{ id: string; slot: string; cell?: string }>();
   const own = slot === 'me';
+  // 번호는 그 친구가 내리면 다음에 올린 친구가 받는다. 누른 그 러닝인지 key로 본다
+  const at = { slot: Number(slot), key };
   const insets = useSafeAreaInsets();
   const { board: loaded, token, error, reload, show } = useBoard(id, own ? openMine : getBoard);
   /** 여기서 누른 응원. 서버에서 받은 모습보다 먼저 보인다. undefined면 아직 누르지 않았다 */
@@ -47,12 +49,12 @@ export default function RunScreen() {
   const [toast, setToast] = useState<ToastContent | null>(null);
   const toastKey = useRef(0);
 
-  const board = loaded && choice !== undefined ? withMyCheer(loaded, Number(slot), choice) : loaded;
+  const board = loaded && choice !== undefined ? withMyCheer(loaded, at, choice) : loaded;
   // 뒤로 가면 모인 화면이 이 모습을 먼저 보인다
   useEffect(() => { if (board && choice !== undefined) void saveCachedBoard(board); }, [board, choice]);
 
   const say = (content: Omit<ToastContent, 'key'>) => setToast({ ...content, key: ++toastKey.current });
-  const cell = board && (own ? myCell(board) : board.cells.find((c) => c.slot === Number(slot) && !c.mine)) || null;
+  const cell = board && (own ? myCell(board) : board.cells.find((c) => isSameCell(c, at) && !c.mine)) || null;
   const visible = cell && !cell.hidden && cell.record ? cell : null;
 
   if (!board || !visible) {
@@ -75,14 +77,21 @@ export default function RunScreen() {
     const mine = ++turn.current;
     setChoice(next);
     try {
-      await sendCheer(id, visible.slot, next);
+      await sendCheer(id, visible, next);
       sent.current = next;
-    } catch {
+    } catch (e) {
       // 그사이 또 눌렀으면 그 결과를 기다린다
       if (mine !== turn.current) return;
       setChoice(sent.current);
+      if (gone(e)) return;
       say({ title: '응원을 보내지 못했어요', icon: 'alert' });
     }
+  };
+  /** 보는 사이 그 친구가 러닝을 내렸다. 새로 받으면 볼 수 없는 러닝이라고 나온다. */
+  const gone = (e: unknown) => {
+    if (!(e instanceof DrawingError) || e.code !== 'NO_CELL') return false;
+    void reload();
+    return true;
   };
   /** 창의 버튼 하나를 처리한다. 실패하면 창을 닫고 이유를 알린다. */
   const act = async (work: () => Promise<void>) => {
@@ -90,18 +99,19 @@ export default function RunScreen() {
     setBusy(true); setProblem('');
     try { await work(); setOpen(null); } catch (e) {
       if (open === 'takeDown') setProblem(errorText(e));
+      else if (gone(e)) setOpen(null);
       else { setOpen(null); say({ title: errorText(e), icon: 'alert' }); }
     } finally { setBusy(false); }
   };
   const hide = () => act(async () => {
-    await hideCell(id, visible.slot);
+    await hideCell(id, visible);
     await saveCachedBoard(withHidden(board, visible.slot));
     setOpen(null);
     router.back();
-    tellBoardChange({ id, type: 'hidden', slot: visible.slot, name });
+    tellBoardChange({ id, type: 'hidden', slot: visible.slot, key: visible.key, name });
   });
   const report = (reason: ReportReason) => act(async () => {
-    await reportCell(id, visible.slot, reason);
+    await reportCell(id, visible, reason);
     say({ title: '신고 접수', message: '운영팀이 확인할게요' });
   });
   const takeDown = () => act(async () => {

@@ -13,15 +13,16 @@ import { NoRuns } from '@/components/no-runs';
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton, CenterDialog, DialogText } from '@/components/sheet';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { useToday } from '@/hooks/use-on-show';
 import { useRunShape, useUploadRuns, type UploadRun } from '@/hooks/use-upload-runs';
 import { apiBase, fetchMe, getSavedToken } from '@/lib/account';
 import { uploadCell } from '@/lib/cell-upload';
 import { saveCachedBoard } from '@/lib/drawing-cache';
 import {
-  DEFAULT_STAT, DrawingError, MAX_CAPTION, MAX_NAME, PHOTO_BACKGROUND, errorText, myCell, presetOf, type BoardView, type CellPreset,
+  DEFAULT_STAT, DrawingError, MAX_CAPTION, MAX_NAME, PHOTO_BACKGROUND, errorText, myCell, presetOf, type BoardView, type CellPreset, type CellView,
 } from '@/lib/drawing';
 import { quailUnlocked } from '@/lib/quail-discovery';
-import { koreaToday, untilText } from '@/lib/runaries';
+import { untilText } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md §5 칸 채우기, §6 칸보다 큰 사진의 보일 부분, §7 칸 바꾸기와 빼기 (다시 꾸미기)
 
@@ -50,7 +51,7 @@ function formOf(board: BoardView): Form {
 export default function PickScreen() {
   const { id, run } = useLocalSearchParams<{ id: string; run?: string }>();
   const { board, runs, error, reload } = useUploadRuns(id);
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
   const insets = useSafeAreaInsets();
   const mine = board ? myCell(board) : null;
   const title = mine ? '다시 꾸미기' : '내 러닝 올리기';
@@ -85,18 +86,19 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
   const [mine] = useState(() => myCell(board));
   const [form, setForm] = useState(() => formOf(board));
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
+  // 처음에 골라진 것도 고른 것으로 둔다. 꾸미는 사이 새 러닝이 들어와도 바뀌지 않는다
+  const [chosen, setChosen] = useState<string | null>(() => firstChoice(runs, firstRun, myCell(board)).key);
   const [play, setPlay] = useState(1);
   const [hint, setHint] = useState(0);
   const [quail, setQuail] = useState(false);
   const [typing, setTyping] = useState<Typing>(null);
   const [notice, setNotice] = useState('');
-  const [upload, setUpload] = useState<{ ratio: number | null } | null>(null);
+  /** saving이면 친구가 보는 모습을 바꾸는 중이라 취소할 수 없다 */
+  const [upload, setUpload] = useState<{ ratio: number | null; saving?: boolean } | null>(null);
   const [failed, setFailed] = useState<{ text: string; again: boolean } | null>(null);
   const stop = useRef<AbortController | null>(null);
 
-  const byKey = (key: string | null | undefined) => runs.find((r) => r.key === key);
-  const selected = byKey(chosen) ?? byKey(firstRun) ?? runs.find((r) => r.startedAt === mine?.record?.startedAt) ?? runs[0];
+  const selected = runs.find((r) => r.key === chosen) ?? firstChoice(runs, firstRun, mine);
   const shape = useRunShape(selected);
   const set = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
@@ -149,7 +151,8 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
     setUpload({ ratio: null });
     try {
       const done = await uploadCell({
-        id: board.id, mine, photo: file, signal: abort.signal, onProgress: (ratio) => setUpload((u) => u && { ratio }),
+        id: board.id, photo: file, signal: abort.signal, onProgress: (ratio) => setUpload((u) => u && { ratio }),
+        onSaving: () => setUpload((u) => u && { ...u, saving: true }),
         body: {
           name, caption: form.caption.trim(), background: form.background, ...(own ? { cropX: form.crop.x, cropY: form.crop.y } : {}),
           routeScale: form.routeScale, showTime: form.showTime, showPace: form.showPace, routeStyle: form.preset,
@@ -164,6 +167,7 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
       if (abort.signal.aborted) return;
       // 서버가 거절한 것은 다시 눌러도 같다. 연결 문제만 다시 올리게 한다
       const refused = e instanceof DrawingError && e.status >= 400 && e.status < 500;
+      if (e instanceof DrawingError && e.code === 'PHOTO_GONE') setPhoto(null);
       setFailed(refused ? { text: errorText(e), again: false } : { text: '연결을 확인해 주세요. 꾸민 것은 그대로 있어요.', again: true });
     }
   };
@@ -212,7 +216,7 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
           {upload ? (
             <>
               <UploadBar ratio={upload.ratio} />
-              <BigButton title="올리기 취소" tone="text" onPress={() => stop.current?.abort()} />
+              <BigButton title="올리기 취소" tone="text" disabled={upload.saving} onPress={() => stop.current?.abort()} />
             </>
           ) : <BigButton title="올리기" disabled={!shape.points} onPress={() => void submit()} />}
         </View>
@@ -226,6 +230,10 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
   );
 }
 const NO_POINTS: never[] = [];
+
+/** 처음에 골라 둘 러닝: 러닝 기록에서 넘어온 것, 이미 올린 것, 가장 최근 것 */
+const firstChoice = (runs: UploadRun[], firstRun: string | undefined, mine: CellView | null) =>
+  runs.find((r) => r.key === firstRun) ?? runs.find((r) => r.startedAt === mine?.record?.startedAt) ?? runs[0];
 
 /** 사진은 올린 만큼 차오른다. 아직 얼마나 올렸는지 모르거나 사진이 없으면 숫자를 보이지 않는다. */
 function UploadBar({ ratio }: { ratio: number | null }) {

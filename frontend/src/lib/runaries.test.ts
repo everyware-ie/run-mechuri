@@ -204,6 +204,16 @@ describe('보관함 목록 (FRD §1)', () => {
     // 뒤가 없다고 하면 받은 것이 전부다
     expect(mergeFirstPage(now, { ...fresh, next: null }).ended).toHaveLength(3);
   });
+  it('그사이 긴 것이 끝났으면 받아 둔 뒤쪽을 버리고 첫 묶음 끝부터 다시 받는다', () => {
+    const long = board('long', { startDate: '2026-10-01' });
+    const [d, c, b] = ['2026-12-20', '2026-12-13', '2026-09-06'].map((startDate) => board(startDate, { startDate }));
+    const now = { ongoing: [long], ended: [d, c, b], next: null };
+    const fresh = { ongoing: [], ended: [d, c], next: 'c' };
+    expect(mergeFirstPage(now, fresh)).toBe(fresh);
+    // 첫 묶음 안으로 들어온 것은 이미 보이므로 뒤쪽을 그대로 둔다
+    expect(mergeFirstPage({ ...now, ongoing: [board('short', { startDate: '2026-12-21' })] }, fresh).ended).toHaveLength(3);
+    expect(mergeFirstPage(now, { ...fresh, ongoing: [long] }).ended).toHaveLength(3);
+  });
   it('아침에 뛴 기록이 전날로 보이지 않게 기기 날짜로 본다', () => {
     const d = new Date(2026, 11, 26, 6, 30);
     expect(runDay(d.toISOString())).toBe('2026-12-26');

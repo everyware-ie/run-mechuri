@@ -10,6 +10,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: async (k: string) => { mockStore.delete(k); },
 }));
 jest.mock('@/lib/results-store', () => ({ deleteResult: (id: string) => mockDeleteResult(id) }));
+let mockToken: string | null = 'A';
+jest.mock('@/lib/account', () => ({ getSavedToken: async () => mockToken }));
+jest.mock('@/lib/drawing-cache', () => ({ ownerOf: (t: string) => t }));
 jest.mock('@/lib/drawing', () => {
   class DrawingError extends Error {
     code: string;
@@ -26,7 +29,7 @@ let m: typeof Module;
 const error = (code: string) => new (jest.requireMock('@/lib/drawing').DrawingError)(code);
 
 beforeEach(() => {
-  jest.resetModules(); mockStore.clear();
+  jest.resetModules(); mockStore.clear(); mockToken = 'A';
   mockDeleteResult.mockReset().mockResolvedValue(undefined);
   mockRemoveFromList.mockReset().mockResolvedValue(undefined);
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -104,4 +107,39 @@ it('지운 것에 초대로 다시 들어가면 목록에 다시 보이고 지�
   await m.commitDelete();
   expect(mockRemoveFromList).not.toHaveBeenCalled();
   expect(mockDeleteResult).toHaveBeenCalledWith('1');
+});
+
+it('삭제하고 바로 꺼진 뒤 다른 계정으로 들어와도, 처음 계정으로 돌아오면 지운다', async () => {
+  mockStore.set(KEY, JSON.stringify([{ ...b('2'), owner: 'A' }, v('1')]));
+  mockToken = 'B';
+  await m.finishStoredDeletes();
+  expect(mockDeleteResult).toHaveBeenCalledWith('1');
+  expect(mockRemoveFromList).not.toHaveBeenCalled();
+  expect(m.deleteState().gone.has('board:2')).toBe(false);
+  m.requestDelete([b('9')]);
+  await m.commitDelete();
+  expect(JSON.parse(mockStore.get(KEY)!)).toEqual([{ ...b('2'), owner: 'A' }]);
+  mockToken = 'A';
+  await m.finishStoredDeletes();
+  expect(mockRemoveFromList).toHaveBeenLastCalledWith('2');
+  expect(mockStore.has(KEY)).toBe(false);
+});
+
+it('로그아웃하면 기다리던 삭제를 그 계정으로 보내고, 다음 계정의 목록에서는 빼지 않는다', async () => {
+  m.requestDelete([b('2'), v('1')]);
+  await m.leaveDeletes();
+  expect(mockRemoveFromList).toHaveBeenCalledWith('2');
+  expect([...m.deleteState().gone]).toEqual(['video:1']);
+  expect(mockStore.has(KEY)).toBe(false);
+});
+
+it('로그아웃할 때 연결이 없으면 적어 두었다가 다시 로그인했을 때 지운다', async () => {
+  mockRemoveFromList.mockRejectedValueOnce(new Error('offline'));
+  m.requestDelete([b('2')]);
+  await m.leaveDeletes();
+  expect(m.deleteState().failed).toBeNull();
+  expect(JSON.parse(mockStore.get(KEY)!)).toEqual([{ ...b('2'), owner: 'A' }]);
+  await m.finishStoredDeletes();
+  expect(mockRemoveFromList).toHaveBeenCalledTimes(2);
+  expect(mockStore.has(KEY)).toBe(false);
 });

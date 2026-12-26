@@ -105,6 +105,17 @@ it('로그인하는 사이 끝났으면 함께하지 않고 끝난 초대를 보
   expect(texts()).toContain('끝난 초대예요');
 });
 
+it('로그인하고 돌아와 초대를 못 불러오면 기억을 바로 지워 홈이 다시 열지 않고, 다시 시도하면 이어서 함께한다', async () => {
+  mockToken = 'tok'; mockPending = { id: 'b1', title: '한강 러너들' };
+  mockPreview.mockRejectedValueOnce(new Error('끊김'));
+  await open();
+  expect(mockPending).toBeNull();
+  expect(mockJoin).not.toHaveBeenCalled();
+  await press('다시 시도');
+  expect(mockJoin).toHaveBeenCalledWith('b1');
+  expect(mockRouter.replace).toHaveBeenCalledWith('/drawing/b1');
+});
+
 it('누르는 순간 자리가 찼으면 자리가 찼다고 보인다', async () => {
   mockToken = 'tok';
   const { DrawingError } = jest.requireMock('@/lib/drawing');

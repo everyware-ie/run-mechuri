@@ -8,7 +8,7 @@ import type { BoardView, CellView, Cheer } from './drawing';
 
 // FRD: group-drawing §7 내 러닝, §10 신고·숨기기, §15 응원
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
-let mockParams = { id: 'b1', slot: '1' };
+let mockParams: { id: string; slot: string; cell?: string } = { id: 'b1', slot: '1' };
 jest.mock('expo-router', () => ({
   get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
   useFocusEffect: (callback: () => void | (() => void)) => {
@@ -36,7 +36,7 @@ jest.mock('@/lib/drawing', () => ({
 const { DrawingError } = jest.requireActual<typeof import('./drawing')>('./drawing');
 const { BottomToast } = jest.requireMock('@/components/toast');
 const cheer = (name: string, kind: Cheer['kind'] = 'COOL'): Cheer => ({ name, kind, mine: false });
-const cell = (slot: number, over: Partial<CellView> = {}) => ({ slot, mine: false, hidden: false, name: '민준', record: { startedAt: slot }, cheers: [], ...over }) as unknown as CellView;
+const cell = (slot: number, over: Partial<CellView> = {}) => ({ slot, key: `${slot}0`, mine: false, hidden: false, name: '민준', record: { startedAt: slot }, cheers: [], ...over }) as unknown as CellView;
 const board = (cells: CellView[], over: Partial<BoardView> = {}) => ({ id: 'b1', closed: false, filled: cells.length, cells, ...over }) as unknown as BoardView;
 let renderer: ReactTestRenderer;
 const open = async () => { await act(async () => { renderer = create(<RunScreen />); }); };
@@ -53,7 +53,7 @@ const selected = () => renderer.root.findAll((n) => typeof n.type === 'string' &
 const toast = () => renderer.root.findByType(BottomToast).props.toast;
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockParams = { id: 'b1', slot: '1' };
+  jest.clearAllMocks(); mockParams = { id: 'b1', slot: '1', cell: '10' };
   mockApi.getBoard.mockResolvedValue(board([cell(1), cell(2, { mine: true, name: '서연' })]));
   mockApi.seeCheers.mockResolvedValue(board([cell(1), cell(2, { mine: true, name: '서연', cheers: [cheer('민준'), cheer('하늘', 'WELL_DONE')] })]));
   for (const f of [mockApi.putCheer, mockApi.dropCheer, mockApi.hideCell, mockApi.reportCell, mockApi.removeCell]) f.mockReset().mockResolvedValue(undefined);
@@ -75,7 +75,7 @@ it('친구 러닝에서 응원을 누르면 바로 보이고, 바꾸고, 같은 
   await press('같이 뛰어요', true);
   expect(selected()).toEqual([]);
   expect(mockApi.putCheer.mock.calls.map((c) => c[2])).toEqual(['COOL', 'TOGETHER']);
-  expect(mockApi.dropCheer).toHaveBeenCalledWith('b1', 1);
+  expect(mockApi.dropCheer).toHaveBeenCalledWith('b1', expect.objectContaining({ slot: 1, key: '10' }));
   // 뒤로 가면 모인 화면이 이 모습을 먼저 보인다
   expect(mockSave).toHaveBeenLastCalledWith(expect.objectContaining({ cells: expect.arrayContaining([expect.objectContaining({ slot: 1, cheers: [] })]) }));
 });
@@ -96,6 +96,16 @@ it('처음 누른 것이 실패하면 아무것도 안 누른 모습으로 돌�
   expect(selected()).toEqual([]);
 });
 
+it('보는 사이 친구가 내리고 다른 친구가 올렸으면 그 친구에게 응원하지 않는다', async () => {
+  await open();
+  mockApi.putCheer.mockRejectedValueOnce(new DrawingError('NO_CELL', 404));
+  mockApi.getBoard.mockResolvedValue(board([cell(1, { key: '99', name: '서연' })]));
+  await press('멋져요');
+  expect(texts()).toContain('지금은 볼 수 없는 러닝이에요');
+  expect(texts()).not.toContain('응원을 보내지 못했어요');
+  expect(mockSave).toHaveBeenLastCalledWith(expect.objectContaining({ cells: [expect.objectContaining({ key: '99', cheers: [] })] }));
+});
+
 it('응원은 셋까지 보이고 누르면 모두 펼친다', async () => {
   mockApi.getBoard.mockResolvedValue(board([cell(1, { cheers: ['가람', '나래', '다온', '라희', '마루'].map((n) => cheer(n)) })]));
   await open();
@@ -111,9 +121,9 @@ it('숨기면 모인 화면으로 돌아가고, 그 사람을 숨겼다고 알�
   const stop = onBoardChange(heard);
   await open();
   await press('⋯'); await press('이 친구의 러닝 숨기기');
-  expect(mockApi.hideCell).toHaveBeenCalledWith('b1', 1);
+  expect(mockApi.hideCell).toHaveBeenCalledWith('b1', expect.objectContaining({ slot: 1, key: '10' }));
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
-  expect(heard).toHaveBeenCalledWith({ id: 'b1', type: 'hidden', slot: 1, name: '민준' });
+  expect(heard).toHaveBeenCalledWith({ id: 'b1', type: 'hidden', slot: 1, key: '10', name: '민준' });
   stop();
 });
 
@@ -122,7 +132,7 @@ it('신고는 사유를 고르면 접수된다', async () => {
   await press('⋯'); await press('신고하기');
   expect(texts()).toContain('신고 사유');
   await press('괴롭힘이나 혐오');
-  expect(mockApi.reportCell).toHaveBeenCalledWith('b1', 1, 'HARASSMENT');
+  expect(mockApi.reportCell).toHaveBeenCalledWith('b1', expect.objectContaining({ slot: 1, key: '10' }), 'HARASSMENT');
   expect(toast()).toMatchObject({ title: '신고 접수', message: '운영팀이 확인할게요' });
 });
 

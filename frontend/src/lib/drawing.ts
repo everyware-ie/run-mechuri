@@ -57,7 +57,11 @@ export type CellView = {
   routeStyle: string | null;
   /** 받은 응원. 새것이 앞이다. 예전에 저장한 응답에는 없다 */
   cheers?: Cheer[] | null;
+  /** 이 칸이 그대로인지 보는 값. 칸 번호는 내린 뒤 다음 사람이 받는다. 예전에 저장한 응답에는 없다 */
+  key?: string | null;
 };
+/** 응원, 숨기기, 신고를 할 칸. 보는 사이 주인이 바뀌었으면 서버가 거절한다 */
+export type CellAt = Pick<CellView, 'slot' | 'key'>;
 export type CheerKind = 'WELL_DONE' | 'COOL' | 'TOGETHER';
 export type Cheer = { name: string; kind: CheerKind; mine: boolean };
 /** 함께하지만 아직 안 올린 사람. key는 그날의 문구를 고를 때 쓴다. */
@@ -81,6 +85,10 @@ export type BoardView = Period & {
   myKey: string | null;
   /** 같은 친구들과 한 번 더 시작한 것. 내가 들어 있을 때만 온다 */
   nextBoardId: string | null;
+  /** 만든 사람이 정한 이름. name은 나만 보는 이름일 수 있어 친구에게 보일 때는 이것을 쓴다 */
+  firstName?: string | null;
+  /** 한 번 더 시작하면 바로 들어갈 친구들. 끝났고 아직 이어지지 않았을 때만 온다 */
+  againWith?: string[] | null;
 };
 /** 진행 중인 것은 첫 묶음에만 온다. next가 있으면 끝난 것이 더 있다. */
 export type BoardPage = { ongoing: BoardSummary[]; ended: BoardSummary[]; next: string | null };
@@ -102,6 +110,8 @@ export type CellRequest = Partial<Omit<StatOptions, 'caption'>> & {
   background: string;
   cropX?: number;
   cropY?: number;
+  /** stagePhoto가 준 값. 없으면 올려 둔 사진을 그대로 쓴다 */
+  photoKey?: string;
   record: CellRecord;
 };
 export type ReportReason = 'INAPPROPRIATE' | 'HARASSMENT' | 'PRIVACY' | 'OTHER';
@@ -132,6 +142,9 @@ const ERROR_TEXT: Record<string, string> = {
   INVALID_NAME: '이름은 1~10자로 적어 주세요',
   INVALID_CAPTION: `한 줄 글은 ${MAX_CAPTION}자까지 적을 수 있어요`,
   INVALID_ROUTE_SCALE: '경로 크기를 다시 골라 주세요',
+  INVALID_PHOTO: '이 사진은 올릴 수 없어요. 다른 사진을 골라 주세요',
+  PHOTO_GONE: '전에 올린 사진이 없어요. 사진을 다시 골라 주세요',
+  NO_CELL: '지금은 볼 수 없는 러닝이에요',
   NOT_MEMBER: '함께하는 친구만 볼 수 있어요. 초대 링크로 들어와 주세요',
   NO_BOARD: '러너리즈를 찾을 수 없어요. 링크를 다시 받아 주세요',
   TIMEOUT: '연결이 늦어지고 있어요. 잠시 뒤 다시 시도해 주세요',
@@ -191,7 +204,7 @@ export async function startAgain(id: string, next: Period & { name: string }): P
 }
 /** 진행 중인 것에서 나간다. 내 러닝과 주고받은 응원도 지워진다. */
 export const leaveBoard = (id: string) => call<void>(`/boards/${id}/membership`, { method: 'DELETE' });
-export const getBoard = (id: string) => call<BoardView>(`/boards/${id}`);
+export const getBoard = (id: string, signal?: AbortSignal) => call<BoardView>(`/boards/${id}`, { signal });
 /** 초대받은 화면. 로그인하지 않아도 볼 수 있다. 로그인했으면 이미 함께하는지도 온다. */
 export async function getPreview(id: string): Promise<Preview> {
   const path = `/boards/${id}/preview`;
@@ -204,41 +217,46 @@ export async function getPreview(id: string): Promise<Preview> {
   }
 }
 export const joinBoard = (id: string) => call<void>(`/boards/${id}/join`, { method: 'POST' });
-export const fillCell = (id: string, slot: number, body: CellRequest, signal?: AbortSignal) =>
-  call<BoardView>(`/boards/${id}/cells/${slot}`, { method: 'PUT', body: json(body), signal });
+export const fillCell = (id: string, slot: number, body: CellRequest) =>
+  call<BoardView>(`/boards/${id}/cells/${slot}`, { method: 'PUT', body: json(body) });
 export const removeCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}`, { method: 'DELETE' });
-export const reportCell = (id: string, slot: number, reason: ReportReason) =>
-  call<void>(`/boards/${id}/cells/${slot}/report`, { method: 'POST', body: json({ reason }) });
-export const hideCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/hide`, { method: 'POST' });
-export const unhideCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/hide`, { method: 'DELETE' });
-export const putCheer = (id: string, slot: number, kind: CheerKind) =>
-  call<void>(`/boards/${id}/cells/${slot}/cheer`, { method: 'PUT', body: json({ kind }) });
-export const dropCheer = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/cheer`, { method: 'DELETE' });
+const cellPath = (id: string, { slot, key }: CellAt, what: string) =>
+  `/boards/${id}/cells/${slot}/${what}${key ? `?cell=${encodeURIComponent(key)}` : ''}`;
+export const reportCell = (id: string, cell: CellAt, reason: ReportReason) =>
+  call<void>(cellPath(id, cell, 'report'), { method: 'POST', body: json({ reason }) });
+export const hideCell = (id: string, cell: CellAt) => call<void>(cellPath(id, cell, 'hide'), { method: 'POST' });
+export const unhideCell = (id: string, cell: CellAt) => call<void>(cellPath(id, cell, 'hide'), { method: 'DELETE' });
+export const putCheer = (id: string, cell: CellAt, kind: CheerKind) =>
+  call<void>(cellPath(id, cell, 'cheer'), { method: 'PUT', body: json({ kind }) });
+export const dropCheer = (id: string, cell: CellAt) => call<void>(cellPath(id, cell, 'cheer'), { method: 'DELETE' });
 /** 받은 응원을 본 것으로 두고 지금 모습을 받는다. */
 export const seeCheers = (id: string) => call<BoardView>(`/boards/${id}/cheers/seen`, { method: 'POST' });
 
 /** 사진을 올리다 포기하는 시간. 1600px 사진이 느린 연결에서도 끝날 만큼 둔다. */
 const PHOTO_TIMEOUT_MS = 120_000;
-/** 사진을 올린다. 파일은 앱 캐시의 file:// 경로다. 올린 만큼을 알 수 있게 fetch 대신 XMLHttpRequest를 쓴다. */
-export async function uploadCellPhoto(id: string, slot: number, fileUri: string,
-                                      { signal, onProgress }: { signal?: AbortSignal; onProgress?: (ratio: number) => void } = {}): Promise<void> {
+/**
+ * 칸에 쓸 사진을 먼저 올리고 칸을 올릴 때 보낼 값(photoKey)을 받는다. 칸을 올리기 전에는 아무에게도 보이지 않는다.
+ * 파일은 앱 캐시의 file:// 경로다. 올린 만큼을 알 수 있게 fetch 대신 XMLHttpRequest를 쓴다.
+ */
+export async function stagePhoto(id: string, fileUri: string,
+                                 { signal, onProgress }: { signal?: AbortSignal; onProgress?: (ratio: number) => void } = {}): Promise<string> {
   const token = await getSavedToken();
   if (!token) throw new DrawingError('NO_LOGIN', 401);
   if (signal?.aborted) throw new DrawingError('CANCELLED', 0);
   const xhr = new XMLHttpRequest();
   const stop = () => xhr.abort();
   try {
-    await new Promise<void>((resolve, reject) => {
-      xhr.open('PUT', `${apiBase}/boards/${id}/cells/${slot}/photo`);
+    return await new Promise<string>((resolve, reject) => {
+      xhr.open('POST', `${apiBase}/boards/${id}/photos`);
       xhr.setRequestHeader('Authorization', `Bearer ${token}`);
       xhr.setRequestHeader('Content-Type', 'image/jpeg');
       xhr.timeout = PHOTO_TIMEOUT_MS;
       xhr.upload.onprogress = (e) => { if (e.total > 0) onProgress?.(Math.min(1, e.loaded / e.total)); };
       xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) return resolve();
-        let code = 'UNKNOWN';
-        try { code = JSON.parse(xhr.responseText).error ?? code; } catch { /* 코드가 없는 응답 */ }
-        reject(new DrawingError(code, xhr.status));
+        let body: { key?: string; error?: string } = {};
+        try { body = JSON.parse(xhr.responseText); } catch { /* 코드가 없는 응답 */ }
+        if (xhr.status >= 200 && xhr.status < 300 && body.key) resolve(body.key);
+        else reject(new DrawingError(body.error ?? 'UNKNOWN', xhr.status));
       };
       xhr.onerror = () => reject(new DrawingError('NETWORK', 0));
       xhr.ontimeout = () => reject(new DrawingError('TIMEOUT', 0));

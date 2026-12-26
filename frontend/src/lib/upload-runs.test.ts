@@ -1,5 +1,5 @@
 import { uploadableBoards } from '@/components/run-uploads';
-import { periodRuns, uploadRuns } from '@/hooks/use-upload-runs';
+import { keepRuns, periodRuns, uploadRuns } from '@/hooks/use-upload-runs';
 import type { BoardView } from '@/lib/drawing';
 import type { BoardSummary } from '@/lib/runaries';
 import type { RunRecord } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
@@ -55,4 +55,12 @@ it('러닝을 마친 뒤에는 내 차례인 것만, 곧 끝나는 것부터 셋
   ];
   const startedAt = Date.parse('2026-12-25T10:00:00+09:00') / 1000;
   expect(uploadableBoards(boards, startedAt, '2026-12-26').map((b) => b.id)).toEqual(['내일', '모레', '늦게']);
+});
+
+it('다시 읽었을 때 건강 앱을 못 읽어도 고를 수 있던 러닝을 빼지 않는다', () => {
+  const before = uploadRuns([run('b', '2026-12-26T01:00:00Z'), run('a', '2026-12-25T01:00:00Z')], boardWith(null));
+  expect(keepRuns(before, [])).toEqual(before);
+  const added = uploadRuns([run('c', '2026-12-26T09:00:00Z'), run('a', '2026-12-25T01:00:00Z')], boardWith(null));
+  expect(keepRuns(before, added).map((r) => r.key)).toEqual(['c', 'b', 'a']);
+  expect(keepRuns(before, before)).toBe(before);
 });

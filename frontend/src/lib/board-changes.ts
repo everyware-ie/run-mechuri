@@ -7,7 +7,7 @@ export type BoardChange = { id: string } & (
   | { type: 'left' }
   /** 알림이 왔다. 새로 받아서 보인다 */
   | { type: 'news' }
-  | { type: 'hidden'; slot: number; name: string }
+  | { type: 'hidden'; slot: number; key?: string | null; name: string }
 );
 
 const listeners = new Set<(change: BoardChange) => void>();

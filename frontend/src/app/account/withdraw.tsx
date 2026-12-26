@@ -10,6 +10,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { forgetSession, getSavedToken, withdraw, type Me } from '@/lib/account';
 import { clearUploadedMarks, stopBackup } from '@/lib/backup';
 import { goToLogin } from '@/lib/navigation';
+import { leaveDeletes } from '@/lib/pending-delete';
 
 // 로그인 FRD §7 탈퇴. 시안 08.
 // 서버의 계정, 닉네임, 백업 기록을 지우고 Apple 토큰 해지 또는 카카오 연결 끊기를 한다. 기기 기록은 남는다.
@@ -24,6 +25,7 @@ export default function WithdrawScreen() {
     busy.current = true; setPending(true);
     try {
       const token = await getSavedToken();
+      await leaveDeletes();
       if (token && (await withdraw(token, provider)) === 'cancelled') return; // Apple 화면에서 취소: 이 화면에 머문다
       await stopBackup();
       await clearUploadedMarks();
