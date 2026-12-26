@@ -152,6 +152,7 @@ DB는 Flyway로 바꾼다(`V4`는 1번, `V5`는 2번). 사진은 운영에서 �
 
 - **경로 선 스타일(2026-12-14).** 서버 `BoardCell.routeStyle`(plain, neon, dash, 옛 행은 plain)와 `INVALID_ROUTE_STYLE` 검사. 앱은 `RouteStroke`(`drawing-board.tsx`)가 스타일별 SVG 선을 그리고 칸 채우기 시트에서 고른다. 영상은 `BoardClipCell.style`을 받아 `BoardClip.swift strokeRoute`가 같은 굵기·색으로 그린다. 기존 프리셋(불빛 러너 등)은 쓰지 않는다
 
+- **내린 칸의 경로가 DB에 남던 문제(2026-12-26).** `board_cell.record`는 Postgres에서 `oid`라 내용이 큰 객체(large object)에 따로 있다. 칸을 내리거나, 바꾸거나, 탈퇴해도 행만 지워지고 경로는 DB에 남았다. API로는 볼 수 없었다. `V4`가 이미 남은 것을 지우고, DB 트리거가 앞으로 함께 지운다. 테스트는 H2라 이 문제를 잡지 못한다. 버리는 Postgres에서 내리기, 다시 올리기, 탈퇴를 확인했다
 - **보관함 카드 목록(2026-12-14).** 카드(`drawing-entry.tsx`)는 정렬한 함께 그리기 2개까지만 `DrawingBoardRow`로 보이고, 3개 이상이면 `전체 보기 (N)`로 `drawing/list`(이번 주 함께 그리기 전체, 세로 스크롤)에 보낸다. 정렬과 행의 글은 `drawing.ts`의 `sortBoards`, `boardTitle`, `boardDots`, `boardSummary`, `boardAction`이 정하고 단위 테스트가 있다. 서버 목록(`/boards/current`)은 이번 주 함께 그리기 전체를 주고 정렬은 앱이 한다. 지난 주 함께 그리기와 `같은 멤버로 다시 만들기`는 서버에 지난 함께 그리기를 주는 길이 없어 후속이다. 시뮬레이터에서 함께 그리기 6개로 확인했다
 
 - **운영 서버 응답이 느리다(2026-12-16).** 1.1.0 출시 뒤 Cloud Run + Neon 운영 서버에서 함께 그리기 목록이 늦게 떠 이상하게 보였다. 운영 로그(12/12~12/16, 요청 376건)로 쟀다
