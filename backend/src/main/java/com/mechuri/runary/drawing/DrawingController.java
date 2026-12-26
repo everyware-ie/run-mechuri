@@ -1,5 +1,6 @@
 package com.mechuri.runary.drawing;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -15,8 +16,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.mechuri.runary.drawing.DrawingService.Again;
+import com.mechuri.runary.drawing.DrawingService.BoardPage;
 import com.mechuri.runary.drawing.DrawingService.BoardView;
 import com.mechuri.runary.drawing.DrawingService.CellRequest;
 import com.mechuri.runary.drawing.DrawingService.Photo;
@@ -26,7 +30,10 @@ import com.mechuri.runary.drawing.DrawingService.Preview;
 @RestController
 class DrawingController {
 
-    record CreateRequest(Board.Layout layout) {}
+    /** 이름과 기간은 비울 수 있다. 이미 나간 앱은 layout만 보내고, 이때는 이번 주가 된다. */
+    record CreateRequest(Board.Layout layout, String name, LocalDate startDate, LocalDate endDate) {}
+    record AgainRequest(String name, LocalDate startDate, LocalDate endDate) {}
+    record NameRequest(String name) {}
     record ReportRequest(String reason) {}
 
     private final DrawingService service;
@@ -41,7 +48,7 @@ class DrawingController {
 
     @PostMapping("/boards")
     ResponseEntity<BoardView> create(@AuthenticationPrincipal Jwt jwt, @RequestBody CreateRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(me(jwt), request.layout()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(me(jwt), request.layout(), request.name(), request.startDate(), request.endDate()));
     }
 
     @GetMapping("/boards/current")
@@ -49,15 +56,50 @@ class DrawingController {
         return service.mineThisWeek(me(jwt));
     }
 
+    /** 보관함. before가 없으면 진행 중인 것과 끝난 것의 첫 묶음, 있으면 끝난 것의 다음 묶음이다. */
+    @GetMapping("/boards/mine")
+    BoardPage mine(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String before,
+                   @RequestParam(defaultValue = "30") int limit) {
+        return service.mine(me(jwt), before, limit);
+    }
+
+    /** 초대받은 화면. 로그인하지 않아도 볼 수 있다(SecurityConfig, FRD §3). */
     @GetMapping("/boards/{id}/preview")
     Preview preview(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
-        return service.preview(me(jwt), id);
+        return service.preview(jwt == null ? null : me(jwt), id);
     }
 
     @PostMapping("/boards/{id}/join")
     ResponseEntity<Void> join(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         service.join(me(jwt), id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** 내가 볼 이름을 바꾼다. 비우면 처음 이름으로 돌아간다. */
+    @PutMapping("/boards/{id}/name")
+    BoardView rename(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody NameRequest request) {
+        return service.rename(me(jwt), id, request.name());
+    }
+
+    /** 진행 중인 것에서 나간다(FRD §7). */
+    @DeleteMapping("/boards/{id}/membership")
+    ResponseEntity<Void> leave(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        service.leave(me(jwt), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 끝난 것을 내 목록에서만 지운다(FRD §1). */
+    @DeleteMapping("/boards/{id}/listing")
+    ResponseEntity<Void> removeFromList(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        service.removeFromList(me(jwt), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 같은 친구들과 한 번 더(FRD §8). 누가 먼저 시작했으면 그것을 200으로 돌려준다. */
+    @PostMapping("/boards/{id}/again")
+    ResponseEntity<BoardView> again(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody AgainRequest request) {
+        Again again = service.again(me(jwt), id, request.name(), request.startDate(), request.endDate());
+        return ResponseEntity.status(again.created() ? HttpStatus.CREATED : HttpStatus.OK).body(again.board());
     }
 
     @GetMapping("/boards/{id}")

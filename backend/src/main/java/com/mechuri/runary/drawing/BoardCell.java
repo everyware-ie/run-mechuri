@@ -53,13 +53,16 @@ class BoardCell {
     // 시간과 페이스 표시(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
     private Boolean showTime;
     private Boolean showPace;
-    // 경로 선 스타일(FRD §5). 옛 행은 비어 있을 수 있어 읽을 때 기본값으로 채운다
-    @Column(length = 10)
+    // 경로 프리셋 id(FRD §5). 옛 선 모양(plain, neon, dash)도 그대로 두고 앱이 읽을 때 맞춘다
+    @Column(length = 20)
     private String routeStyle;
 
     @Lob
     @Column(nullable = false)
     private String record;
+
+    // 경로에서 위치를 뺐는지(FRD §5 올리는 경로). 이전 서버가 넣은 행은 비어 있다
+    private Boolean shapeOnly;
 
     @Column(nullable = false)
     private Instant updatedAt;
@@ -84,7 +87,7 @@ class BoardCell {
         this.background = background;
         this.cropX = cropX;
         this.cropY = cropY;
-        this.record = record;
+        setRecord(record, true);
         this.updatedAt = Instant.now();
     }
 
@@ -98,6 +101,11 @@ class BoardCell {
     String getPhotoFile() { return photoFile; }
     void setPhotoFile(String photoFile) { this.photoFile = photoFile; }
     String getRecord() { return record; }
+    void setRecord(String record, boolean shapeOnly) {
+        this.record = record;
+        this.shapeOnly = shapeOnly;
+    }
+    boolean isShapeOnly() { return shapeOnly != null && shapeOnly; }
     String getCaption() { return caption; }
     double getRouteScale() { return routeScale == null ? DrawingService.DEFAULT_ROUTE_SCALE : routeScale; }
     boolean isShowTime() { return showTime == null || showTime; }

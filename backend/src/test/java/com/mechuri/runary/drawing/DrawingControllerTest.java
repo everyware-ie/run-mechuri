@@ -274,7 +274,7 @@ class DrawingControllerTest {
         String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
-        b.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14));
+        b.setPeriod(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(14), Board.sundayOf(LocalDate.now(Board.KST)).minusDays(8));
         boards.save(b);
         mvc.perform(get("/boards/" + board).header("Authorization", bearer(a)))
                 .andExpect(jsonPath("$.closed").value(true));
@@ -363,7 +363,7 @@ class DrawingControllerTest {
         String board = newBoard(a, "ROWS_4");
         fill(a, board, 0, cell("지응", "default-1")).andExpect(status().isOk());
         Board b = boards.findById(board).orElseThrow();
-        b.setWeekStart(b.getWeekStart().minusYears(1));
+        b.setPeriod(b.getStartDate().minusYears(1), b.getEndDate().minusYears(1));
         boards.save(b);
 
         service.purgeAbandoned();
@@ -402,7 +402,7 @@ class DrawingControllerTest {
         String second = newBoard(a, "ROWS_4");
         String lastWeek = newBoard(a, "ROWS_4");
         Board old = boards.findById(lastWeek).orElseThrow();
-        old.setWeekStart(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(7));
+        old.setPeriod(Board.sundayOf(LocalDate.now(Board.KST)).minusDays(7), Board.sundayOf(LocalDate.now(Board.KST)).minusDays(1));
         boards.save(old);
         String othersOnly = newBoard(b, "ROWS_4");
         mvc.perform(post("/boards/" + first + "/cells/0/hide").header("Authorization", bearer(a)))

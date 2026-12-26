@@ -25,5 +25,6 @@ class AccountHide {
         this.hiddenAccountId = hiddenAccountId;
     }
 
+    Long getAccountId() { return accountId; }
     Long getHiddenAccountId() { return hiddenAccountId; }
 }
