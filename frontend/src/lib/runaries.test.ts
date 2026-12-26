@@ -1,5 +1,5 @@
 import {
-  addMonths, archiveItems, archiveRows, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, isMyTurn,
+  addMonths, archiveItems, archiveRows, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
   koreaToday, leftText, mergeFirstPage, periodText, quickOf, runDay, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
   type BoardSummary,
 } from './runaries';
@@ -93,6 +93,18 @@ describe('문구 (FRD §14)', () => {
       '러너리즈 초대가 왔어요', '친구들과 뛴 길을 한 장에 모으는 러닝 다이어리', '한강 러너들 · 12월 20일 ~ 26일', '',
       "링크가 안 열리면 이 메시지를 복사해 Runary 보관함의 '복사한 초대 붙여 넣기'를 눌러 주세요.", 'runary://drawing/invite/abc',
     ]);
+  });
+  it('이름이 기간 그대로면 초대 글에 기간을 두 번 쓰지 않는다', () => {
+    const text = inviteMessage({ id: 'abc', name: null, startDate: '2027-01-20', endDate: '2027-01-28' }, TODAY);
+    expect(text.split('\n')[2]).toBe('1월 20일 ~ 28일 러너리즈');
+    expect(inviteMessage({ id: 'abc', name: null, ...thisWeek(TODAY) }, TODAY).split('\n')[2]).toBe('이번 주 러너리즈 · 12월 20일 ~ 26일');
+  });
+  it('초대받은 화면의 상태 글', () => {
+    const b = { startDate: '2026-12-20', endDate: '2026-12-26', filled: 2, closed: false };
+    expect(inviteStatus(b, '2026-12-22')).toBe('2명 올림 · 토요일 밤 12시까지');
+    expect(inviteStatus({ ...b, filled: 0 }, '2026-12-22')).toBe('첫 러닝 기다리는 중 · 토요일 밤 12시까지');
+    expect(inviteStatus(b, '2026-12-19')).toBe('12월 20일 시작');
+    expect(inviteStatus({ ...b, closed: true }, '2026-12-28')).toBe('2명 올림');
   });
   it('로/으로', () => {
     expect(`한강 러너들${directionJosa('한강 러너들')}`).toBe('한강 러너들로');

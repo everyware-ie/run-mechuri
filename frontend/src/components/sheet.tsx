@@ -8,7 +8,10 @@ import { Colors, Fonts, Radius } from '@/constants/theme';
 
 type Props = { visible: boolean; onClose: () => void; children: ReactNode };
 
-/** 아래에서 올라오는 창. overlay는 창 위에 겹쳐 띄우는 것(달력)이고 창의 높이를 바꾸지 않는다. */
+/**
+ * 아래에서 올라오는 창. overlay는 창 위에 겹쳐 띄우는 것(달력)이고 창의 높이를 바꾸지 않는다.
+ * 뒤 화면은 Modal이 이미 가린다. 창에 accessibilityViewIsModal을 주면 겹쳐 띄운 달력과 바깥의 닫기를 VoiceOver가 읽지 못한다.
+ */
 export function BottomSheet({ visible, onClose, children, overlay, onSheetLayout }: Props & {
   overlay?: ReactNode; onSheetLayout?: (e: LayoutChangeEvent) => void;
 }) {
@@ -17,7 +20,7 @@ export function BottomSheet({ visible, onClose, children, overlay, onSheetLayout
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.bottom}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
-        <View onLayout={onSheetLayout} accessibilityViewIsModal style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) + 4 }]}>
+        <View onLayout={onSheetLayout} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) + 4 }]}>
           {children}
         </View>
         {overlay}
@@ -32,7 +35,7 @@ export function CenterDialog({ visible, onClose, title, children }: Props & { ti
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.center}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
-        <View accessibilityViewIsModal style={styles.dialog}>
+        <View style={styles.dialog}>
           <Text style={styles.dialogTitle}>{title}</Text>
           {children}
         </View>

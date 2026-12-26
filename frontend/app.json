@@ -33,6 +33,12 @@
             "CFBundleURLSchemes": [
               "fb1057312323881185"
             ]
+          },
+          {
+            "CFBundleURLSchemes": [
+              "runary",
+              "frontend"
+            ]
           }
         ],
         "BGTaskSchedulerPermittedIdentifiers": [

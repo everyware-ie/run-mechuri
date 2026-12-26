@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Alert, AppState, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StartupLoading } from '@/components/startup-loading';
 import { ArchiveTile } from '@/components/archive-tile';
@@ -55,9 +55,14 @@ export default function HomeScreen() {
   const { setSelecting } = useHomeTabs();
   const [results, setResults] = useState<SavedResult[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [checkedConnection, setCheckedConnection] = useState(false);
+  // 방금 로그인하고 온 홈은 다시 확인하지 않는다. 시작 화면이 한 번 더 보이지 않는다
+  const [checkedConnection, setCheckedConnection] = useState(() => isLoggedIn());
   const { loadDraft } = useCreationFlow();
-  const [token, setToken] = useState<string | null>(null);
+  /** 결과물을 한 번이라도 읽었는지. 읽기 전에는 `아직 만든 결과물이 없어요`를 보이지 않는다 */
+  const [resultsRead, setResultsRead] = useState(false);
+  /** 아직 읽지 않았으면 undefined */
+  const [savedToken, setToken] = useState<string | null | undefined>(undefined);
+  const token = savedToken ?? null;
   const [seen, setSeen] = useState<ReadonlySet<string>>(NONE);
   const [today, setToday] = useState(() => koreaToday());
   const [tab, setTab] = useState<ArchiveTab>('all');
@@ -107,7 +112,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
-      listResults().then(value => { if (alive) setResults(value); });
+      listResults().then(value => { if (alive) { setResults(value); setResultsRead(true); } });
       getDraft().then(value => { if (alive) setDraft(value); });
       getSavedToken().then(value => { if (alive) setToken(isLoggedIn() ? value : null); });
       seenBoards().then(value => { if (alive) setSeen(value); });
@@ -152,7 +157,8 @@ export default function HomeScreen() {
   const items = archiveItems({ videos, boards, tab: tabNow, more: more && !boardsError && !moreFailed });
   const rows: Row[] = [
     { type: 'tabs' },
-    ...(boardsError || moreFailed ? [{ type: 'notice' } as const] : []),
+    // 처음부터 받지 못한 것은 위의 카드가 이미 알리고 있다
+    ...(moreFailed && !boardsError ? [{ type: 'notice' } as const] : []),
     ...archiveRows(items, more),
     ...(items.length > 0 ? [{ type: 'end' } as const] : []),
   ];
@@ -255,6 +261,7 @@ export default function HomeScreen() {
   const renderRow = ({ item: row }: { item: Row }) => {
     switch (row.type) {
       case 'tabs':
+        if (!resultsRead) return <View />;
         return items.length === 0 && !showTabs ? <View style={styles.empty}>
           <Text style={styles.emptyTitle}>아직 만든 결과물이 없어요</Text>
           <Text style={styles.emptySub}>러닝 기록을 가져오거나 샘플로 먼저 만들어 보세요.</Text>
@@ -282,7 +289,7 @@ export default function HomeScreen() {
         return (
           <View style={styles.notice} accessibilityRole="alert">
             <Text style={styles.noticeText}>러너리즈를 불러오지 못했어요</Text>
-            <Pressable onPress={boardsError ? mine.reload : mine.loadMore} accessibilityRole="button" hitSlop={12}>
+            <Pressable onPress={mine.loadMore} accessibilityRole="button" hitSlop={12}>
               <Text style={styles.noticeRetry}>다시 시도</Text>
             </Pressable>
           </View>
@@ -314,7 +321,8 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.safeArea}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {/* SafeAreaView는 한 박자 늦게 여백을 잡아 제목이 상태 표시줄과 겹쳐 보인다 */}
+      <View style={[styles.safeArea, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }]}>
         <FlatList
           data={rows}
           keyExtractor={(row) => ('key' in row ? `${row.type}:${row.key}` : row.type)}
@@ -344,7 +352,7 @@ export default function HomeScreen() {
               </View>
 
               {accountEnabled && (
-                <RunariesCard boards={loggedIn ? (page ? ongoing : null) : NO_BOARDS} hasAny={ongoing.length > 0 || boards.length > 0}
+                <RunariesCard boards={loggedIn || savedToken === undefined ? (page ? ongoing : null) : NO_BOARDS} hasAny={ongoing.length > 0 || boards.length > 0}
                   today={today} token={token} slow={mine.slow} error={boardsError} onRetry={mine.reload}
                   onNew={() => withLogin(() => setCreating(true))} onPaste={() => { void paste(); }}
                   onOpen={(id) => router.push(`/drawing/${id}`)} onUpload={upload} />
@@ -366,7 +374,7 @@ export default function HomeScreen() {
             </View>
           }
         />
-      </SafeAreaView>
+      </View>
 
       {/* 하단 탭과 같은 높이라 화면이 움직이지 않는다 */}
       {selected && (

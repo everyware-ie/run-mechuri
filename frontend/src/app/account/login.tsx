@@ -14,7 +14,8 @@ import {
   type ProviderCredential,
 } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
-import { goAfterLogin, goBackOrHome, goHome } from '@/lib/navigation';
+import { goAfterLogin } from '@/lib/after-login';
+import { goBackOrHome, startFromHome } from '@/lib/navigation';
 import { getPendingInvite, type PendingInvite } from '@/lib/pending-invite';
 import { directionJosa } from '@/lib/runaries';
 
@@ -107,7 +108,7 @@ export default function LoginScreen() {
               <Text style={styles.retryText}>다시 시도</Text>
             </Pressable>
             {/* 네트워크가 없거나 서버가 응답하지 않아도 앱은 쓸 수 있어야 한다. 다음에 앱을 열 때 다시 묻는다(로그인 FRD §2) */}
-            <Pressable onPress={() => { skipLoginThisLaunch(); goHome(); }} accessibilityRole="button"
+            <Pressable onPress={() => { skipLoginThisLaunch(); startFromHome(); }} accessibilityRole="button"
               style={({ pressed }) => [styles.later, pressed && styles.pressed]}>
               <Text style={styles.laterText}>나중에 하기</Text>
             </Pressable>

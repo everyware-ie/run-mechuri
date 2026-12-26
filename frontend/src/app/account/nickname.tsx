@@ -9,7 +9,8 @@ import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts } from '@/constants/theme';
 import { completeLogin, getPendingToken, getSavedToken, saveNickname, setPendingToken } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
-import { goAfterLogin, goBackOrHome } from '@/lib/navigation';
+import { goAfterLogin } from '@/lib/after-login';
+import { goBackOrHome } from '@/lib/navigation';
 import {
   lowercaseNickname, nicknameError, nicknameLength, NICKNAME_MAX, NICKNAME_MESSAGES, type NicknameError,
 } from '@/lib/nickname';

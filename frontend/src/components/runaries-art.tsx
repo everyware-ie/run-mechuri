@@ -53,13 +53,17 @@ function LetterRow({ word, background, neon, width, height }: Sample & Size) {
 }
 
 /** 글자 모양으로 달린 샘플 그림. gap이 크면 줄마다 따로 떨어진 카드로 보인다. */
-export function SampleArt({ rows, width, height, gap = 1, radius = 12, dimmed }: Size & {
+export function SampleArt({ rows, width, height, gap = 1, radius = 12, dimmed, decorative }: Size & {
   rows: Sample[]; gap?: number; radius?: number; dimmed?: boolean;
+  /** 옆의 글이 같은 뜻을 말할 때. 화면을 읽어 주는 기능이 건너뛴다 */
+  decorative?: boolean;
 }) {
   const rowHeight = (height - gap * (rows.length - 1)) / rows.length;
   const apart = gap > 4;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={`${rows.map((r) => r.word).join(' ')} 모양으로 달린 경로`}
+    <View {...(decorative ? { accessible: false, accessibilityElementsHidden: true } : {
+      accessible: true, accessibilityRole: 'image' as const, accessibilityLabel: `${rows.map((r) => r.word).join(' ')} 모양으로 달린 경로`,
+    })}
       style={{ width, height, gap, borderRadius: apart ? 0 : radius, overflow: 'hidden', opacity: dimmed ? 0.45 : 1 }}>
       {rows.map((r) => (
         <View key={r.word} style={{ width, height: rowHeight, overflow: 'hidden', borderRadius: apart ? radius : 0, backgroundColor: Colors.bg }}>
@@ -72,7 +76,7 @@ export function SampleArt({ rows, width, height, gap = 1, radius = 12, dimmed }:
 
 /** 올린 러닝을 쌓은 작은 그림. 여섯 개부터는 완성된 한 장처럼 두 줄로 놓는다. 아무도 안 올렸으면 R, U, N이다. */
 export function ThumbStack({ thumbs, width, height, radius = 12, token }: Size & { thumbs: Thumb[]; radius?: number; token: string | null }) {
-  if (thumbs.length === 0) return <SampleArt rows={RUN_SAMPLE} width={width} height={height} radius={radius} />;
+  if (thumbs.length === 0) return <SampleArt rows={RUN_SAMPLE} width={width} height={height} radius={radius} decorative />;
   const columns = columnsFor(thumbs.length);
   const rows = Math.ceil(thumbs.length / columns);
   const w = (width - (columns - 1)) / columns;

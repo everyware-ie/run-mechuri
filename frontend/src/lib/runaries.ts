@@ -75,6 +75,12 @@ export function defaultName(p: Period, today: string): string {
 }
 export const boardName = (b: Period & { name: string | null }, today: string) => b.name ?? defaultName(b, today);
 
+/** 이름 옆에 붙이는 기간. 이름이 이미 그 기간이면 두 번 쓰지 않는다. */
+export function periodBeside(b: Period & { name: string | null }, today: string): string {
+  const period = periodText(b);
+  return boardName(b, today).startsWith(period) ? '' : ` · ${period}`;
+}
+
 export const notStarted = (p: Period, today: string) => p.startDate > today;
 export const isOver = (p: Period, today: string) => p.endDate < today;
 
@@ -189,6 +195,13 @@ export function deletedText(items: Pick<ArchiveItem, 'kind'>[]): string {
   return videos === 0 ? `내 목록에서 ${items.length}개 삭제됨` : `${items.length}개 삭제됨`;
 }
 
+/** 초대받은 화면의 상태 글. 함께하는 사람 수는 보이지 않는다(FRD §3). */
+export function inviteStatus(b: Period & { filled: number; closed: boolean }, today: string): string {
+  if (notStarted(b, today)) return `${dayText(b.startDate)} 시작`;
+  const filled = b.filled > 0 ? `${b.filled}명 올림` : '첫 러닝 기다리는 중';
+  return b.closed ? filled : `${filled} · ${untilText(b.endDate, today)}`;
+}
+
 /** `한강 러너들로`, `12월 모임으로`. 받침이 없거나 ㄹ이면 `로`, 한글로 끝나지 않으면 `(으)로`다. */
 export function directionJosa(word: string): string {
   const code = word.trim().charCodeAt(word.trim().length - 1) - 0xac00;
@@ -201,7 +214,7 @@ export function directionJosa(word: string): string {
 export const inviteMessage = (b: Period & { id: string; name: string | null }, today: string) => [
   '러너리즈 초대가 왔어요',
   INTRO,
-  `${boardName(b, today)} · ${periodText(b)}`,
+  `${boardName(b, today)}${periodBeside(b, today)}`,
   '',
   "링크가 안 열리면 이 메시지를 복사해 Runary 보관함의 '복사한 초대 붙여 넣기'를 눌러 주세요.",
   `runary://drawing/invite/${b.id}`,

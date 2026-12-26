@@ -75,7 +75,7 @@ function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board:
   return (
     <BottomSheet visible onClose={onClose} onSheetLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
       overlay={side && (
-        <>
+        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={() => setSide(null)}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setSide(null)} accessibilityRole="button" accessibilityLabel="달력 닫기" />
           {/* 달력이 떠 있어도 날짜 두 개는 바로 누를 수 있게 줄을 비워 둔다 */}
           <View style={[styles.dates, styles.datesOver, { bottom: sheetHeight - periodTop - ROW }]}>
@@ -85,7 +85,7 @@ function Sheet({ onClose, onCreated }: { onClose: () => void; onCreated: (board:
             <PeriodCalendar key={side} side={side} period={period} today={today}
               earliest={side === 'endDate' ? earliestEnd(period, today) : null} onPick={pick} />
           </View>
-        </>
+        </View>
       )}>
       <Text style={styles.title}>누구와 함께할까요?</Text>
       <View style={styles.row}>

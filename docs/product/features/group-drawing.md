@@ -14,8 +14,14 @@
 | `backend/.../drawing/DrawingCleanup.java` | 탈퇴(`AccountController`)가 부르는 입구와 매일 04:30(KST) 정리 작업 |
 | `frontend/src/lib/drawing.ts` | 서버 호출, 주 계산, 칸 위치, 보일 부분, 경로 줄이기와 그리기. 화면과 무관한 순수 함수 |
 | `frontend/src/components/drawing-board.tsx` | 칸 수(2~10)에 맞는 배치로 칸을 그린다(`DrawingBoard`). 칸 하나의 얼굴(`CellFace`)은 함께 그리기 화면, 영상 미리보기, 칸 채우기의 미리보기가 함께 쓰고, 미리보기에서는 이름과 한 줄 글을 직접 쓴다 |
-| `frontend/src/components/drawing-entry.tsx` | 보관함 첫 화면의 `함께 그리기` 카드 |
-| `frontend/src/app/drawing/` | `new`(만들기), `[id]`(함께 그리기), `pick`(칸 채우기), `invite/[id]`(참여), `result`(이미지 저장·스토리 공유), `video`(영상 만들기) |
+| `frontend/src/lib/runaries.ts` | 러너리즈의 기간, 이름, 상태 글, 초대 글, 보관함 목록 순서와 묶음. 화면과 무관한 순수 함수 |
+| `frontend/src/lib/pending-delete.ts` | 되돌릴 수 있는 삭제. 내 영상과 러너리즈를 5초 뒤에 지우고, 못 지운 것은 다음에 열 때 지운다 |
+| `frontend/src/lib/pending-invite.ts` | 로그인하기 전에 누른 초대를 하루 기억한다 |
+| `frontend/src/lib/drawing-cache.ts`, `seen-boards.ts` | 받은 목록과 최근에 연 다섯 개, 열어 본 완성본 |
+| `frontend/src/app/(home)/index.tsx` | 보관함. 카드, 탭, 달마다 나눈 목록, 고르기, 토스트 |
+| `frontend/src/components/runaries-card.tsx`, `archive-tile.tsx` | 진행 중 카드, 목록 한 칸 |
+| `frontend/src/components/create-sheet.tsx`, `period-calendar.tsx`, `sheet.tsx` | 만들기 창, 달력, 하단 창과 이름 바꾸기 창 |
+| `frontend/src/app/drawing/` | `[id]`(함께 그리기), `pick`(칸 채우기), `invite/[id]`(참여), `result`(이미지 저장·스토리 공유), `video`(영상 만들기) |
 
 ## 정한 것
 
@@ -37,7 +43,7 @@
 
 ## 어긋남 기록
 
-- **초대 링크 스킴.** 앱 스킴이 `frontend`라서 링크가 `frontend://drawing/invite/<id>`다. 앱이 없는 사람이 열면 아무 일도 없다. FRD §3이 이 처리를 첫 버전에서 뺐다. 스킴 이름을 `runary`로 바꾸는 것은 네이티브 설정 변경이라 팀과 정한다
+- **초대 링크 스킴(2026-12-26에 `runary`로 바꿈. 위 "앱에서 구현한 것").** 앱 스킴이 `frontend`라서 링크가 `frontend://drawing/invite/<id>`다. 앱이 없는 사람이 열면 아무 일도 없다. FRD §3이 이 처리를 첫 버전에서 뺐다. 스킴 이름을 `runary`로 바꾸는 것은 네이티브 설정 변경이라 팀과 정한다
 - **영상 파일과 이미지.** 2026-12-14에 구현했다. 이미지는 `result` 화면이 함께 그리기를 1080×1920 픽셀로 화면 뒤에 그려 두고 Skia `makeImageFromView`로 찍는다(`use-board-image.ts`). 저장은 `expo-media-library`, 스토리는 기존 `InstagramStoryShare.shareImageToStory`다. 영상은 `video` 화면이 `renderBoardVideo`(`drawing-export.ts`)로 칸 배치·경로 좌표·글자를 계산해 `RouteRenderer.renderBoardClip`(`BoardClip.swift`)에 넘기고, 네이티브는 배경과 글자를 한 번만 그린 뒤 프레임마다 경로선만 그려 mp4로 인코딩한다. 미리보기와 합성이 같은 식(`cellProgress`)을 쓴다
 - **문의 연락처.** FRD §10이 연락처를 팀 확정 전으로 둬서 자리표시 주소(`contact@example.com`)를 썼다. 2026-12-15 현수가 팀 공용 메일 `team.mechuri@gmail.com`으로 정해 바꿨다. 공개 개인정보 처리방침의 문의 주소와 같다. `문의하기`는 이 주소로 메일 앱을 연다
 - **신고 시트.** 시안은 하단 시트인데 첫 버전은 시스템 알림 창(Alert)으로 사유를 고른다
@@ -49,7 +55,7 @@
 - **이미지를 먼저 만들기로 했다.** FRD §9가 이미지(먼저)와 영상(그다음)으로 나뉘었다. 이미지는 새 의존성 없이 이미 앱에 있는 Skia로 찍는다. 함께 그리기 화면의 주황 버튼은 `이미지·영상 만들기`다
 - **한 줄 글과 경로선이 겹쳤다.** 가운데 글이 경로선과 겹쳐 읽기 어려워 2026-12-09에 글 뒤에 어두운 막을 깔았다. 글이 없으면 막도 없다. 함께 그리기 화면에서 확인했고, 내 칸 채우기의 입력 상태는 아직 보지 못했다
 
-## 러너리즈 개편에서 할 일 (2026-12-19, 아직 구현 전)
+## 러너리즈 개편에서 할 일 (2026-12-19)
 
 규칙은 [FRD](../../specs/frd/group-drawing.md), 이유는 [결정문](../../decisions/2026-12-19-runaries.md)에 있다. 여기에는 지금 코드와 다른 점만 적는다. 화면 시안은 현수의 개인 링크라 넣지 않는다.
 
@@ -81,7 +87,7 @@ DB는 Flyway로 바꾼다(`V4`는 1번, `V5`는 2번). 사진은 운영에서 �
 | 한 줄 글 줄바꿈 | `lib/drawing.ts`, `drawing-board.tsx`, `BoardClip.swift` | 경로 좌표와 글자 너비로 줄을 나누는 순수 함수를 `lib/drawing.ts`에 두고 테스트한다. 영상은 앱에서 계산한 줄(`string[]`)을 `BoardClip.swift`에 넘겨 같은 자리에 그린다. 네이티브에서 다시 나누지 않는다. 규칙은 FRD §5 한 줄 글의 줄바꿈 |
 | 보관함 목록 | `(home)/index.tsx`, `drawing/list.tsx` | `FlatList` 하나에 내 영상과 러너리즈를 섞어 달로 나누고 탭을 위에 붙인다. 맨 위의 큰 최근 영상(`heroCard`)은 없애고 목록에 넣는다. `drawing/list.tsx`는 지운다. 이름 바꾸기와 여러 개 삭제는 목록 안에서 한다 |
 | 만들기 | `drawing/new.tsx` | 없애고 모인 화면 위의 창으로 바꾼다. 버튼을 누를 때 만든다 |
-| 로그인에서 이어지기 | `account/login.tsx`, `account/nickname.tsx`, `lib/navigation.ts` | 지금은 `NO_LOGIN`이면 `잠시 뒤에 다시 시도해 주세요`만 나오고, 로그인하면 `goHome()`이라 초대를 잃는다. 받은 초대를 기기에 하루 두고 마친 뒤 연다 |
+| 로그인에서 이어지기 | `account/login.tsx`, `account/nickname.tsx`, `lib/after-login.ts` | 지금은 `NO_LOGIN`이면 `잠시 뒤에 다시 시도해 주세요`만 나오고, 로그인하면 `goHome()`이라 초대를 잃는다. 받은 초대를 기기에 하루 두고 마친 뒤 연다 |
 | 러닝을 마친 뒤 | `internal-run/[id].tsx` | 내 차례인 러너리즈와 `올리기` |
 | 초대받은 화면 | `drawing/invite/[id].tsx` | 샘플 그림, 바로 올리기로 이동. 끝난 뒤에도 함께한 사람은 들어간다 |
 | 올리기 | `drawing/pick.tsx` | 한 화면으로 펼친다. 다시 꾸미기는 `CellView`의 값으로 채운다. 기록이 폰에 없으면 `CellView.record`를 그대로 다시 보낸다. 배경이 `photo` 그대로면 서버가 사진을 지우지 않으므로 다시 올리지 않는다 |
@@ -112,6 +118,31 @@ DB는 Flyway로 바꾼다(`V4`는 1번, `V5`는 2번). 사진은 운영에서 �
 - **`/boards/current`와 `weekStart`, `slots`는 그대로 둔다.** 옛 앱을 막을 때 지운다
 - **실제 좌표는 응답에도 나가지 않는다.** `RouteShape`가 저장하기 전에 모양만 남긴다. 옛 행은 `RouteShapeBackfill`이 서버가 켜질 때 바꾸고, 바꾸기 전이라도 읽을 때 모양으로 준다. 옛 서버로 되돌렸다가 다시 올려도 그 사이의 행이 바뀌는 것을 Postgres에서 확인했다
 - **마이그레이션은 자동 테스트로 확인되지 않는다.** 테스트는 H2다. `V4`, `V5`를 고치면 버리는 Postgres에서 직접 돌려 본다
+
+### 앱에서 구현한 것 (2026-12-26, 순서 3번)
+
+- **보관함.** `FlatList` 하나에 카드, 탭, 달 이름, 두 칸 줄을 넣고 탭 줄을 위에 붙인다. 러너리즈를 뒤에서 더 받아야 하면 그보다 오래된 내 영상은 기다렸다가 함께 보인다. 먼저 보이면 받은 러너리즈가 이미 지나간 자리에 끼어든다. 이때 마지막 달의 개수는 아직 모르니 쓰지 않는다
+- **삭제.** `requestDelete`가 목록에서 바로 빼고 기기에 적는다. 토스트가 닫힐 때, 다른 것을 또 지울 때, 앱이 뒤로 갈 때 실제로 지운다. 이미 없어진 러너리즈(`NO_BOARD`, `NOT_MEMBER`)는 지운 것으로 본다
+- **초대.** 미리보기는 로그인 없이 부른다. 저장된 로그인이 만료됐으면 서버가 401을 주므로 로그인 없이 한 번 더 부른다
+- **로그인한 뒤.** 홈부터 다시 쌓고 초대를 연다(`startFromHome`). 로그인 관문은 홈 자리에 깔리므로, 그 위에서 초대를 열고 로그인하면 뒤로 갔을 때 로그인 화면이 또 나왔다. 방금 로그인한 홈은 시작 화면도 다시 보이지 않는다
+- **초대 주소.** `app.json`의 `scheme`과 `ios.infoPlist.CFBundleURLTypes` 두 곳에 `runary`와 `frontend`를 적었다. `CFBundleURLTypes`가 있으면 expo가 `scheme`을 `Info.plist`에 넣지 않는다. 그래서 전에는 `frontend`도 내부 측정 빌드에서만 등록됐다. `app.config.test.js`가 빌드될 값을 확인한다
+- **기기에 두는 목록.** 실제 좌표가 들어 있던 옛 저장본(`drawing.boards.v1`)은 처음 저장할 때 지운다
+- `expo-clipboard`를 넣어 새 빌드가 필요하다
+
+FRD에 없어서 정한 것은 이렇다.
+
+| 무엇 | 정한 것 |
+|---|---|
+| 만들기 창의 첫 버튼 | 카카오톡 카드(순서 7번)를 넣기 전까지 `초대 보내기`이고 iOS 공유 창을 연다 |
+| `완성` 표시 | 끝난 지 7일이 안 된 것에만 둔다. 앱을 새로 깐 사람에게 옛것이 모두 `완성`으로 뜨지 않게 한다 |
+| 첫 실행 안내 | 초대 화면에서 `함께할게요`를 누른 사람에게만 건너뛴다. 초대를 보기만 하고 닫은 사람은 안내를 본다 |
+| 쌓은 그림 | 여섯 명부터 두 줄로 나눈다 |
+| 달력 | 앞뒤 10년까지 넘긴다 |
+| 받지 못했을 때의 안내 | 카드와 목록이 한 번의 요청으로 온다. 같은 실패가 두 번 보여 카드에만 두고, 이어서 받다가 실패했을 때만 목록 위에 둔다. FRD §1도 고쳤다 |
+| 이름과 기간 | 이름을 정하지 않아 이름이 이미 기간이면(`1월 20일 ~ 28일 러너리즈`) 옆에 기간을 또 쓰지 않는다. FRD §3도 고쳤다 |
+| 초대 화면의 사람 수 | 아무도 안 올렸으면 `0명 올림` 대신 `첫 러닝 기다리는 중`, 시작 전이면 `1월 20일 시작` |
+
+모인 화면과 올리기 화면은 이름, 기간, 시작 전만 새 규칙에 맞췄다. 나머지는 순서 4번과 5번이다.
 
 ### 먼저 막을 것 (2026-12-26 검토)
 

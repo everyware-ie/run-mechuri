@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -37,7 +38,7 @@ export function RunariesCard({ boards, hasAny, today, token, slow, error, onRetr
           <SampleArt rows={RUN_SAMPLE} width={84} height={132} />
           <View style={{ flex: 1, gap: 6 }}>
             <Text style={styles.title}>러너리즈</Text>
-            <Text style={styles.introText}>{INTRO}</Text>
+            <Text lineBreakStrategyIOS="hangul-word" style={styles.introText}>{INTRO}</Text>
           </View>
         </View>
         <View style={{ gap: 10 }}>
@@ -95,8 +96,10 @@ export function RunariesCard({ boards, hasAny, today, token, slow, error, onRetr
             </View>
           ))}
           {list.length > VISIBLE && (
-            <Pressable onPress={() => setExpanded((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded }} style={[styles.more, styles.line]}>
-              <Text style={styles.moreText}>{expanded ? '접기 ⌃' : `${list.length - VISIBLE}개 더 보기 ⌄`}</Text>
+            <Pressable onPress={() => setExpanded((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded }}
+              accessibilityLabel={expanded ? '접기' : `${list.length - VISIBLE}개 더 보기`} style={[styles.more, styles.line]}>
+              <Text style={styles.moreText}>{expanded ? '접기' : `${list.length - VISIBLE}개 더 보기`}</Text>
+              <SymbolView name={expanded ? 'chevron.up' : 'chevron.down'} size={10} weight="bold" tintColor={Colors.textMuted} />
             </Pressable>
           )}
         </View>
@@ -109,7 +112,7 @@ export function RunariesCard({ boards, hasAny, today, token, slow, error, onRetr
         </View>
       )}
       {!error && slow && <Text style={styles.sub}>불러오는 중</Text>}
-      <Pressable onPress={onPaste} accessibilityRole="button" style={styles.paste}>
+      <Pressable onPress={onPaste} accessibilityRole="button" accessibilityLabel="복사한 초대 붙여 넣기" style={styles.paste}>
         <Text style={styles.sub}>복사한 초대 붙여 넣기 ›</Text>
       </Pressable>
     </View>
@@ -139,7 +142,7 @@ const styles = StyleSheet.create({
   upload: { height: 34, borderRadius: 17, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: Colors.accent },
   uploadText: { fontFamily: Fonts.sansBold, fontSize: 13.5, color: Colors.accentText },
   chevron: { fontSize: 20, color: Colors.textMuted, paddingHorizontal: 4 },
-  more: { minHeight: 40, alignItems: 'center', justifyContent: 'center' },
+  more: { minHeight: 40, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center' },
   moreText: { fontFamily: Fonts.sansBold, fontSize: 13.5, color: Colors.textMuted },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   retry: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.accent },

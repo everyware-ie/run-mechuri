@@ -14,7 +14,7 @@ import { DrawingError, MAX_CELLS, errorText, getPreview, joinBoard, type BoardVi
 import { goBackOrHome } from '@/lib/navigation';
 import { keepBoard } from '@/lib/pending-delete';
 import { clearPendingInvite, getPendingInvite, savePendingInvite } from '@/lib/pending-invite';
-import { boardName, koreaToday, notStarted, periodText, untilText } from '@/lib/runaries';
+import { boardName, inviteStatus, koreaToday, notStarted, periodBeside } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md §3 초대받은 화면
 // 로그인하지 않아도 보인다. `함께할게요`를 누른 뒤 로그인하면 다시 누르지 않아도 이어서 함께한다.
@@ -108,15 +108,15 @@ export default function InviteScreen() {
           <SampleArt rows={RUN_SAMPLE} width={150} height={206} dimmed />
           <Text style={[styles.title, styles.centerText]}>{preview.closed ? '끝난 초대예요' : '자리가 모두 찼어요'}</Text>
           <Text style={[styles.sub, styles.centerText]}>
-            {boardName(preview, today)} · {preview.closed ? periodText(preview) : `최대 ${MAX_CELLS}명까지예요`}
+            {boardName(preview, today)}{preview.closed ? periodBeside(preview, today) : ` · 최대 ${MAX_CELLS}명까지예요`}
           </Text>
         </View>
       ) : (
         <View style={styles.body}>
           <Text style={styles.title}>{preview.inviter ? `${preview.inviter}님이 러너리즈에\n초대했어요` : '러너리즈 초대가 왔어요'}</Text>
           <Text style={styles.sub}>
-            <Text style={styles.name}>{boardName(preview, today)}</Text> · {periodText(preview)}
-            {'\n'}{preview.filled}명 올림{preview.closed ? '' : ` · ${untilText(preview.endDate, today)}`}
+            <Text style={styles.name}>{boardName(preview, today)}</Text>{periodBeside(preview, today)}
+            {'\n'}{inviteStatus(preview, today)}
           </Text>
           <View style={styles.art} onLayout={(e: LayoutChangeEvent) => setArtHeight(e.nativeEvent.layout.height)}>
             {artHeight > 0 && <SampleArt rows={INVITE_SAMPLE} width={artWidth} height={Math.min(artHeight, artWidth * 1.3)} gap={8} radius={16} />}
