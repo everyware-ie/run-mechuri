@@ -185,12 +185,12 @@ export default function HomeScreen() {
   const upload = (id: string) => {
     // 올리지 않고 뒤로 가면 모인 화면이 나온다. 몇 번째 칸인지는 서버가 정한다
     router.push(`/drawing/${id}`);
-    router.push({ pathname: '/drawing/pick', params: { id, slot: '0' } });
+    router.push({ pathname: '/drawing/pick', params: { id } });
   };
   const created = (board: BoardView, next: CreatedNext) => {
     setCreating(false);
     router.push({ pathname: '/drawing/[id]', params: { id: board.id, ...(next === 'copied' ? { copied: '1' } : {}) } });
-    if (next === 'pick') router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: '0' } });
+    if (next === 'pick') router.push({ pathname: '/drawing/pick', params: { id: board.id } });
   };
 
   const toast: ToastContent | null = deletes.pending

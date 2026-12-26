@@ -46,7 +46,8 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingBottom: 12,
   },
-  side: { minWidth: 40, justifyContent: 'center' },
+  // 화살표를 숨겨도 높이가 같다. 아래 화면이 올라가지 않는다
+  side: { minWidth: 40, minHeight: 22, justifyContent: 'center' },
   sideRight: { alignItems: 'flex-end' },
   back: { fontSize: 20, color: Colors.textMuted, lineHeight: 22 },
   title: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },

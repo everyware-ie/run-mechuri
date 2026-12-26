@@ -277,7 +277,7 @@ type Props = {
 // MakeFromSVGString은 쓰지 않는다 — Skia Path API로 바로 그린다(2026-09-01, 실기기
 // 끊김 원인 중 하나였음). toSvgPath는 route-thumbnail.tsx 등 애니메이션이 없는
 // 곳에서만 쓴다.
-function skPath(points: CanvasPoint[]) {
+export function skPath(points: CanvasPoint[]) {
   const path = Skia.Path.Make();
   if (points.length === 0) return path;
   path.moveTo(points[0].x, points[0].y);
@@ -540,9 +540,9 @@ export function RoutePreview({
 
 // 각인 숫자만 바뀔 때 Canvas children이 새로 생기면 Skia root.render가 다시 실행된다.
 // 프리셋 내부 memo 외에 Canvas 자체도 경계 안에 둬 경로 트리 갱신을 건너뛴다.
-const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
+export const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
   preset, projected, cumulative, totalDistance, recordDistanceMeters, fullPath, groupTransform,
-  pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg,
+  pauseAnimation, playing, playToken, onProgressSample, selectionBounds, lineStyle, routeScale, routeRotationDeg, kmLabels = true,
 }: {
   preset: RoutePreset;
 
@@ -560,6 +560,8 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
   playing: boolean;
   playToken: number;
   onProgressSample: (progress: number) => void;
+  /** 구간 점등의 km 글자. 합동 그리기의 칸은 작아서 뺀다(group-drawing §5 경로 프리셋). */
+  kmLabels?: boolean;
 }) {
   return (
     <Canvas style={{ flex: 1 }}>
@@ -577,6 +579,7 @@ const RouteDrawingCanvas = memo(function RouteDrawingCanvas({
             lineStyle={lineStyle}
             routeScale={routeScale}
             routeRotationDeg={routeRotationDeg}
+            kmLabels={kmLabels}
           />
         )}
         {isCandidatePreset(preset) && (
@@ -1016,11 +1019,11 @@ const SegmentHeadTip = memo(function SegmentHeadTip({ index, targetDistance, tot
 });
 
 const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDistance, recordDistanceMeters,
-  fullPath, isInteracting, playing, onProgressSample, lineStyle, routeScale, routeRotationDeg }: {
+  fullPath, isInteracting, playing, onProgressSample, lineStyle, routeScale, routeRotationDeg, kmLabels }: {
   projected: CanvasPoint[]; cumulative: number[]; totalDistance: number; recordDistanceMeters: number;
   fullPath: ReturnType<typeof skPath>; isInteracting: boolean; playing: boolean;
   onProgressSample: (progress: number) => void; lineStyle: ReturnType<typeof resolveRouteStyle>;
-  routeScale: SharedValue<number>; routeRotationDeg: SharedValue<number>;
+  routeScale: SharedValue<number>; routeRotationDeg: SharedValue<number>; kmLabels: boolean;
 }) {
   const { progress, elapsed } = useUIThreadClock(isInteracting, playing, onProgressSample);
   // 정지 상태(재생 전·재생 끝)는 연출이 모두 끝난 모습이다.
@@ -1055,7 +1058,7 @@ const SegmentLayer = memo(function SegmentLayer({ projected, cumulative, totalDi
     {/* 다음 구간의 선이 이미 켜진 경계 점을 덮지 않도록 마지막에 표시한다. */}
     {bounds.map((bound, index) => markers[index] && <SegmentBoundary key={index} clock={clock} hold={hold}
       finish={bound.endFraction} point={markers[index]!} isFinish={index === bounds.length - 1}
-      label={index === bounds.length - 1 ? null : segmentLabel(bound.endMeters)} colors={colors}
+      label={!kmLabels || index === bounds.length - 1 ? null : segmentLabel(bound.endMeters)} colors={colors}
       widthScale={lineStyle.widthScale} font={font} routeScale={routeScale} routeRotationDeg={routeRotationDeg} />)}
   </Group>;
 });

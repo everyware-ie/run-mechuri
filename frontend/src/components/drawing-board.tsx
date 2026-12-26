@@ -1,17 +1,17 @@
-import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { apiBase } from '@/lib/account';
 import {
-  DEFAULT_STAT, DIVIDER, routeStyleOf, type RouteStyle, FRAME, MAX_CAPTION, MAX_NAME, cardRects, cellRects, defaultBackgroundIndex, pathEnds, routePath, statTexts,
-  visibleRegion, type BoardView, type CellRecord, type CellView,
+  DEFAULT_STAT, DIVIDER, FRAME, cardRects, cellRects, pathEnds, presetOf, routePath, statTexts, strokeOf,
+  type BoardView, type CellRecord, type CellView, type RouteStyle,
 } from '@/lib/drawing';
+import { CellBackground } from './cell-background';
+import { CellFace } from './cell-face';
 
-// FRD: docs/specs/frd/group-drawing.md §4 판 화면, §5 칸에 보이는 것, §6 칸보다 큰 사진의 보일 부분
+// FRD: docs/specs/frd/group-drawing.md §4 모인 화면, §9 이미지와 영상 만들기
 
 /** 칸 사이를 앱 화면에서는 띄우고(카드), 영상에서는 가는 선으로 둔다(FRD §9). */
 const CARD_GAP = 24;
@@ -27,7 +27,6 @@ type Props = {
   /** 화면에 그릴 틀의 너비(dp). 높이는 9:16이다. */
   width: number;
   token: string | null;
-  boardId: string;
   onCell?: (slot: number, cell: CellView | undefined) => void;
   /** 0~1이면 경로를 그 만큼만 그린다(영상 미리보기). 생략하면 전체. */
   progress?: number;
@@ -40,7 +39,7 @@ type Props = {
 };
 
 /** 판 전체. 판 화면은 칸을 한 줄로 쌓고, 이미지와 영상 미리보기는 칸 수에 맞는 9:16 배치로 놓는다. */
-export function DrawingBoard({ slots, cells, width, token, boardId, onCell, progress, card, onImageLoad, cellProgressOf }: Props) {
+export function DrawingBoard({ slots, cells, width, token, onCell, progress, card, onImageLoad, cellProgressOf }: Props) {
   const scale = width / FRAME.width;
   // 이미지와 영상에는 채운 칸만 순서대로 들어간다(숨긴 칸 제외). 판 화면(card)은 채운 칸 아래에 새로 채울 빈 칸 하나가 붙는다
   const shown = cells.filter((c) => !!c.record && !c.hidden).sort((a, b) => a.slot - b.slot);
@@ -62,8 +61,8 @@ export function DrawingBoard({ slots, cells, width, token, boardId, onCell, prog
               position: 'absolute', left: r.x * scale, top: r.y * scale, width: r.width * scale, height: r.height * scale,
               overflow: 'hidden', borderRadius: card ? CARD_RADIUS : 0,
             }}>
-            <CellContent cell={cell} boardId={boardId} token={token} width={r.width * scale} height={r.height * scale}
-              frameScale={scale} rect={r} onImageLoad={onImageLoad} cardLook={card}
+            <CellContent cell={cell} token={token} width={r.width * scale} height={r.height * scale}
+              rect={r} onImageLoad={onImageLoad} cardLook={card}
               progress={cellProgressOf && !card ? cellProgressOf(order) : progress} />
           </Pressable>
         );
@@ -72,13 +71,12 @@ export function DrawingBoard({ slots, cells, width, token, boardId, onCell, prog
   );
 }
 
-function CellContent({ cell, token, width, height, frameScale, rect, progress, onImageLoad, cardLook }: {
-  cell: CellView | undefined; boardId: string; token: string | null; progress?: number; onImageLoad?: () => void;
-  /** 판 화면의 칸이면 참. "내 칸" 표시는 보는 사람 전용이라 이미지와 영상에는 넣지 않는다. */
+function CellContent({ cell, token, width, height, rect, progress, onImageLoad, cardLook }: {
+  cell: CellView | undefined; token: string | null; progress?: number; onImageLoad?: () => void;
+  /** 모인 화면의 칸이면 참. 아니면 이미지와 영상의 칸이다 */
   cardLook?: boolean;
-  width: number; height: number; frameScale: number; rect: { x: number; y: number; width: number; height: number };
+  width: number; height: number; rect: { x: number; y: number; width: number; height: number };
 }) {
-  const [photo, setPhoto] = useState<{ width: number; height: number } | null>(null);
   if (!cell) {
     return (
       <View style={[styles.fill, styles.empty]}>
@@ -90,33 +88,20 @@ function CellContent({ cell, token, width, height, frameScale, rect, progress, o
   if (cell.hidden || !cell.record) {
     return <View style={[styles.fill, styles.empty]}><Text style={styles.emptyText}>숨긴 칸</Text></View>;
   }
-  const index = defaultBackgroundIndex(cell.background);
-  let background: ReactNode = null;
-  if (index >= 0) {
-    background = <Image source={DRAWING_BACKGROUNDS[index].image} style={styles.fill} contentFit="cover" onLoad={onImageLoad} />;
-  } else if (cell.photoUrl && apiBase && token) {
-    // 사진은 9:16 틀을 덮게 맞춘 뒤 칸 크기만큼의 창만 보인다(FRD §6)
-    const region = photo && visibleRegion(photo, rect, cell.cropX ?? 0.5, cell.cropY ?? 0.5);
-    const s = photo ? Math.max(FRAME.width / photo.width, FRAME.height / photo.height) * frameScale : 1;
-    background = (
-      <Image
-        source={{ uri: `${apiBase}${cell.photoUrl}`, headers: { Authorization: `Bearer ${token}` } }}
-        onLoad={(e) => { setPhoto({ width: e.source.width, height: e.source.height }); onImageLoad?.(); }}
-        style={region && photo
-          ? { position: 'absolute', left: -region.x * s, top: -region.y * s, width: photo.width * s, height: photo.height * s }
-          : styles.fill}
-        contentFit="fill" />
-    );
-  }
-  return (
-    <CellFace width={width} height={height} name={cell.name ?? ''} caption={cell.caption ?? ''}
-      routeScale={cell.routeScale ?? DEFAULT_STAT.routeScale} showTime={cell.showTime ?? DEFAULT_STAT.showTime}
-      showPace={cell.showPace ?? DEFAULT_STAT.showPace} routeStyle={routeStyleOf(cell.routeStyle)} record={cell.record} background={background}
-      mine={cardLook ? cell.mine : false} progress={progress} />
-  );
+  const photo = cell.photoUrl && apiBase && token
+    ? { uri: `${apiBase}${cell.photoUrl}`, headers: { Authorization: `Bearer ${token}` } } : null;
+  const shared = {
+    width, height, caption: cell.caption ?? '', record: cell.record,
+    routeScale: cell.routeScale ?? DEFAULT_STAT.routeScale,
+    showTime: cell.showTime ?? DEFAULT_STAT.showTime, showPace: cell.showPace ?? DEFAULT_STAT.showPace,
+    background: <CellBackground background={cell.background} photo={photo} crop={{ x: cell.cropX ?? 0.5, y: cell.cropY ?? 0.5 }}
+      rect={rect} width={width} onLoad={onImageLoad} />,
+  };
+  if (cardLook) return <CellFace {...shared} name={cell.mine ? '나' : cell.name ?? ''} mine={cell.mine} preset={presetOf(cell.routeStyle)} />;
+  return <ExportFace {...shared} name={cell.name ?? ''} routeStyle={strokeOf(cell.routeStyle)} progress={progress} />;
 }
 
-type FaceProps = {
+type ExportFaceProps = {
   width: number;
   height: number;
   name: string;
@@ -124,23 +109,17 @@ type FaceProps = {
   routeScale: number;
   showTime: boolean;
   showPace: boolean;
-  routeStyle?: RouteStyle;
+  routeStyle: RouteStyle;
   record: CellRecord;
   background: ReactNode;
-  mine?: boolean;
   progress?: number;
-  /** 주면 이름과 글을 칸 위에서 바로 고친다(내 칸 채우기). */
-  onName?: (v: string) => void;
-  onCaption?: (v: string) => void;
 };
 
 /**
- * 칸 하나의 얼굴. 경로는 가운데에 크기만 조절해 놓고, 이름은 왼쪽 위, 거리는 오른쪽 아래, 한 줄 글은 가운데에 둔다.
- * 판 화면, 영상 미리보기, 내 칸 채우기의 미리보기가 모두 이 컴포넌트를 쓴다.
+ * 이미지와 영상 미리보기의 칸. 네이티브 합성(BoardClip.swift)과 같은 모양이다.
+ * 네이티브가 프리셋과 새 배치를 그리게 되면 없애고 CellFace를 쓴다(FRD §9 이미지와 영상 만들기).
  */
-export function CellFace({
-  width, height, name, caption, routeScale, showTime, showPace, routeStyle = 'plain', record, background, mine, progress, onName, onCaption,
-}: FaceProps) {
+function ExportFace({ width, height, name, caption, routeScale, showTime, showPace, routeStyle, record, background, progress }: ExportFaceProps) {
   const u = width / 24;
   const side = height * routeScale;
   // 전체 경로로 자리를 잡고, 진행 중이면 앞부분만 그린다(처음 그린 모양이 흔들리지 않게)
@@ -152,11 +131,9 @@ export function CellFace({
   const sub = [t.time, t.pace].filter(Boolean).join(' · ');
   const textShadow = { textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 };
   const lineWidth = Math.max(2, width / 90);
-  // 한 줄 글은 경로선과 겹쳐도 읽히도록 어두운 막 위에 둔다
-  const pill = { borderRadius: u * 0.7, paddingHorizontal: u * 0.8, paddingVertical: u * 0.35 };
 
   return (
-    <View style={[styles.fill, styles.clip, mine && onName === undefined && styles.mine]}>
+    <View style={[styles.fill, styles.clip]}>
       {background}
       <View style={[styles.fill, { backgroundColor: 'rgba(11,13,16,0.30)' }]} />
       <View pointerEvents="none" style={{ position: 'absolute', left: (width - side) / 2, top: (height - side) / 2, width: side, height: side }}>
@@ -167,33 +144,21 @@ export function CellFace({
         </Svg>
       </View>
 
-      <View style={[styles.caption, { left: width * 0.1, right: width * 0.1 }]} pointerEvents={onCaption ? 'auto' : 'none'}>
-        {onCaption ? (
-          <View style={[styles.captionPill, pill, { minWidth: u * 6 }]}>
-            <TextInput value={caption} onChangeText={(v) => onCaption(v.replace(/\n/g, '').slice(0, MAX_CAPTION))}
-              placeholder="한 줄 쓰기" placeholderTextColor="rgba(255,255,255,0.6)" maxLength={MAX_CAPTION}
-              accessibilityLabel="칸에 보일 한 줄 글" returnKeyType="done"
-              style={[styles.captionText, { fontSize: u * 1.2 }]} />
-          </View>
-        ) : !!caption && (
-          <View style={[styles.captionPill, pill]}>
+      <View style={[styles.caption, { left: width * 0.1, right: width * 0.1 }]} pointerEvents="none">
+        {!!caption && (
+          // 한 줄 글은 경로선과 겹쳐도 읽히도록 어두운 막 위에 둔다
+          <View style={[styles.captionPill, { borderRadius: u * 0.7, paddingHorizontal: u * 0.8, paddingVertical: u * 0.35 }]}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}
               style={[styles.captionText, { fontSize: u * 1.2 }]}>{caption}</Text>
           </View>
         )}
       </View>
 
-      <View style={[styles.head, { left: u * 0.8, top: u * 0.7 }]} pointerEvents={onName ? 'auto' : 'none'}>
+      <View style={[styles.head, { left: u * 0.8, top: u * 0.7 }]} pointerEvents="none">
         <View style={[styles.avatar, { width: u * 1.9, height: u * 1.9, borderRadius: u }]}>
           <Svg width={u * 1.2} height={u * 1.2} viewBox="0 0 24 24"><Path d={RUNNER_ICON} fill="#fff" /></Svg>
         </View>
-        {onName ? (
-          <TextInput value={name} onChangeText={(v) => onName(v.slice(0, MAX_NAME))} placeholder="이름" maxLength={MAX_NAME}
-            placeholderTextColor="rgba(255,255,255,0.6)" accessibilityLabel="칸에 보일 이름"
-            style={[styles.nameText, textShadow, { fontSize: u * 1.1, minWidth: u * 4 }]} />
-        ) : (
-          <Text numberOfLines={1} style={[styles.nameText, textShadow, { fontSize: u * 1.1, maxWidth: width * 0.5 }]}>{name}</Text>
-        )}
+        <Text numberOfLines={1} style={[styles.nameText, textShadow, { fontSize: u * 1.1, maxWidth: width * 0.5 }]}>{name}</Text>
       </View>
 
       <View style={[styles.stat, { right: u * 0.9, bottom: u * 0.7 }]} pointerEvents="none">
@@ -202,12 +167,11 @@ export function CellFace({
           {(record.distanceMeters / 1000).toFixed(2)}<Text style={{ fontSize: u * 0.95 }}>km</Text>
         </Text>
       </View>
-      {mine && onName === undefined && <View style={[styles.mineTag, { top: u * 0.7, right: u * 0.8 }]}><Text style={styles.mineTagText}>내 칸</Text></View>}
     </View>
   );
 }
 
-/** 경로선 하나. 스타일마다 굵기, 빛, 점선이 다르다. 네이티브 영상(BoardClip.swift)이 같은 모양으로 그린다. */
+/** 경로선 하나. 보관함의 작은 그림과 이미지, 영상 미리보기에 쓴다. 네이티브 영상(BoardClip.swift)이 같은 모양으로 그린다. */
 export function RouteStroke({ d, width, routeStyle }: { d: string; width: number; routeStyle: RouteStyle }) {
   const round = { fill: 'none' as const, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   switch (routeStyle) {
@@ -219,8 +183,6 @@ export function RouteStroke({ d, width, routeStyle }: { d: string; width: number
           <Path d={d} stroke="#fff" strokeWidth={width} {...round} />
         </>
       );
-    case 'dash':
-      return <Path d={d} stroke="#fff" strokeWidth={width * 1.2} strokeDasharray={`${width * 0.1} ${width * 2.4}`} {...round} />;
     default:
       return <Path d={d} stroke="#fff" strokeWidth={width} {...round} />;
   }
@@ -261,9 +223,6 @@ const styles = StyleSheet.create({
   },
   plusText: { color: Colors.text, fontSize: 24, fontFamily: Fonts.sans, marginTop: -2 },
   emptyText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  mine: { borderWidth: 2, borderColor: Colors.accent },
-  mineTag: { position: 'absolute', backgroundColor: Colors.accent, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
-  mineTagText: { color: Colors.accentText, fontFamily: Fonts.sansBold, fontSize: 10 },
   caption: { position: 'absolute', top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   captionPill: { alignSelf: 'center', maxWidth: '100%', backgroundColor: 'rgba(11,13,16,0.62)' },
   captionText: { color: '#fff', fontFamily: Fonts.sansBold, textAlign: 'center', alignSelf: 'stretch', padding: 0 },

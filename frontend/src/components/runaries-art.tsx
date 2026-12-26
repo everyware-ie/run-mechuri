@@ -5,7 +5,7 @@ import Svg, { G, Path } from 'react-native-svg';
 import { DRAWING_BACKGROUNDS } from '@/constants/drawing-backgrounds';
 import { Colors } from '@/constants/theme';
 import { apiBase } from '@/lib/account';
-import { columnsFor, defaultBackgroundIndex, routePath, routeStyleOf } from '@/lib/drawing';
+import { columnsFor, defaultBackgroundIndex, routePath, strokeOf } from '@/lib/drawing';
 import type { Thumb } from '@/lib/runaries';
 import { RouteStroke } from './drawing-board';
 
@@ -101,7 +101,7 @@ function ThumbCell({ thumb, width, height, token }: Size & { thumb: Thumb; token
       )}
       <Svg style={styles.fill} width={width} height={height}>
         <RouteStroke d={routePath(thumb.points, width, height, 0.18)} width={Math.max(0.9, Math.min(width, height) / 26)}
-          routeStyle={routeStyleOf(thumb.routeStyle)} />
+          routeStyle={strokeOf(thumb.routeStyle)} />
       </Svg>
     </View>
   );

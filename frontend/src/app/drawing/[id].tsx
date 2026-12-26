@@ -10,7 +10,7 @@ import { getSavedToken } from '@/lib/account';
 import { loadCachedBoard, saveCachedBoard } from '@/lib/drawing-cache';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import {
-  REPORT_REASONS, canInvite, nextSlot, canShare, errorText, getBoard, hideCell, myCell,
+  REPORT_REASONS, canInvite, canShare, errorText, getBoard, hideCell, myCell,
   removeCell, reportCell, type BoardView, type CellView,
 } from '@/lib/drawing';
 import { boardName, dayText, inviteMessage, koreaToday, leftText, notStarted, periodText } from '@/lib/runaries';
@@ -34,9 +34,9 @@ export default function DrawingBoardScreen() {
     setError('');
     try {
       setToken(await getSavedToken());
-      // 보관함에서 받아 둔 것이 있으면 먼저 보이고, 서버 응답이 오면 바꾼다(FRD §1 불러오는 동안)
+      // 기기에 둔 것이 있으면 먼저 보이고, 서버 응답이 오면 바꾼다(FRD §1 불러오는 동안). 방금 올린 것도 여기 있다
       const cached = await loadCachedBoard(id);
-      if (cached) setBoard((now) => now ?? cached);
+      if (cached) setBoard(cached);
       const fresh = await getBoard(id);
       setBoard(fresh);
       void saveCachedBoard(fresh);
@@ -70,7 +70,7 @@ export default function DrawingBoardScreen() {
   const canEdit = !board.closed;
   const waiting = notStarted(board, today);
 
-  const openPick = (slot: number) => router.push({ pathname: '/drawing/pick', params: { id: board.id, slot: String(slot) } });
+  const openPick = () => router.push({ pathname: '/drawing/pick', params: { id: board.id } });
   const confirmRemove = (slot: number) =>
     Alert.alert('내 칸을 뺄까요?', '올린 기록과 사진이 이 함께 그리기에서 지워져요. 내 폰의 원래 기록은 그대로예요.', [
       { text: '돌아가기', style: 'cancel' },
@@ -91,12 +91,11 @@ export default function DrawingBoardScreen() {
       if (board.closed) return Alert.alert('끝난 러너리즈라 더 올릴 수 없어요');
       if (waiting) return Alert.alert(`${dayText(board.startDate)}부터 올릴 수 있어요`);
       if (mine) return Alert.alert('이미 내 칸이 있어요', '함께 그리기 하나에는 한 칸만 채울 수 있어요.');
-      // 어느 빈 칸을 눌러도 가장 위의 빈 칸에 들어간다(FRD §5)
-      return openPick(nextSlot(board));
+      return openPick();
     }
     if (cell.mine) {
       return Alert.alert('내 칸', undefined, [
-        ...(canEdit ? [{ text: '기록 바꾸기', onPress: () => openPick(slot) }] : []),
+        ...(canEdit ? [{ text: '다시 꾸미기', onPress: openPick }] : []),
         { text: '내 칸 빼기', style: 'destructive' as const, onPress: () => confirmRemove(slot) },
         { text: '닫기', style: 'cancel' as const },
       ]);
@@ -126,7 +125,7 @@ export default function DrawingBoardScreen() {
           </Text>
         </View>
         <View style={{ alignSelf: 'center' }}>
-          <DrawingBoard slots={board.slots} cells={board.cells} width={boardWidth} token={token} boardId={board.id}
+          <DrawingBoard slots={board.slots} cells={board.cells} width={boardWidth} token={token}
             onCell={onCell} card />
         </View>
         <Text style={styles.hint}>

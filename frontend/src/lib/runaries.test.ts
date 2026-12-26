@@ -1,5 +1,5 @@
 import {
-  addMonths, archiveItems, archiveRows, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
+  addMonths, agoText, archiveItems, archiveRows, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
   koreaToday, leftText, mergeFirstPage, periodText, quickOf, runDay, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
   type BoardSummary,
 } from './runaries';
@@ -16,6 +16,13 @@ describe('기간 (FRD §2)', () => {
   it('한국 날짜로 오늘을 정한다', () => {
     expect(koreaToday(Date.parse('2026-12-25T15:00:00Z'))).toBe('2026-12-26');
     expect(koreaToday(Date.parse('2026-12-25T14:59:59Z'))).toBe('2026-12-25');
+  });
+  it('러닝한 날은 오늘과 어제, 그 전 닷새는 요일, 더 오래되면 날짜로 쓴다', () => {
+    const at = (day: string) => agoText(`${day}T12:00:00+09:00`, TODAY);
+    expect(['2026-12-26', '2026-12-25', '2026-12-24', '2026-12-20', '2026-12-19'].map(at))
+      .toEqual(['오늘', '어제', '목요일', '일요일', '12월 19일']);
+    // 한국 날짜로 본다
+    expect(agoText('2026-12-25T15:10:00Z', TODAY)).toBe('오늘');
   });
   it('이번 주는 일요일부터 토요일, 이번 달은 1일부터 말일이다', () => {
     expect(thisWeek(TODAY)).toEqual({ startDate: '2026-12-20', endDate: '2026-12-26' });

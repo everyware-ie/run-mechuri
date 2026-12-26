@@ -84,7 +84,7 @@ it('로그인을 마치고 돌아오면 다시 누르지 않아도 함께하고 
   await act(async () => { mockFocus(); });
   expect(mockJoin).toHaveBeenCalledWith('b1');
   expect(mockRouter.replace).toHaveBeenCalledWith('/drawing/b1');
-  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drawing/pick', params: { id: 'b1', slot: '0' } });
+  expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/drawing/pick', params: { id: 'b1' } });
   expect(mockPending).toBeNull();
 });
 

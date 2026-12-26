@@ -1,4 +1,4 @@
-import { getSavedToken, request } from '@/lib/account';
+import { apiBase, getSavedToken, request } from '@/lib/account';
 import type { BoardSummary, Period } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md
@@ -18,16 +18,25 @@ export const PHOTO_BACKGROUND = 'photo';
 export const MAX_CAPTION = 20;
 export const ROUTE_SCALE_MIN = 0.5;
 export const ROUTE_SCALE_MAX = 1;
-/** 경로 선 스타일(FRD §5). 서버가 받는 값이다. */
-export type RouteStyle = 'plain' | 'neon' | 'dash';
-export const ROUTE_STYLES: { id: RouteStyle; label: string }[] = [
-  { id: 'plain', label: '기본' }, { id: 'neon', label: '네온' }, { id: 'dash', label: '점선' },
+/** 경로 프리셋(FRD §5). 편집 화면과 같은 프리셋이고 서버가 받는 값이다. */
+export type CellPreset = 'default-drawing' | 'light-runner' | 'trace' | 'segment-lighting' | 'spark-particles' | 'footprint-glow' | 'quail-runner';
+export const CELL_PRESETS: { id: CellPreset; label: string }[] = [
+  { id: 'default-drawing', label: '기본' }, { id: 'light-runner', label: '불빛' }, { id: 'trace', label: '트레이스' },
+  { id: 'segment-lighting', label: '구간' }, { id: 'spark-particles', label: '불꽃' }, { id: 'footprint-glow', label: '발자국' },
 ];
-/** 옛 칸이나 모르는 값은 기본으로 본다. */
-export const routeStyleOf = (value: string | null | undefined): RouteStyle =>
-  ROUTE_STYLES.find((s) => s.id === value)?.id ?? 'plain';
-export type StatOptions = { caption: string; routeScale: number; showTime: boolean; showPace: boolean; routeStyle: RouteStyle };
-export const DEFAULT_STAT: StatOptions = { caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'plain' };
+/** 편집 화면에서 찾은 사람에게만 보인다. */
+export const QUAIL_PRESET: { id: CellPreset; label: string } = { id: 'quail-runner', label: '메추리' };
+/** 1.1.0까지 올린 칸의 값 */
+const OLD_STYLES: Record<string, CellPreset> = { plain: 'default-drawing', neon: 'light-runner', dash: 'trace' };
+/** 모르는 값은 기본으로 본다. 나중에 늘어난 프리셋을 옛 앱이 받을 수 있다. */
+export const presetOf = (value: string | null | undefined): CellPreset =>
+  OLD_STYLES[value ?? ''] ?? [...CELL_PRESETS, QUAIL_PRESET].find((p) => p.id === value)?.id ?? 'default-drawing';
+/** 프리셋을 그대로 그리기에는 작은 그림에 쓰는 선. 빛이 있는 프리셋은 빛나는 선으로 보인다. */
+export type RouteStyle = 'plain' | 'neon';
+export const strokeOf = (value: string | null | undefined): RouteStyle =>
+  (['default-drawing', 'trace'].includes(presetOf(value)) ? 'plain' : 'neon');
+export type StatOptions = { caption: string; routeScale: number; showTime: boolean; showPace: boolean; routeStyle: CellPreset };
+export const DEFAULT_STAT: StatOptions = { caption: '', routeScale: 0.8, showTime: true, showPace: false, routeStyle: 'default-drawing' };
 
 export type DrawingPoint = { latitude: number; longitude: number };
 export type CellRecord = { startedAt: number; durationSeconds: number; distanceMeters: number; points: DrawingPoint[] };
@@ -136,15 +145,20 @@ async function call<T>(path: string, init: RequestInit = {}, needsLogin = true, 
   const token = anonymous ? null : await getSavedToken();
   if (!token && needsLogin) throw new DrawingError('NO_LOGIN', 401);
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+  const stop = () => abort.abort();
+  const timer = setTimeout(stop, REQUEST_TIMEOUT_MS);
+  if (init.signal?.aborted) stop();
+  init.signal?.addEventListener('abort', stop);
   let res: Response;
   try {
     res = await request(path, { ...init, token: token ?? undefined, signal: abort.signal });
   } catch (e) {
+    if (init.signal?.aborted) throw new DrawingError('CANCELLED', 0);
     if (abort.signal.aborted) throw new DrawingError('TIMEOUT', 0);
     throw e;
   } finally {
     clearTimeout(timer);
+    init.signal?.removeEventListener('abort', stop);
   }
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
@@ -175,27 +189,45 @@ export async function getPreview(id: string): Promise<Preview> {
   }
 }
 export const joinBoard = (id: string) => call<void>(`/boards/${id}/join`, { method: 'POST' });
-export const fillCell = (id: string, slot: number, body: CellRequest) =>
-  call<BoardView>(`/boards/${id}/cells/${slot}`, { method: 'PUT', body: json(body) });
+export const fillCell = (id: string, slot: number, body: CellRequest, signal?: AbortSignal) =>
+  call<BoardView>(`/boards/${id}/cells/${slot}`, { method: 'PUT', body: json(body), signal });
 export const removeCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}`, { method: 'DELETE' });
 export const reportCell = (id: string, slot: number, reason: ReportReason) =>
   call<void>(`/boards/${id}/cells/${slot}/report`, { method: 'POST', body: json({ reason }) });
 export const hideCell = (id: string, slot: number) => call<void>(`/boards/${id}/cells/${slot}/hide`, { method: 'POST' });
 
-/** 사진을 올린다. 파일은 앱 캐시의 file:// 경로다. */
-export async function uploadCellPhoto(id: string, slot: number, fileUri: string): Promise<void> {
+/** 사진을 올리다 포기하는 시간. 1600px 사진이 느린 연결에서도 끝날 만큼 둔다. */
+const PHOTO_TIMEOUT_MS = 120_000;
+/** 사진을 올린다. 파일은 앱 캐시의 file:// 경로다. 올린 만큼을 알 수 있게 fetch 대신 XMLHttpRequest를 쓴다. */
+export async function uploadCellPhoto(id: string, slot: number, fileUri: string,
+                                      { signal, onProgress }: { signal?: AbortSignal; onProgress?: (ratio: number) => void } = {}): Promise<void> {
   const token = await getSavedToken();
   if (!token) throw new DrawingError('NO_LOGIN', 401);
-  const blob = await (await fetch(fileUri)).blob();
-  const res = await request(`/boards/${id}/cells/${slot}/photo`, {
-    method: 'PUT',
-    token,
-    body: blob,
-    headers: { 'Content-Type': 'image/jpeg' },
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new DrawingError((body as { error?: string }).error ?? 'UNKNOWN', res.status);
+  if (signal?.aborted) throw new DrawingError('CANCELLED', 0);
+  const xhr = new XMLHttpRequest();
+  const stop = () => xhr.abort();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      xhr.open('PUT', `${apiBase}/boards/${id}/cells/${slot}/photo`);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('Content-Type', 'image/jpeg');
+      xhr.timeout = PHOTO_TIMEOUT_MS;
+      xhr.upload.onprogress = (e) => { if (e.total > 0) onProgress?.(Math.min(1, e.loaded / e.total)); };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) return resolve();
+        let code = 'UNKNOWN';
+        try { code = JSON.parse(xhr.responseText).error ?? code; } catch { /* 코드가 없는 응답 */ }
+        reject(new DrawingError(code, xhr.status));
+      };
+      xhr.onerror = () => reject(new DrawingError('NETWORK', 0));
+      xhr.ontimeout = () => reject(new DrawingError('TIMEOUT', 0));
+      xhr.onabort = () => reject(new DrawingError('CANCELLED', 0));
+      signal?.addEventListener('abort', stop);
+      // React Native는 파일 주소를 그대로 받아 기기에서 읽어 보낸다
+      xhr.send({ uri: fileUri } as unknown as XMLHttpRequestBodyInit);
+    });
+  } finally {
+    signal?.removeEventListener('abort', stop);
   }
 }
 
@@ -206,14 +238,6 @@ export const myCell = (board: BoardView) => board.cells.find((c) => c.mine) ?? n
 export const canShare = (board: BoardView) => board.filled >= MIN_CELLS;
 
 /** FRD §4 초대 링크는 마감 전이고 10명이 안 찼을 때만 보낸다. */
-/** 새로 채울 칸 번호(채운 칸 바로 아래). 서버가 올린 순서대로 배정하므로 보내는 번호는 참고용이다(FRD §5). */
-export const nextSlot = (board: BoardView) => {
-  const used = new Set(board.cells.map((c) => c.slot));
-  let slot = 0;
-  while (used.has(slot)) slot++;
-  return slot;
-};
-
 export const canInvite = (board: BoardView) => !board.closed && board.members < MAX_CELLS;
 
 /** FRD §5 기간 안에 시작한 기록만 올린다. 서버와 같게 한국 날짜로 본다. */
@@ -281,6 +305,15 @@ export function visibleRegion(photo: { width: number; height: number }, cell: Re
   return { x, y, width: w, height: h };
 }
 
+/** 사진을 칸 너비 기준으로 dx, dy만큼 끌었을 때의 중심. 더 갈 수 없는 데까지 가면 거기서 멈춘다. */
+export function movedCrop(photo: { width: number; height: number }, cell: Rect, crop: { x: number; y: number }, dx: number, dy: number) {
+  const scale = Math.max(FRAME.width / photo.width, FRAME.height / photo.height);
+  const now = visibleRegion(photo, cell, crop.x, crop.y);
+  const center = { x: (now.x + now.width / 2 - dx / scale) / photo.width, y: (now.y + now.height / 2 - dy / scale) / photo.height };
+  const next = visibleRegion(photo, cell, center.x, center.y);
+  return { x: (next.x + next.width / 2) / photo.width, y: (next.y + next.height / 2) / photo.height };
+}
+
 /** 서버로 올리는 경로 크기를 줄인다. 처음과 끝은 남기고 일정 간격으로 고른다. */
 export function thinPoints<T>(points: T[], max = 400): T[] {
   if (points.length <= max) return points;
@@ -343,11 +376,7 @@ export function routePoints(points: DrawingPoint[], width: number, height: numbe
 }
 
 /** 경로를 칸 안에 맞춰 SVG path 문자열로 만든다. */
-export function routePath(points: DrawingPoint[], width: number, height: number, pad = 0.12): string {
-  return routePoints(points, width, height, pad)
-    .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ');
-}
+export const routePath = (points: DrawingPoint[], width: number, height: number, pad = 0.12) => pathOf(routePoints(points, width, height, pad));
 
 /** 기본 배경 ID(default-1~6)를 앱의 기본 이미지로 바꾼다. */
 export const defaultBackgroundIndex = (background: string | null) => {
@@ -366,9 +395,30 @@ export function pathEnds(path: string): { start: { x: number; y: number }; end: 
 /** 경로 크기를 허용 범위 안으로 맞춘다. */
 export const clampRouteScale = (v: number) => Math.min(ROUTE_SCALE_MAX, Math.max(ROUTE_SCALE_MIN, v));
 
-/** 기록의 좌표에서 위도와 경도만 남긴다. */
-export const drawingPointsOf = (coordinates: { latitude: number; longitude: number }[]): DrawingPoint[] =>
-  coordinates.map((c) => ({ latitude: c.latitude, longitude: c.longitude }));
+/**
+ * 기록의 좌표에서 위치를 빼고 모양만 남긴다(FRD §5 올리는 경로). 가운데를 0으로 옮기고 경도에 위도의 cos을 곱한다.
+ * 위도 0 근처에서는 가로세로 비율이 1이라 routePoints로 그려도 같은 그림이다. 서버(RouteShape)도 같은 식으로 한 번 더 바꾼다.
+ */
+export function shapeOf(coordinates: { latitude: number; longitude: number }[]): DrawingPoint[] {
+  if (coordinates.length === 0) return [];
+  const lats = coordinates.map((c) => c.latitude), lons = coordinates.map((c) => c.longitude);
+  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2, midLon = (Math.min(...lons) + Math.max(...lons)) / 2;
+  const kx = Math.cos(midLat * Math.PI / 180);
+  const round = (v: number) => Math.round(v * 1e6) / 1e6 + 0; // -0을 없앤다
+  return coordinates.map((c) => ({ latitude: round(c.latitude - midLat), longitude: round((c.longitude - midLon) * kx) }));
+}
+
+/** 경로가 상자 끝에 닿지 않게 두는 여백. 선 두께만큼이다. */
+const ROUTE_PAD = 0.03;
+/** 칸 안의 경로 좌표(칸 왼쪽 위가 0). 칸 가운데에 두고 높이는 칸 높이의 routeScale배다. */
+export function cellRoute(points: DrawingPoint[], width: number, height: number, routeScale: number): { x: number; y: number }[] {
+  const side = height * routeScale;
+  const dx = (width - side) / 2, dy = (height - side) / 2;
+  return routePoints(points, side, side, ROUTE_PAD).map((p) => ({ x: p.x + dx, y: p.y + dy }));
+}
+/** 좌표를 SVG path 문자열로 만든다. */
+export const pathOf = (points: { x: number; y: number }[]) =>
+  points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
 /** 영상에서 경로가 그려지는 방식. 동시에: 모든 칸이 같은 시간에, 차례로: 한 칸씩 이어서(FRD §9). */
 export type ClipMode = 'together' | 'sequence';

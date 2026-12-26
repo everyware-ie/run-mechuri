@@ -610,8 +610,18 @@ class DrawingService {
                 .filter(w -> w.name() != null).toList();
     }
 
+    /**
+     * 사진을 바꾸면 주소도 바뀐다. 앱은 주소로 사진을 기억해서, 같은 주소면 바꾸기 전 사진을 계속 보인다.
+     * 파일 이름은 {@code 판/칸-무작위.확장자}라 무작위 앞부분을 붙인다.
+     */
     private static String photoUrl(BoardCell c) {
-        return c.getPhotoFile() == null ? null : "/boards/" + c.getBoardId() + "/cells/" + c.getSlot() + "/photo";
+        String file = c.getPhotoFile();
+        if (file == null) {
+            return null;
+        }
+        int from = file.indexOf('-', file.lastIndexOf('/')) + 1;
+        String version = file.substring(from, Math.min(file.length(), from + 8));
+        return "/boards/" + c.getBoardId() + "/cells/" + c.getSlot() + "/photo?v=" + version;
     }
 
     /** 저장된 기록. 아직 바꾸지 않은 옛 행이라도 실제 좌표는 밖으로 나가지 않는다. */

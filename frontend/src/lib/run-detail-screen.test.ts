@@ -17,6 +17,8 @@ jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ setSelecte
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-device', () => ({ modelName: 'test', osName: 'iOS', osVersion: 'test' }));
 jest.mock('@/components/run-map', () => ({ RunMap: () => null }));
+const mockUploads = jest.fn();
+jest.mock('@/components/run-uploads', () => ({ RunUploads: (props: unknown) => { mockUploads(props); return null; } }));
 jest.mock('@/components/screen-header', () => ({ ScreenHeader: () => null }));
 jest.mock('@/components/run-tracking-ui', () => ({ RunDisclosure: () => null, RunMetric: () => null, RunStatus: () => null, runUI: {} }));
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ trackingEnabled: true, Tracking: { detail: jest.fn(), refreshHealthHeart: jest.fn(), appVersion: '1', buildVersion: '1' } }));
@@ -42,6 +44,15 @@ test('a different record never shows the previous record or its actions while lo
   await act(async () => { renderer.update(createElement(RunDetail)); });
   expect(text()).not.toContain('오늘도 달렸어요.');
   expect(renderer.root.findAllByType(ThemedButton).some(node => node.props.title === '기록 삭제')).toBe(false);
+});
+test('only a finished run with a route offers uploads', async () => {
+  detail.mockResolvedValue(record('a'));
+  await act(async () => { renderer = create(createElement(RunDetail)); });
+  expect(mockUploads).not.toHaveBeenCalled();
+  mockId = 'b';
+  detail.mockResolvedValue({ ...record('b'), summary: { ...record('b').summary, hasDrawableRoute: true } });
+  await act(async () => { renderer.update(createElement(RunDetail)); });
+  expect(mockUploads).toHaveBeenLastCalledWith({ recordID: 'b', startedAt: 1 });
 });
 test('a failed read can retry without showing another record or retaining the error', async () => {
   detail.mockRejectedValueOnce(new Error('temporary')).mockResolvedValue(record('a'));
