@@ -88,6 +88,11 @@ export const loadCachedBoard = (id: string, today = koreaToday()) => withOwner<B
   const board = decodeBoards(await AsyncStorage.getItem(BOARD_KEY), owner).find((b) => b.id === id);
   return board ? { ...board, closed: board.closed || isOver(board, today) } : null;
 });
+/** 나간 것은 지운다. 초대로 다시 들어왔을 때 전에 올린 러닝이 남아 보이지 않게 한다. */
+export const forgetCachedBoard = (id: string) => withOwner<void>(undefined, async (owner) => {
+  const others = decodeBoards(await AsyncStorage.getItem(BOARD_KEY), owner).filter((b) => b.id !== id);
+  await AsyncStorage.setItem(BOARD_KEY, encodeBoards(others, owner));
+});
 export const saveCachedBoard = (board: BoardView) => withOwner<void>(undefined, async (owner) => {
   const others = decodeBoards(await AsyncStorage.getItem(BOARD_KEY), owner).filter((b) => b.id !== board.id);
   await AsyncStorage.setItem(BOARD_KEY, encodeBoards([board, ...others], owner));

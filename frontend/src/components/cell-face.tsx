@@ -33,15 +33,17 @@ type Props = {
   showTime: boolean;
   showPace: boolean;
   background: ReactNode;
-  /** 값이 커질 때마다 경로를 처음부터 한 번 그린다. 0이면 완성된 모습 */
-  play?: number;
+  /** 값이 커질 때마다 경로를 처음부터 한 번 그린다. 0이면 완성된 모습, null이면 아직 비워 둔다 */
+  play?: number | null;
   /** 보는 사람의 칸이면 주황 테두리를 두른다 */
   mine?: boolean;
   /** 이름과 한 줄 글을 직접 쓰는 화면에서 그 자리를 대신한다 */
   head?: ReactNode;
+  /** 오른쪽 위에 얹는 것(받은 응원). 있으면 이름이 그 앞에서 끝난다 */
+  corner?: ReactNode;
 };
 
-export function CellFace({ width, height, name, caption, record, preset, routeScale, showTime, showPace, background, play, mine, head }: Props) {
+export function CellFace({ width, height, name, caption, record, preset, routeScale, showTime, showPace, background, play, mine, head, corner }: Props) {
   const u = width / CELL_BASE;
   const lines = useCaptionLines({ caption, points: record.points, routeScale, width, height }).lines;
   const { time, pace } = statTexts(record, name, { showTime, showPace });
@@ -56,7 +58,7 @@ export function CellFace({ width, height, name, caption, record, preset, routeSc
       </View>
       {head ?? (
         <View pointerEvents="none" style={styles.fill}>
-          <Text numberOfLines={1} style={[styles.text, styles.name, { left: LEFT * u, top: NAME.top * u, right: LEFT * u, fontSize: NAME.size * u, lineHeight: NAME.line * u }]}>{name}</Text>
+          <Text numberOfLines={1} style={[styles.text, styles.name, { left: LEFT * u, top: NAME.top * u, right: (corner ? 196 : LEFT) * u, fontSize: NAME.size * u, lineHeight: NAME.line * u }]}>{name}</Text>
           {/* 줄은 이미 나눴다. 너비를 정하지 않아 여기서 다시 나뉘지 않는다 */}
           {lines.map((line, i) => (
             <Text key={i} numberOfLines={1} style={[styles.text, styles.caption, {
@@ -71,6 +73,7 @@ export function CellFace({ width, height, name, caption, record, preset, routeSc
           {(record.distanceMeters / 1000).toFixed(2)}<Text style={{ fontSize: 14 * u }}>km</Text>
         </Text>
       </View>
+      {corner && <View pointerEvents="none" style={[styles.corner, { right: 12 * u, top: 10 * u }]}>{corner}</View>}
       {mine && <View pointerEvents="none" style={[styles.fill, styles.mine]} />}
     </View>
   );
@@ -87,5 +90,6 @@ const styles = StyleSheet.create({
   name: { position: 'absolute' },
   caption: { position: 'absolute', fontFamily: Fonts.sans },
   stat: { position: 'absolute', alignItems: 'flex-end' },
+  corner: { position: 'absolute' },
   mine: { borderWidth: 3, borderColor: Colors.accent, borderRadius: 18 },
 });

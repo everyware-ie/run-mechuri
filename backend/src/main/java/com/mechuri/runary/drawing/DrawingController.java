@@ -35,6 +35,7 @@ class DrawingController {
     record AgainRequest(String name, LocalDate startDate, LocalDate endDate) {}
     record NameRequest(String name) {}
     record ReportRequest(String reason) {}
+    record CheerRequest(String kind) {}
 
     private final DrawingService service;
 
@@ -150,6 +151,26 @@ class DrawingController {
     ResponseEntity<Void> unhide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
         service.hideCell(me(jwt), id, slot, false);
         return ResponseEntity.noContent().build();
+    }
+
+    /** 응원을 보내거나 다른 말로 바꾼다(FRD §15). */
+    @PutMapping("/boards/{id}/cells/{slot}/cheer")
+    ResponseEntity<Void> cheer(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
+                               @RequestBody CheerRequest request) {
+        service.cheer(me(jwt), id, slot, request.kind());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/boards/{id}/cells/{slot}/cheer")
+    ResponseEntity<Void> takeCheer(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
+        service.takeCheer(me(jwt), id, slot);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** 내 러닝 화면을 열었다. 받은 응원을 본 것으로 두고 지금 모습을 돌려준다. */
+    @PostMapping("/boards/{id}/cheers/seen")
+    BoardView seeCheers(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+        return service.seeCheers(me(jwt), id);
     }
 
     @ExceptionHandler(DrawingException.class)

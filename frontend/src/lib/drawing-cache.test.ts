@@ -17,7 +17,7 @@ const summary = (id: string, startDate = '2026-12-13', name = '한강'): BoardSu
 });
 const board = (id: string, endDate = '2026-12-26'): BoardView => ({
   id, layout: 'ROWS_4', weekStart: '2026-12-20', startDate: '2026-12-20', endDate, name: null, closesAt: '', closed: false,
-  filled: 0, members: 1, slots: 1, cells: [], waiting: [], nextBoardId: null,
+  filled: 0, members: 1, slots: 1, cells: [], waiting: [], myKey: null, nextBoardId: null,
 });
 
 beforeEach(() => mockStore.clear());

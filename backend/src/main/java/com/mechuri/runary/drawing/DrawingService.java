@@ -62,25 +62,28 @@ class DrawingService {
                        String caption, Double routeScale, Boolean showTime, Boolean showPace, String routeStyle) {}
     record CellView(int slot, boolean mine, boolean hidden, String name, String background, Double cropX, Double cropY,
                     String photoUrl, CellRecord record, String caption, Double routeScale, Boolean showTime,
-                    Boolean showPace, String routeStyle) {}
+                    Boolean showPace, String routeStyle, List<CheerView> cheers) {}
+    /** 응원 하나(FRD §15). 새것이 앞이다. 숨긴 사람이 보낸 것은 주지 않는다. */
+    record CheerView(String name, Cheer.Kind kind, boolean mine) {}
     /** 함께하지만 아직 안 올린 사람. key는 앱이 그날의 문구를 고를 때 쓴다. 계정 번호는 주지 않는다. */
     record Waiting(String key, String name) {}
-    /** weekStart와 slots는 이미 나간 앱이 쓴다. waiting과 nextBoardId는 하나를 열 때만 채운다. */
+    /** weekStart와 slots는 이미 나간 앱이 쓴다. waiting, myKey, nextBoardId는 하나를 열 때만 채운다. */
     record BoardView(String id, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate, LocalDate weekStart,
                      Instant closesAt, boolean closed, int filled, int members, int slots, List<CellView> cells,
-                     List<Waiting> waiting, String nextBoardId) {}
+                     List<Waiting> waiting, String myKey, String nextBoardId) {}
     record Preview(String inviter, Board.Layout layout, String name, LocalDate startDate, LocalDate endDate, LocalDate weekStart,
                    Instant closesAt, boolean closed, int filled, int members, boolean full, boolean member) {}
     /** 보관함의 작은 그림 한 줄. 경로는 점을 줄여서 준다. */
     record Thumb(int slot, String background, Double cropX, Double cropY, String photoUrl, String routeStyle, List<Point> points) {}
     record BoardSummary(String id, String name, LocalDate startDate, LocalDate endDate, Instant closesAt, boolean closed,
-                        int filled, int members, boolean mine, List<Thumb> thumbs) {}
+                        int filled, int members, boolean mine, int newCheers, List<Thumb> thumbs) {}
     record BoardPage(List<BoardSummary> ongoing, List<BoardSummary> ended, String next) {}
     record Again(BoardView board, boolean created) {}
 
     private final BoardRepository boards;
     private final BoardMemberRepository members;
     private final BoardCellRepository cells;
+    private final CheerRepository cheers;
     private final CellReportRepository reports;
     private final AccountHideRepository hides;
     private final AccountRepository accounts;
@@ -89,12 +92,13 @@ class DrawingService {
     private final TransactionTemplate tx;
 
     DrawingService(BoardRepository boards, BoardMemberRepository members, BoardCellRepository cells,
-                   CellReportRepository reports, AccountHideRepository hides, AccountRepository accounts,
+                   CheerRepository cheers, CellReportRepository reports, AccountHideRepository hides, AccountRepository accounts,
                    ObjectMapper json, @Value("${app.photo-dir:./data/photos}") String photoDir,
                    PlatformTransactionManager transactions) {
         this.boards = boards;
         this.members = members;
         this.cells = cells;
+        this.cheers = cheers;
         this.reports = reports;
         this.hides = hides;
         this.accounts = accounts;
@@ -161,8 +165,16 @@ class DrawingService {
         return accounts.findById(who).map(Account::getNickname).orElse("");
     }
 
-    @Transactional
+    /** 동시에 두 번 눌러 늦은 쪽은 저장이 거절된다. 거래를 새로 열면 이미 들어가 있는 것을 본다. */
     void join(Long me, String boardId) {
+        try {
+            tx.executeWithoutResult(s -> enter(me, boardId));
+        } catch (DataIntegrityViolationException e) {
+            tx.executeWithoutResult(s -> enter(me, boardId));
+        }
+    }
+
+    private void enter(Long me, String boardId) {
         Board board = board(boardId);
         Optional<BoardMember> already = members.findByBoardIdAndAccountId(boardId, me);
         if (already.isPresent()) {
@@ -176,11 +188,7 @@ class DrawingService {
         if (members.countByBoardId(boardId) >= Board.MAX_CELLS) {
             throw new DrawingException(HttpStatus.CONFLICT, "FULL");
         }
-        try {
-            members.saveAndFlush(new BoardMember(boardId, me));
-        } catch (DataIntegrityViolationException e) {
-            // 동시에 두 번 눌렀다. 먼저 들어간 것이 남아 있다
-        }
+        members.saveAndFlush(new BoardMember(boardId, me));
     }
 
     @Transactional(readOnly = true)
@@ -210,7 +218,7 @@ class DrawingService {
         members.countByBoardIds(ids).forEach(m -> memberCounts.put(m.getBoardId(), m.getCount()));
         Set<Long> hidden = hiddenBy(me);
         return joined.stream()
-                .map(b -> view(b, me, b.getName(), cellsByBoard.getOrDefault(b.getId(), List.of()), hidden,
+                .map(b -> view(b, me, b.getName(), cellsByBoard.getOrDefault(b.getId(), List.of()), hidden, Map.of(),
                         memberCounts.getOrDefault(b.getId(), 0L).intValue()))
                 .toList();
     }
@@ -311,8 +319,59 @@ class DrawingService {
         BoardCell cell = cells.findByBoardIdAndSlot(boardId, slot)
                 .filter(c -> c.getAccountId().equals(me))
                 .orElseThrow(() -> new DrawingException(HttpStatus.NOT_FOUND, "NO_CELL"));
+        deleteCell(cell);
+    }
+
+    /** 응원과 사진까지 함께 지운다. */
+    private void deleteCell(BoardCell cell) {
+        cheers.deleteByCellId(cell.getId());
         deletePhoto(cell);
         cells.delete(cell);
+    }
+
+    /** FRD §15 한 사람이 러닝 하나에 하나. 다른 말을 누르면 바뀐다. 끝난 뒤에도 보낼 수 있다. */
+    void cheer(Long me, String boardId, int slot, String kind) {
+        Cheer.Kind to = Stream.of(Cheer.Kind.values()).filter(k -> k.name().equals(kind)).findFirst()
+                .orElseThrow(() -> new DrawingException(HttpStatus.BAD_REQUEST, "INVALID_CHEER"));
+        try {
+            tx.executeWithoutResult(s -> send(me, boardId, slot, to));
+        } catch (DataIntegrityViolationException e) {
+            // 동시에 두 번 눌렀거나 그사이 칸이 지워졌다. 지금 모습을 보고 다시 한다
+            tx.executeWithoutResult(s -> send(me, boardId, slot, to));
+        }
+    }
+
+    private void send(Long me, String boardId, int slot, Cheer.Kind kind) {
+        BoardCell cell = friendCell(me, boardId, slot);
+        Cheer cheer = cheers.findByCellIdAndAccountId(cell.getId(), me).orElseGet(() -> new Cheer(cell.getId(), me, kind));
+        cheer.change(kind);
+        cheers.saveAndFlush(cheer);
+    }
+
+    @Transactional
+    void takeCheer(Long me, String boardId, int slot) {
+        cheers.take(friendCell(me, boardId, slot).getId(), me);
+    }
+
+    @Transactional
+    BoardView seeCheers(Long me, String boardId) {
+        Board board = board(boardId);
+        requireMember(boardId, me);
+        cells.findByBoardIdAndAccountId(boardId, me).ifPresent(c -> cheers.markSeen(c.getId(), Instant.now()));
+        return view(board, me);
+    }
+
+    /** 응원할 수 있는 칸. 내 것이 아니고, 숨기지 않은 친구의 것이다. */
+    private BoardCell friendCell(Long me, String boardId, int slot) {
+        board(boardId);
+        requireMember(boardId, me);
+        BoardCell cell = cells.findByBoardIdAndSlot(boardId, slot)
+                .filter(c -> !hides.existsByAccountIdAndHiddenAccountId(me, c.getAccountId()))
+                .orElseThrow(() -> new DrawingException(HttpStatus.NOT_FOUND, "NO_CELL"));
+        if (cell.getAccountId().equals(me)) {
+            throw new DrawingException(HttpStatus.BAD_REQUEST, "OWN_CELL");
+        }
+        return cell;
     }
 
     @Transactional
@@ -347,7 +406,7 @@ class DrawingService {
         }
     }
 
-    /** FRD §7 나가기. 내 칸과 사진, 자리가 사라진다. 아무도 남지 않으면 지운다. */
+    /** FRD §7 나가기. 내 칸과 사진, 주고받은 응원, 자리가 사라진다. 아무도 남지 않으면 지운다. */
     @Transactional
     void leave(Long me, String boardId) {
         Board board = board(boardId);
@@ -355,10 +414,8 @@ class DrawingService {
         if (board.isClosed(Instant.now())) {
             throw new DrawingException(HttpStatus.CONFLICT, "CLOSED");
         }
-        cells.findByBoardIdAndAccountId(boardId, me).ifPresent(cell -> {
-            deletePhoto(cell);
-            cells.delete(cell);
-        });
+        cheers.deleteSentIn(boardId, me);
+        cells.findByBoardIdAndAccountId(boardId, me).ifPresent(this::deleteCell);
         members.delete(member);
         members.flush();
         deleteIfAbandoned(board);
@@ -385,6 +442,7 @@ class DrawingService {
     private void deleteBoard(Board board) {
         cells.findByBoardIdOrderBySlot(board.getId()).forEach(this::deletePhoto);
         deleteDirectory(photoDir.resolve(board.getId()));
+        cheers.deleteByBoardId(board.getId());
         cells.deleteByBoardId(board.getId());
         members.deleteByBoardId(board.getId());
         boards.delete(board);
@@ -457,15 +515,19 @@ class DrawingService {
         members.countByBoardIds(ids).forEach(m -> memberCounts.put(m.getBoardId(), m.getCount()));
         Map<String, String> names = new HashMap<>();
         members.findByAccountIdAndBoardIdIn(me, ids).forEach(m -> names.put(m.getBoardId(), m.getCustomName()));
+        Map<String, Long> newCheers = new HashMap<>();
+        cheers.countNew(me, ids).forEach(c -> newCheers.put(c.getBoardId(), c.getCount()));
         Set<Long> hidden = hiddenBy(me);
         java.util.function.Function<Board, BoardSummary> summary = b -> summary(b, me, names.get(b.getId()),
-                cellsByBoard.getOrDefault(b.getId(), List.of()), memberCounts.getOrDefault(b.getId(), 0L).intValue(), hidden);
+                cellsByBoard.getOrDefault(b.getId(), List.of()), memberCounts.getOrDefault(b.getId(), 0L).intValue(),
+                newCheers.getOrDefault(b.getId(), 0L).intValue(), hidden);
         Board last = more ? page.getLast() : null;
         return new BoardPage(ongoing.stream().map(summary).toList(), page.stream().map(summary).toList(),
                 last == null ? null : last.getStartDate() + "_" + last.getId());
     }
 
-    private BoardSummary summary(Board board, Long me, String customName, List<BoardCell> filled, int memberCount, Set<Long> hidden) {
+    private BoardSummary summary(Board board, Long me, String customName, List<BoardCell> filled, int memberCount,
+                                 int newCheers, Set<Long> hidden) {
         List<Thumb> thumbs = filled.stream()
                 .filter(c -> c.getAccountId().equals(me) || !hidden.contains(c.getAccountId()))
                 .map(c -> new Thumb(c.getSlot(), c.getBackground(), c.getCropX(), c.getCropY(), photoUrl(c), c.getRouteStyle(),
@@ -473,7 +535,7 @@ class DrawingService {
                 .toList();
         return new BoardSummary(board.getId(), customName == null ? board.getName() : customName, board.getStartDate(),
                 board.getEndDate(), board.closesAt(), board.isClosed(Instant.now()), filled.size(), memberCount,
-                filled.stream().anyMatch(c -> c.getAccountId().equals(me)), thumbs);
+                filled.stream().anyMatch(c -> c.getAccountId().equals(me)), newCheers, thumbs);
     }
 
     /** 이전 서버가 넣어 기간이 비어 있는 것을 한 주로 채운다. */
@@ -498,13 +560,11 @@ class DrawingService {
         }
     }
 
-    /** FRD §7 탈퇴하면 내 칸이 지워진다. */
+    /** FRD §7 탈퇴하면 내 칸과 주고받은 응원이 지워진다. */
     @Transactional
     void removeAccount(Long accountId) {
-        for (BoardCell cell : cells.findByAccountId(accountId)) {
-            deletePhoto(cell);
-            cells.delete(cell);
-        }
+        cheers.deleteSentBy(accountId);
+        cells.findByAccountId(accountId).forEach(this::deleteCell);
         members.deleteByAccountId(accountId);
         hides.deleteByAccountId(accountId);
         hides.deleteByHiddenAccountId(accountId);
@@ -589,13 +649,36 @@ class DrawingService {
         List<BoardCell> filled = cells.findByBoardIdOrderBySlot(board.getId());
         List<BoardMember> all = members.findByBoardId(board.getId());
         Set<Long> hidden = hiddenBy(me);
-        String name = all.stream().filter(m -> m.getAccountId().equals(me)).map(BoardMember::getCustomName)
-                .filter(java.util.Objects::nonNull).findFirst().orElse(board.getName());
-        BoardView v = view(board, me, name, filled, hidden, all.size());
+        Optional<BoardMember> mine = all.stream().filter(m -> m.getAccountId().equals(me)).findFirst();
+        String name = mine.map(BoardMember::getCustomName).orElse(board.getName());
+        BoardView v = view(board, me, name, filled, hidden, cheersOn(filled, me, hidden), all.size());
         String next = v.closed() ? boards.findByPreviousBoardId(board.getId()).map(Board::getId)
                 .filter(id -> members.existsByBoardIdAndAccountId(id, me)).orElse(null) : null;
         return new BoardView(v.id(), v.layout(), v.name(), v.startDate(), v.endDate(), v.weekStart(), v.closesAt(), v.closed(),
-                v.filled(), v.members(), v.slots(), v.cells(), waiting(me, filled, all, hidden), next);
+                v.filled(), v.members(), v.slots(), v.cells(), waiting(me, filled, all, hidden),
+                mine.map(DrawingService::keyOf).orElse(null), next);
+    }
+
+    /** 칸마다 받은 응원. 보낸 사람은 여기서 쓰는 이름으로, 아직 안 올렸으면 닉네임으로 보인다. */
+    private Map<Long, List<CheerView>> cheersOn(List<BoardCell> filled, Long me, Set<Long> hidden) {
+        List<Cheer> sent = filled.isEmpty() ? List.of()
+                : cheers.findByCellIdInOrderBySentAtDescIdDesc(filled.stream().map(BoardCell::getId).toList());
+        Map<Long, String> names = new HashMap<>();
+        filled.forEach(c -> names.put(c.getAccountId(), c.getDisplayName()));
+        List<Long> unnamed = sent.stream().map(Cheer::getAccountId).filter(id -> !names.containsKey(id)).distinct().toList();
+        if (!unnamed.isEmpty()) {
+            accounts.findAllById(unnamed).forEach(a -> names.put(a.getId(), a.getNickname()));
+        }
+        Map<Long, List<CheerView>> byCell = new HashMap<>();
+        sent.stream().filter(c -> !hidden.contains(c.getAccountId()) && names.get(c.getAccountId()) != null)
+                .forEach(c -> byCell.computeIfAbsent(c.getCellId(), k -> new ArrayList<>())
+                        .add(new CheerView(names.get(c.getAccountId()), c.getKind(), c.getAccountId().equals(me))));
+        return byCell;
+    }
+
+    /** 빈 자리의 문구를 고르는 값. 내 자리도 친구들에게 보이는 것과 같은 문구가 되도록 내 것도 준다. */
+    private static String keyOf(BoardMember m) {
+        return String.valueOf(m.getId());
     }
 
     private List<Waiting> waiting(Long me, List<BoardCell> filled, List<BoardMember> all, Set<Long> hidden) {
@@ -606,7 +689,7 @@ class DrawingService {
                 .sorted(Comparator.comparing(BoardMember::getId)).toList();
         Map<Long, String> nicknames = new HashMap<>();
         accounts.findAllById(left.stream().map(BoardMember::getAccountId).toList()).forEach(a -> nicknames.put(a.getId(), a.getNickname()));
-        return left.stream().map(m -> new Waiting(String.valueOf(m.getId()), nicknames.get(m.getAccountId())))
+        return left.stream().map(m -> new Waiting(keyOf(m), nicknames.get(m.getAccountId())))
                 .filter(w -> w.name() != null).toList();
     }
 
@@ -640,24 +723,26 @@ class DrawingService {
         return hidden;
     }
 
-    /** 이미 가져온 칸, 숨김, 인원으로 응답을 만든다. 여기서는 DB를 다시 조회하지 않는다. */
-    private BoardView view(Board board, Long me, String name, List<BoardCell> filled, Set<Long> hidden, int memberCount) {
+    /** 이미 가져온 칸, 숨김, 응원, 인원으로 응답을 만든다. 여기서는 DB를 다시 조회하지 않는다. */
+    private BoardView view(Board board, Long me, String name, List<BoardCell> filled, Set<Long> hidden,
+                           Map<Long, List<CheerView>> cheersByCell, int memberCount) {
         List<CellView> views = new ArrayList<>();
         for (BoardCell c : filled) {
             boolean mine = c.getAccountId().equals(me);
             if (!mine && hidden.contains(c.getAccountId())) {
                 // 숨긴 사람의 칸은 내용 없이 내려간다(FRD §10)
-                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null, null));
+                views.add(new CellView(c.getSlot(), false, true, null, null, null, null, null, null, null, null, null, null, null, List.of()));
                 continue;
             }
             views.add(new CellView(c.getSlot(), mine, false, c.getDisplayName(), c.getBackground(), c.getCropX(),
                     c.getCropY(), photoUrl(c), record(c), c.getCaption(),
-                    c.getRouteScale(), c.isShowTime(), c.isShowPace(), c.getRouteStyle()));
+                    c.getRouteScale(), c.isShowTime(), c.isShowPace(), c.getRouteStyle(),
+                    cheersByCell.getOrDefault(c.getId(), List.of())));
         }
         views.sort(Comparator.comparingInt(CellView::slot));
         boolean closed = board.isClosed(Instant.now());
         return new BoardView(board.getId(), board.getLayout(), name, board.getStartDate(), board.getEndDate(), board.getWeekStart(),
-                board.closesAt(), closed, filled.size(), memberCount, slotCount(filled, closed), views, null, null);
+                board.closesAt(), closed, filled.size(), memberCount, slotCount(filled, closed), views, null, null, null);
     }
 
     /**

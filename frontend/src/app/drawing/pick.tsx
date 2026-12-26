@@ -11,7 +11,7 @@ import { CellEditor, type Typing } from '@/components/cell-editor';
 import { BackgroundRow, FIRST_BACKGROUND, PresetRow, RunRow, StatRow } from '@/components/cell-options';
 import { NoRuns } from '@/components/no-runs';
 import { ScreenHeader } from '@/components/screen-header';
-import { BigButton, CenterDialog } from '@/components/sheet';
+import { BigButton, CenterDialog, DialogText } from '@/components/sheet';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useRunShape, useUploadRuns, type UploadRun } from '@/hooks/use-upload-runs';
 import { apiBase, fetchMe, getSavedToken } from '@/lib/account';
@@ -217,7 +217,7 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
         </View>
       )}
       <CenterDialog visible={failed !== null} onClose={() => setFailed(null)} title="올리지 못했어요">
-        <Text style={styles.dialogText}>{failed?.text}</Text>
+        <DialogText>{failed?.text}</DialogText>
         {failed?.again && <BigButton title="다시 올리기" onPress={() => void submit()} />}
         <BigButton title={failed?.again ? '나중에' : '닫기'} tone="text" onPress={() => setFailed(null)} />
       </CenterDialog>
@@ -253,5 +253,4 @@ const styles = StyleSheet.create({
   bar: { height: 54, borderRadius: 27, overflow: 'hidden', backgroundColor: 'rgba(255,90,43,0.22)', alignItems: 'center', justifyContent: 'center' },
   barFill: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: Colors.accent },
   barText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text },
-  dialogText: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 22, color: Colors.textMuted },
 });

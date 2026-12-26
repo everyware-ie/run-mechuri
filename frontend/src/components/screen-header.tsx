@@ -37,6 +37,15 @@ export function ScreenHeader({ title, onBack, right }: Props) {
   );
 }
 
+/** 오른쪽 끝의 `⋯`. 누르는 자리만 넓히고 줄의 높이는 그대로 둔다. */
+export function HeaderMore({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel="더 보기">
+      <Text style={styles.more}>⋯</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
@@ -50,5 +59,6 @@ const styles = StyleSheet.create({
   side: { minWidth: 40, minHeight: 22, justifyContent: 'center' },
   sideRight: { alignItems: 'flex-end' },
   back: { fontSize: 20, color: Colors.textMuted, lineHeight: 22 },
+  more: { fontSize: 22, color: Colors.text, lineHeight: 22 },
   title: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },
 });

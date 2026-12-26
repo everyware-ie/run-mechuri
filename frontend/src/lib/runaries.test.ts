@@ -1,6 +1,6 @@
 import {
-  addMonths, agoText, archiveItems, archiveRows, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
-  koreaToday, leftText, mergeFirstPage, periodText, quickOf, runDay, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
+  addMonths, agoText, archiveItems, archiveRows, boardStatus, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
+  koreaToday, leftText, mergeFirstPage, nameList, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
   type BoardSummary,
 } from './runaries';
 import type { SavedResult } from './results-store';
@@ -93,6 +93,39 @@ describe('문구 (FRD §14)', () => {
     expect(isMyTurn(future, TODAY)).toBe(false);
     expect(isMyTurn(board('c', { mine: false }), TODAY)).toBe(true);
     expect(isMyTurn(board('c'), TODAY)).toBe(false);
+  });
+  it('모인 화면의 상태 줄', () => {
+    const at = (over: Partial<BoardSummary>) => boardStatus(board('a', over), TODAY);
+    expect(at({ filled: 3, members: 4 })).toBe('4명 중 3명 올림 · 5일 남음');
+    expect(at({ filled: 4, members: 4 })).toBe('4명 모두 올림 · 5일 남음');
+    expect(at({ filled: 1, members: 1, mine: true })).toBe('친구 기다리는 중 · 5일 남음');
+    expect(at({ filled: 0, members: 1, mine: false })).toBe('첫 러닝 기다리는 중 · 5일 남음');
+    expect(at({ filled: 0, members: 4, mine: false })).toBe('첫 러닝 기다리는 중 · 5일 남음');
+    expect(at({ startDate: '2027-01-03', endDate: '2027-01-09', members: 4, filled: 0, mine: false })).toBe('4명 함께 · 1월 3일 시작');
+    expect(at({ closed: true, filled: 3, members: 4 })).toBe('3명 올림');
+    expect(at({ closed: true, filled: 0, members: 2, mine: false })).toBe('올린 러닝 없음');
+  });
+  it('빈 자리의 문구는 같은 날 모두에게 같고, 다음 날 바뀌고, 끝난 뒤에는 그대로다', () => {
+    const id = '0d9f3c1e-aaaa-bbbb-cccc-1234567890ab';
+    expect(seatText(id, '51', TODAY, false)).toBe(seatText(id, '51', TODAY, false));
+    expect(seatText(id, '51', '2026-12-27', false)).not.toBe(seatText(id, '51', TODAY, false));
+    // 나란히 들어온 여섯 명의 문구가 서로 다르다
+    expect(new Set(['51', '52', '53', '54', '55', '56'].map((k) => seatText(id, k, TODAY, false))).size).toBe(6);
+    expect(seatText(id, '51', '2027-02-01', true)).toBe(seatText(id, '51', TODAY, true));
+    expect(['이번엔 쉬어 감', '이번엔 응원 담당', '다음을 위해 충전 중']).toContain(seatText(id, '51', TODAY, true));
+    expect(typeof seatText(id, '', TODAY, true)).toBe('string');
+  });
+  it('화면에 3분의 1쯤 들어온 칸까지 센다', () => {
+    const heights = [100, 100, 40, 100];
+    expect(revealed(heights, 10, 0)).toBe(0);
+    expect(revealed(heights, 10, 35)).toBe(1);
+    expect(revealed(heights, 10, 144)).toBe(1);
+    expect(revealed(heights, 10, 145)).toBe(2);
+    expect(revealed(heights, 10, 999)).toBe(4);
+  });
+  it('친구 이름은 셋까지 쓴다', () => {
+    expect(nameList(['민준', '하늘', '유진'])).toBe('민준, 하늘, 유진');
+    expect(nameList(['민준', '하늘', '유진', '예린', '도윤'])).toBe('민준, 하늘, 유진 외 2명');
   });
   it('초대 글에는 이름, 기간, runary 링크가 들어간다', () => {
     const text = inviteMessage({ id: 'abc', name: '한강 러너들', startDate: '2026-12-20', endDate: '2026-12-26' }, TODAY);

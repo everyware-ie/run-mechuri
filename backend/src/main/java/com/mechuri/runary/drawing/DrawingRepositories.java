@@ -1,5 +1,6 @@
 package com.mechuri.runary.drawing;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -42,8 +44,8 @@ interface BoardRepository extends JpaRepository<Board, String> {
     List<Board> findAbandoned();
 }
 
-/** 함께 그리기 하나의 참여 인원. 여러 개를 한 번에 셀 때 쓴다. */
-interface MemberCount {
+/** 함께 그리기 하나마다의 개수(참여 인원, 새 응원). 여러 개를 한 번에 셀 때 쓴다. */
+interface BoardCount {
     String getBoardId();
     long getCount();
 }
@@ -54,7 +56,7 @@ interface BoardMemberRepository extends JpaRepository<BoardMember, Long> {
 
     @Query("select m.boardId as boardId, count(m) as count from BoardMember m"
             + " where m.boardId in :boardIds group by m.boardId")
-    List<MemberCount> countByBoardIds(@Param("boardIds") Collection<String> boardIds);
+    List<BoardCount> countByBoardIds(@Param("boardIds") Collection<String> boardIds);
     List<BoardMember> findByAccountId(Long accountId);
     List<BoardMember> findByBoardId(String boardId);
     Optional<BoardMember> findByBoardIdAndAccountId(String boardId, Long accountId);
@@ -74,6 +76,42 @@ interface BoardCellRepository extends JpaRepository<BoardCell, Long> {
     List<BoardCell> findWithRealRoute(Limit limit);
     long countByBoardId(String boardId);
     void deleteByBoardId(String boardId);
+}
+
+interface CheerRepository extends JpaRepository<Cheer, Long> {
+    List<Cheer> findByCellIdInOrderBySentAtDescIdDesc(Collection<Long> cellIds);
+    Optional<Cheer> findByCellIdAndAccountId(Long cellId, Long accountId);
+
+    /** 내 러닝이 받은 응원 가운데 아직 안 본 것. 숨긴 사람이 보낸 것은 세지 않는다(FRD §15). */
+    @Query("select b.boardId as boardId, count(c) as count from Cheer c join BoardCell b on b.id = c.cellId"
+            + " where b.accountId = :me and b.boardId in :boardIds and c.seenAt is null and c.accountId not in"
+            + " (select h.hiddenAccountId from AccountHide h where h.accountId = :me) group by b.boardId")
+    List<BoardCount> countNew(@Param("me") Long me, @Param("boardIds") Collection<String> boardIds);
+
+    @Modifying
+    @Query("update Cheer c set c.seenAt = :now where c.cellId = :cellId and c.seenAt is null")
+    void markSeen(@Param("cellId") Long cellId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from Cheer c where c.cellId = :cellId and c.accountId = :accountId")
+    void take(@Param("cellId") Long cellId, @Param("accountId") Long accountId);
+
+    @Modifying
+    @Query("delete from Cheer c where c.cellId = :cellId")
+    void deleteByCellId(@Param("cellId") Long cellId);
+
+    @Modifying
+    @Query("delete from Cheer c where c.accountId = :accountId")
+    void deleteSentBy(@Param("accountId") Long accountId);
+
+    /** 나갈 때 그 안에서 내가 보낸 것만 지운다. */
+    @Modifying
+    @Query("delete from Cheer c where c.accountId = :accountId and c.cellId in (select b.id from BoardCell b where b.boardId = :boardId)")
+    void deleteSentIn(@Param("boardId") String boardId, @Param("accountId") Long accountId);
+
+    @Modifying
+    @Query("delete from Cheer c where c.cellId in (select b.id from BoardCell b where b.boardId = :boardId)")
+    void deleteByBoardId(@Param("boardId") String boardId);
 }
 
 interface CellReportRepository extends JpaRepository<CellReport, Long> {
