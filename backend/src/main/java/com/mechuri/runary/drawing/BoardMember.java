@@ -25,6 +25,8 @@ class BoardMember {
     private Instant joinedAt;
     // 끝난 뒤 내 목록에서 지운 때. 참여는 남아서 친구들에게는 그대로 보인다(FRD §1)
     private Instant removedAt;
+    // 친구가 올렸다고 마지막으로 소리 내어 알린 때(FRD §16)
+    private Instant alertedAt;
 
     protected BoardMember() {
     }
@@ -42,5 +44,6 @@ class BoardMember {
     void setCustomName(String customName) { this.customName = customName; }
     Instant getJoinedAt() { return joinedAt; }
     boolean isRemoved() { return removedAt != null; }
+    Instant getAlertedAt() { return alertedAt; }
     void setRemovedAt(Instant removedAt) { this.removedAt = removedAt; }
 }

@@ -1,8 +1,10 @@
 import * as Clipboard from 'expo-clipboard';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
 import type { BoardView } from '@/lib/drawing';
+import { shareInvite } from '@/lib/invite-share';
 import { boardName, inviteMessage, periodText } from '@/lib/runaries';
 import { BigButton, BottomSheet } from './sheet';
 
@@ -11,9 +13,16 @@ import { BigButton, BottomSheet } from './sheet';
 export function InviteSheet({ board, today, visible, onClose, onCopied }: {
   board: BoardView; today: string; visible: boolean; onClose: () => void; onCopied: (ok: boolean) => void;
 }) {
-  const message = inviteMessage(board, today);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    if (busy) return;
+    setBusy(true);
+    const sent = await shareInvite(board, today);
+    setBusy(false);
+    if (sent) onClose();
+  };
   const copy = async () => {
-    const ok = await Clipboard.setStringAsync(message).catch(() => false);
+    const ok = await Clipboard.setStringAsync(inviteMessage(board, today)).catch(() => false);
     onClose();
     onCopied(ok);
   };
@@ -24,7 +33,7 @@ export function InviteSheet({ board, today, visible, onClose, onCopied }: {
         <View style={styles.row}><Text style={styles.label}>이름</Text><Text numberOfLines={1} style={styles.value}>{boardName(board, today)}</Text></View>
         <View style={styles.row}><Text style={styles.label}>기간</Text><Text numberOfLines={1} style={styles.value}>{periodText(board)}</Text></View>
       </View>
-      <BigButton title="초대 보내기" onPress={() => { void Share.share({ message }).then((r) => { if (r.action === Share.sharedAction) onClose(); }, () => {}); }} />
+      <BigButton title="카카오톡으로 초대" busy={busy} onPress={() => { void send(); }} />
       <BigButton title="링크 복사" tone="gray" onPress={() => { void copy(); }} />
     </BottomSheet>
   );

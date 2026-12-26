@@ -10,6 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AppUpdatePrompt } from '@/components/app-update-prompt';
 import { Colors } from '@/constants/theme';
+import { usePush } from '@/hooks/use-push';
 import { CreationFlowProvider } from '@/state/creation-flow';
 
 SplashScreen.preventAutoHideAsync();
@@ -20,6 +21,12 @@ SplashScreen.preventAutoHideAsync();
 // 디자인 "1a 야간 네온"(결정문 확정) — 다크 고정. 라이트/다크 전환 없음.
 // AnimatedSplashOverlay가 자체적으로 스플래시를 내리므로, 폰트 로딩 중에는
 // 빈 다크 화면만 보여준다(깜빡임 없이 자연스럽게 이어짐).
+
+/** FRD: group-drawing §16 알림. 화면이 준비된 뒤에 걸어야 알림으로 연 화면으로 갈 수 있다 */
+function PushListener() {
+  usePush();
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -64,6 +71,7 @@ export default function RootLayout() {
           </Stack>
           {/* FRD: app-update. 어느 화면 위에도 뜨도록 루트에 한 번 둔다 */}
           <AppUpdatePrompt />
+          <PushListener />
         </CreationFlowProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

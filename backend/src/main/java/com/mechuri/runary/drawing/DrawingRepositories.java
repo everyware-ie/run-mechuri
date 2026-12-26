@@ -35,6 +35,18 @@ interface BoardRepository extends JpaRepository<Board, String> {
 
     Optional<Board> findByPreviousBoardId(String previousBoardId);
 
+    List<Board> findByEndDateAndDonePushedAtIsNull(LocalDate endDate);
+    List<Board> findByEndDateAndClosingPushedAtIsNull(LocalDate endDate);
+
+    /** 두 번 불려도 한쪽만 1을 받는다. */
+    @Modifying
+    @Query("update Board b set b.donePushedAt = :now where b.id = :id and b.donePushedAt is null")
+    int markDone(@Param("id") String id, @Param("now") Instant now);
+
+    @Modifying
+    @Query("update Board b set b.closingPushedAt = :now where b.id = :id and b.closingPushedAt is null")
+    int markClosing(@Param("id") String id, @Param("now") Instant now);
+
     @Query("select b from Board b where b.startDate is null or b.endDate is null")
     List<Board> findWithoutPeriod();
 
@@ -60,12 +72,25 @@ interface BoardMemberRepository extends JpaRepository<BoardMember, Long> {
     List<BoardMember> findByAccountId(Long accountId);
     List<BoardMember> findByBoardId(String boardId);
     Optional<BoardMember> findByBoardIdAndAccountId(String boardId, Long accountId);
+    @Modifying
+    @Query("update BoardMember m set m.alertedAt = :now where m.id in :ids")
+    void markAlerted(@Param("ids") Collection<Long> ids, @Param("now") Instant now);
+
     List<BoardMember> findByAccountIdAndBoardIdIn(Long accountId, Collection<String> boardIds);
     void deleteByBoardId(String boardId);
     void deleteByAccountId(Long accountId);
 }
 
+/** 올린 사람과 칸에 쓴 이름. */
+interface CellName {
+    Long getAccountId();
+    String getName();
+}
+
 interface BoardCellRepository extends JpaRepository<BoardCell, Long> {
+    @Query("select c.accountId as accountId, c.displayName as name from BoardCell c where c.boardId = :boardId")
+    List<CellName> findNames(@Param("boardId") String boardId);
+
     List<BoardCell> findByBoardIdOrderBySlot(String boardId);
     List<BoardCell> findByBoardIdInOrderBySlot(Collection<String> boardIds);
     Optional<BoardCell> findByBoardIdAndSlot(String boardId, int slot);
@@ -114,12 +139,36 @@ interface CheerRepository extends JpaRepository<Cheer, Long> {
     void deleteByBoardId(@Param("boardId") String boardId);
 }
 
+interface BoardNewsRepository extends JpaRepository<BoardNews, Long> {
+    boolean existsByBoardIdAndAccountIdAndKind(String boardId, Long accountId, BoardNews.Kind kind);
+    List<BoardNews> findByAnnouncedAtIsNullOrderById();
+    List<BoardNews> findByBoardIdAndKindAndAnnouncedAtIsNotNull(String boardId, BoardNews.Kind kind);
+
+    /** 아침에 두 번 불려도 한쪽만 1을 받는다. */
+    @Modifying(clearAutomatically = true)
+    @Query("update BoardNews n set n.announcedAt = :now where n.id = :id and n.announcedAt is null")
+    int announce(@Param("id") Long id, @Param("now") Instant now);
+
+    @Modifying
+    @Query("delete from BoardNews n where n.boardId = :boardId")
+    void deleteByBoardId(@Param("boardId") String boardId);
+
+    @Modifying
+    @Query("delete from BoardNews n where n.boardId = :boardId and n.accountId = :accountId")
+    void deleteBy(@Param("boardId") String boardId, @Param("accountId") Long accountId);
+
+    @Modifying
+    @Query("delete from BoardNews n where n.accountId = :accountId")
+    void deleteByAccountId(@Param("accountId") Long accountId);
+}
+
 interface CellReportRepository extends JpaRepository<CellReport, Long> {
     List<CellReport> findByReporterId(Long reporterId);
 }
 
 interface AccountHideRepository extends JpaRepository<AccountHide, Long> {
     List<AccountHide> findByAccountId(Long accountId);
+    List<AccountHide> findByAccountIdIn(Collection<Long> accountIds);
     List<AccountHide> findByHiddenAccountId(Long hiddenAccountId);
     boolean existsByAccountIdAndHiddenAccountId(Long accountId, Long hiddenAccountId);
     void deleteByAccountId(Long accountId);

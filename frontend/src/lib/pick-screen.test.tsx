@@ -71,7 +71,7 @@ it('닉네임과 가장 최근 러닝으로 바로 올릴 수 있고, 올리면 
   expect(body).toMatchObject({ name: '서연', background: 'default-6', routeStyle: 'default-drawing', record: { startedAt: 30, points: mockPoints } });
   expect(body).not.toHaveProperty('cropX');
   expect(mockSave).toHaveBeenCalledWith({ id: 'b1', done: true });
-  expect(mockRouter.dismissTo).toHaveBeenCalledWith({ pathname: '/drawing/[id]', params: { id: 'b1' } });
+  expect(mockRouter.dismissTo).toHaveBeenCalledWith({ pathname: '/drawing/[id]', params: { id: 'b1', uploaded: '1' } });
 });
 
 it('러닝 기록에서 넘어오면 그 러닝을 고른 채로 연다', async () => {

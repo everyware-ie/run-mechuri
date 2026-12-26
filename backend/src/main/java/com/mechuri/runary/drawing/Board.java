@@ -53,6 +53,10 @@ class Board {
     @Column(length = 36, unique = true)
     private String previousBoardId;
 
+    // 끝나기 전날 알림과 완성 알림을 보낸 때(FRD §16). 한 번만 보낸다
+    private Instant closingPushedAt;
+    private Instant donePushedAt;
+
     protected Board() {
     }
 

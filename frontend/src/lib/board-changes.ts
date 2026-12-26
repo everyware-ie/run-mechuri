@@ -5,6 +5,8 @@ export type BoardChange = { id: string } & (
   | { type: 'name'; name: string | null }
   | { type: 'cheersSeen' }
   | { type: 'left' }
+  /** 알림이 왔다. 새로 받아서 보인다 */
+  | { type: 'news' }
   | { type: 'hidden'; slot: number; name: string }
 );
 

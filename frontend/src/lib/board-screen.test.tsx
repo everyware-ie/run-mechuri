@@ -32,6 +32,9 @@ const mockForget = jest.fn(async (_id: string) => {});
 jest.mock('@/lib/drawing-cache', () => ({ loadCachedBoard: async () => mockCached, saveCachedBoard: async () => {}, forgetCachedBoard: (id: string) => mockForget(id) }));
 const mockDelete = jest.fn();
 jest.mock('@/lib/pending-delete', () => ({ requestDelete: (x: unknown) => mockDelete(x) }));
+const mockClaim = jest.fn(async (_id: string) => true);
+const mockAllow = jest.fn(async () => {});
+jest.mock('@/lib/push', () => ({ claimPushAsk: (id: string) => mockClaim(id), allowPush: () => mockAllow() }));
 const mockMarkSeen = jest.fn(async (_id: string) => {});
 jest.mock('@/lib/seen-boards', () => ({ markSeen: (id: string) => mockMarkSeen(id) }));
 const mockApi = { getBoard: jest.fn(), leaveBoard: jest.fn(), seeCheers: jest.fn(), unhideCell: jest.fn(), renameBoard: jest.fn() };
@@ -129,6 +132,32 @@ it('화면에 들어온 칸만 그리기 시작하고, 내리면 이어서 그�
   expect(cells().map((c) => c.seen)).toEqual([true, true, true]);
   await act(async () => { scroll.props.onScroll({ nativeEvent: { contentOffset: { y: 0 } } }); });
   expect(cells().map((c) => c.seen)).toEqual([true, true, true]);
+});
+
+it('처음 올리고 돌아오면 알림을 받을지 묻고, 알려 주세요를 누를 때만 iOS에 묻는다', async () => {
+  await open(board());
+  expect(mockClaim).not.toHaveBeenCalled();
+  mockParams = { id: 'b1', uploaded: '1' };
+  await act(async () => { renderer.update(<BoardScreen />); });
+  expect(mockClaim).toHaveBeenCalledWith('b1');
+  expect(texts()).toEqual(expect.arrayContaining(['친구가 올리면 알려 드릴까요?', '끝나기 전날과 완성됐을 때도 알림']));
+  await press('괜찮아요');
+  expect(mockAllow).not.toHaveBeenCalled();
+  expect(texts()).not.toContain('친구가 올리면 알려 드릴까요?');
+  await act(async () => renderer.unmount());
+  await open(board());
+  await press('알려 주세요');
+  expect(mockAllow).toHaveBeenCalledTimes(1);
+  expect(texts()).not.toContain('친구가 올리면 알려 드릴까요?');
+});
+
+it('보는 중에 알림이 오면 새로 받는다', async () => {
+  await open(board());
+  mockApi.getBoard.mockClear();
+  await act(async () => { tellBoardChange({ id: 'other', type: 'news' }); });
+  expect(mockApi.getBoard).not.toHaveBeenCalled();
+  await act(async () => { tellBoardChange({ id: 'b1', type: 'news' }); });
+  expect(mockApi.getBoard).toHaveBeenCalledTimes(1);
 });
 
 it('칸을 누르면 그 러닝을 열고, 숨긴 것은 다시 볼지 묻는다', async () => {

@@ -29,6 +29,41 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$RUNARY_URL/boards/current"
 
 [앱](../frontend/src/lib/drawing.ts)은 JWT를 붙여 요청하고 [서버](src/main/java/com/mechuri/runary/drawing/DrawingService.java)는 판, 참여자, 칸을 각각 `board`, `board_member`, `board_cell`에 저장한다. 판 화면에 다시 들어올 때 조회하며 실시간으로 갱신하지 않는다. 사진 원본은 컨테이너 파일로 저장하므로 다른 인스턴스나 재배포 후에는 보이지 않을 수 있다.
 
+## 알림 켜기
+
+합동 그리기의 iOS 알림([FRD §16 알림](../docs/specs/frd/group-drawing.md#16-알림-2026-12-19))은 아래를 모두 넣어야 나간다. 넣기 전에도 서버는 그대로 돌고 알림만 보내지 않는다.
+
+1. Apple Developer 사이트에서 App ID(`com.mechuri.runmechuri`)의 Push Notifications를 켠다. Keys에서 Apple Push Notifications service를 켠 키를 만들고 `.p8`을 받는다. 한 번만 받을 수 있다. 키의 환경은 Sandbox와 Production을 모두 고른다
+2. Secret Manager에 아래 세 가지를 넣고 런타임 서비스 계정에 Secret Accessor를 준다. `.p8`과 토큰은 Git이나 채팅에 올리지 않는다
+
+| 설정 | Secret Manager 이름 |
+|---|---|
+| 알림 키의 Key ID | runary-apns-key-id |
+| 알림 키 `.p8` | runary-apns-p8 |
+| Scheduler가 보내는 토큰. `openssl rand -hex 32`로 만든다 | runary-scheduler-token |
+
+3. Cloud Run에 연결한다. `.p8`은 Apple 로그인 키와 다른 폴더에 둔다. 한 폴더에는 시크릿 하나만 붙는다
+
+```sh
+gcloud run services update runary-prod --region asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT" \
+  --update-env-vars "RUNARY_APNS_PRIVATE_KEY_PATH=/var/run/runary-apns/AuthKey.p8" \
+  --update-secrets "RUNARY_APNS_KEY_ID=runary-apns-key-id:1,RUNARY_SCHEDULER_TOKEN=runary-scheduler-token:1,/var/run/runary-apns/AuthKey.p8=runary-apns-p8:1"
+```
+
+4. Cloud Scheduler 작업 두 개를 만든다. 서버는 쓰는 사람이 없으면 꺼져 있어서 스스로 때를 맞추지 못한다. 시각에 따라 무엇을 보낼지는 서버가 정하고, 여러 번 불러도 한 번만 보낸다
+
+```sh
+RUNARY_URL=$(gcloud run services describe runary-prod --region asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT" --format='value(status.url)')
+TOKEN=$(gcloud secrets versions access 1 --secret runary-scheduler-token --project "$GOOGLE_CLOUD_PROJECT")
+for job in "runary-push-morning|0 8,9 * * *" "runary-push-evening|50 20 * * *"; do
+  gcloud scheduler jobs create http "${job%%|*}" --schedule "${job##*|}" --time-zone Asia/Seoul \
+    --location asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT" --uri "$RUNARY_URL/internal/push" --http-method POST \
+    --headers "X-Scheduler-Token=$TOKEN" --attempt-deadline 120s --max-retry-attempts 2 --min-backoff 60s
+done
+```
+
+5. `gcloud scheduler jobs run runary-push-morning --location asia-northeast3 --project "$GOOGLE_CLOUD_PROJECT"`으로 한 번 불러 보고 로그에서 204를 확인한다. 404면 토큰이 다르거나 시크릿이 연결되지 않았다. 실제 알림은 새 앱을 깐 아이폰 두 대로 본다
+
 ## 새 환경을 처음 만들 때만
 
 아래 명령은 빈 DB와 비공개 서비스로 시작하는 예시다. 기존 서비스에 실행하면 외부 앱 접속과 시크릿 설정이 바뀔 수 있다. 운영 배포에는 위의 자동 배포 절차를 사용한다.

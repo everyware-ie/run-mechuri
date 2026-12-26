@@ -253,11 +253,14 @@ export function directionJosa(word: string): string {
   return last === 0 || last === 8 ? '로' : '으로';
 }
 
+/** 초대에 쓰는 이름과 기간. */
+export const inviteName = (b: Period & { name: string | null }, today: string) => `${boardName(b, today)}${periodBeside(b, today)}`;
+
 /** 받는 사람에게 보내는 글(FRD §3 보내는 것). */
 export const inviteMessage = (b: Period & { id: string; name: string | null }, today: string) => [
   '러너리즈 초대가 왔어요',
   INTRO,
-  `${boardName(b, today)}${periodBeside(b, today)}`,
+  inviteName(b, today),
   '',
   "링크가 안 열리면 이 메시지를 복사해 Runary 보관함의 '복사한 초대 붙여 넣기'를 눌러 주세요.",
   `runary://drawing/invite/${b.id}`,

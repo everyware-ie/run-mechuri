@@ -47,6 +47,8 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a.requestMatchers("/auth/**", "/error").permitAll()
                         // 초대받은 화면은 로그인하기 전에도 보인다. 만든 사람 닉네임, 이름, 기간, 수만 준다(합동 그리기 FRD §3)
                         .requestMatchers(HttpMethod.GET, "/boards/*/preview").permitAll()
+                        // 정해진 시각에 알림을 보내게 깨우는 주소. 토큰은 BoardAlarmController가 따로 본다
+                        .requestMatchers(HttpMethod.POST, "/internal/push").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))
                 .build();

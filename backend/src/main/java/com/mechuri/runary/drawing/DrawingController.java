@@ -38,9 +38,11 @@ class DrawingController {
     record CheerRequest(String kind) {}
 
     private final DrawingService service;
+    private final BoardAlarm alarm;
 
-    DrawingController(DrawingService service) {
+    DrawingController(DrawingService service, BoardAlarm alarm) {
         this.service = service;
+        this.alarm = alarm;
     }
 
     private static Long me(Jwt jwt) {
@@ -100,6 +102,9 @@ class DrawingController {
     @PostMapping("/boards/{id}/again")
     ResponseEntity<BoardView> again(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody AgainRequest request) {
         Again again = service.again(me(jwt), id, request.name(), request.startDate(), request.endDate());
+        if (again.created()) {
+            alarm.startedAgain(me(jwt), again.board().id());
+        }
         return ResponseEntity.status(again.created() ? HttpStatus.CREATED : HttpStatus.OK).body(again.board());
     }
 
@@ -111,13 +116,19 @@ class DrawingController {
     @PutMapping("/boards/{id}/cells/{slot}")
     BoardView fill(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
                    @RequestBody CellRequest request) {
-        return service.fill(me(jwt), id, slot, request);
+        BoardView board = service.fill(me(jwt), id, slot, request);
+        // 내 사진이면 사진까지 올라온 뒤에 알린다. 먼저 알리면 친구가 사진 없는 칸을 본다
+        if (!request.background().equals("photo")) {
+            alarm.uploaded(me(jwt), id);
+        }
+        return board;
     }
 
     @PutMapping(value = "/boards/{id}/cells/{slot}/photo", consumes = MediaType.ALL_VALUE)
     ResponseEntity<Void> uploadPhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
                                      @PathVariable int slot, @RequestBody byte[] bytes) {
         service.uploadPhoto(me(jwt), id, slot, bytes);
+        alarm.uploaded(me(jwt), id);
         return ResponseEntity.noContent().build();
     }
 

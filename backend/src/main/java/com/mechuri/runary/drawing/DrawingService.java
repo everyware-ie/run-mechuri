@@ -84,6 +84,7 @@ class DrawingService {
     private final BoardMemberRepository members;
     private final BoardCellRepository cells;
     private final CheerRepository cheers;
+    private final BoardNewsRepository news;
     private final CellReportRepository reports;
     private final AccountHideRepository hides;
     private final AccountRepository accounts;
@@ -92,13 +93,14 @@ class DrawingService {
     private final TransactionTemplate tx;
 
     DrawingService(BoardRepository boards, BoardMemberRepository members, BoardCellRepository cells,
-                   CheerRepository cheers, CellReportRepository reports, AccountHideRepository hides, AccountRepository accounts,
+                   CheerRepository cheers, BoardNewsRepository news, CellReportRepository reports, AccountHideRepository hides, AccountRepository accounts,
                    ObjectMapper json, @Value("${app.photo-dir:./data/photos}") String photoDir,
                    PlatformTransactionManager transactions) {
         this.boards = boards;
         this.members = members;
         this.cells = cells;
         this.cheers = cheers;
+        this.news = news;
         this.reports = reports;
         this.hides = hides;
         this.accounts = accounts;
@@ -415,6 +417,7 @@ class DrawingService {
             throw new DrawingException(HttpStatus.CONFLICT, "CLOSED");
         }
         cheers.deleteSentIn(boardId, me);
+        news.deleteBy(boardId, me);
         cells.findByBoardIdAndAccountId(boardId, me).ifPresent(this::deleteCell);
         members.delete(member);
         members.flush();
@@ -443,6 +446,7 @@ class DrawingService {
         cells.findByBoardIdOrderBySlot(board.getId()).forEach(this::deletePhoto);
         deleteDirectory(photoDir.resolve(board.getId()));
         cheers.deleteByBoardId(board.getId());
+        news.deleteByBoardId(board.getId());
         cells.deleteByBoardId(board.getId());
         members.deleteByBoardId(board.getId());
         boards.delete(board);
@@ -564,6 +568,7 @@ class DrawingService {
     @Transactional
     void removeAccount(Long accountId) {
         cheers.deleteSentBy(accountId);
+        news.deleteByAccountId(accountId);
         cells.findByAccountId(accountId).forEach(this::deleteCell);
         members.deleteByAccountId(accountId);
         hides.deleteByAccountId(accountId);
