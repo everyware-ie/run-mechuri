@@ -114,12 +114,11 @@ export default function HomeScreen() {
       let alive = true;
       listResults().then(value => { if (alive) { setResults(value); setResultsRead(true); } });
       getDraft().then(value => { if (alive) setDraft(value); });
-      getSavedToken().then(value => { if (alive) setToken(isLoggedIn() ? value : null); });
+      // 로그인 확인이 끝나기 전에 읽으면 로그인하지 않은 것으로 남아 소개 카드가 잠깐 비친다
+      if (checkedConnection) getSavedToken().then(value => { if (alive) setToken(isLoggedIn() ? value : null); });
       seenBoards().then(value => { if (alive) setSeen(value); });
       setToday(koreaToday());
       return () => { alive = false; };
-      // 로그인 확인이 끝나면 토큰을 다시 읽는다
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [checkedConnection])
   );
   // 고르다가 다른 화면으로 가면 고르기를 끝낸다. 숨긴 하단 탭도 돌아온다

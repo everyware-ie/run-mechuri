@@ -26,7 +26,7 @@ jest.mock('@/components/create-sheet', () => ({ CreateSheet: () => null }));
 jest.mock('@/components/internal-run-entry', () => ({ AppPermissionsLink: () => null }));
 jest.mock('@/components/privacy-policy-link', () => ({ PrivacyPolicyLink: () => null }));
 jest.mock('@/components/ui', () => ({ ThemedButton: () => null }));
-jest.mock('@/components/runaries-card', () => ({ RunariesCard: () => null }));
+jest.mock('@/components/runaries-card', () => ({ RunariesCard: jest.fn(() => null) }));
 jest.mock('@/components/archive-tile', () => ({ ArchiveTile: () => null }));
 jest.mock('@/components/toast', () => ({ BottomToast: () => null }));
 jest.mock('@/lib/connection-store', () => ({ hasConnectedOnce: async () => true, markConnectedOnce: async () => {} }));
@@ -39,7 +39,8 @@ const mockSelecting = jest.fn();
 jest.mock('@/state/home-tabs', () => ({ TAB_BAR_HEIGHT: 58, useHomeTabs: () => ({ setSelecting: mockSelecting }) }));
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ trackingEnabled: true }));
 let mockLoggedIn = true;
-jest.mock('@/lib/account', () => ({ accountEnabled: true, checkSession: async () => true, getSavedToken: async () => 'tok', isLoggedIn: () => mockLoggedIn }));
+let mockCheck = async () => true;
+jest.mock('@/lib/account', () => ({ accountEnabled: true, checkSession: () => mockCheck(), getSavedToken: async () => 'tok', isLoggedIn: () => mockLoggedIn }));
 let mockInvite: { id: string } | null = null;
 jest.mock('@/lib/pending-invite', () => ({ getPendingInvite: async () => mockInvite }));
 let mockVideos: { id: string; runDate: string }[] = [];
@@ -75,7 +76,7 @@ const pick = async (id: string) => {
 };
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockClip = ''; mockInvite = null; mockLoggedIn = true;
+  jest.clearAllMocks(); mockClip = ''; mockInvite = null; mockLoggedIn = true; mockCheck = async () => true;
   mockVideos = [{ id: 'v1', runDate: '2026-12-10' }, { id: 'v2', runDate: '2026-12-01' }];
   Object.assign(mockMine, { page: { ongoing: [], ended: [ended('b1', '2026-12-05')], next: null }, error: '', moreFailed: false });
 });
@@ -98,6 +99,18 @@ it('방금 로그인하고 온 홈은 시작 화면을 다시 보이지 않는�
   act(() => { renderer = create(<HomeScreen />); });
   expect(renderer.root.findAllByType(StartupLoading)).toHaveLength(1);
   await act(async () => {});
+});
+
+it('앱을 새로 켜고 로그인을 확인하는 동안 읽은 것으로 소개를 보이지 않는다', async () => {
+  mockMine.page = null;
+  mockLoggedIn = false;
+  let finish = () => {};
+  mockCheck = () => new Promise((resolve) => { finish = () => { mockLoggedIn = true; resolve(true); }; });
+  await open();
+  await act(async () => { finish(); });
+  const boards = RunariesCard.mock.calls.map((call: [{ boards: unknown }]) => call[0].boards);
+  expect(boards.length).toBeGreaterThan(0);
+  expect(boards.every((b: unknown) => b === null)).toBe(true);
 });
 
 it('내 영상과 지난 러너리즈를 최신순으로 섞고, 탭으로 가른다', async () => {
