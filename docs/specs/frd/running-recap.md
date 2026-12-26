@@ -2,7 +2,7 @@
 title: 2026 러닝 리캡 기능정의서
 product: running
 type: frd
-status: draft
+status: approved
 updated: 2026-12-27
 derives_from: ../prd/2026-running-recap.md
 prd_sections: "언제까지 무엇을 내나, Apple 건강 기록을 서버에 저장한다, 프로토타입 화면과 동작, 숫자를 어떻게 읽을까"
@@ -13,7 +13,7 @@ related:
 # 2026 러닝 리캡 기능정의서
 
 [리캡 PRD](../prd/2026-running-recap.md)의 카드별 계산 규칙과 서버 저장 항목을 정한다.\
-화면 흐름과 예외 화면은 PRD가 정한다. 이 문서는 아직 `draft`라 구현 근거가 아니다.
+화면 흐름과 예외 화면은 PRD가 정한다. 2026-12-27 지민이 확인해 `approved`다. 구현 근거로 쓴다.
 
 ## 1. 집계 범위
 
