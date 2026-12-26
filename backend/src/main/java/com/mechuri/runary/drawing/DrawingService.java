@@ -36,8 +36,6 @@ class DrawingService {
     static final int MAX_NAME = 10;
     static final int MAX_POINTS = 20000;
     static final int MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-    // FRD §8 마감 뒤 30일이 지나면 사진과 좌표를 지운다
-    static final int RETENTION_DAYS = 30;
     private static final Pattern DEFAULT_BACKGROUND = Pattern.compile("default-[1-6]");
     // FRD §5 러닝 데이터 모양 네 가지와 크기 세 단계
     static final int MAX_CAPTION = 20;
@@ -301,19 +299,17 @@ class DrawingService {
         hides.deleteByHiddenAccountId(accountId);
     }
 
-    /** FRD §8 마감 30일 뒤 판과 사진을 지운다. */
+    /** FRD §8 끝난 판도 계속 보관한다. 탈퇴 등으로 참여자가 한 명도 남지 않은 판만 사진과 함께 지운다. */
     @Transactional
-    int purgeExpired(LocalDate today) {
-        // 마감은 weekStart + 7일 0시. 거기서 30일이 지난 판
-        List<Board> expired = boards.findByWeekStartLessThan(today.minusDays(7L + RETENTION_DAYS - 1));
-        for (Board board : expired) {
+    int purgeAbandoned() {
+        List<Board> abandoned = boards.findWithoutMembers();
+        for (Board board : abandoned) {
             cells.findByBoardIdOrderBySlot(board.getId()).forEach(this::deletePhoto);
             deleteDirectory(photoDir.resolve(board.getId()));
             cells.deleteByBoardId(board.getId());
-            members.deleteByBoardId(board.getId());
             boards.delete(board);
         }
-        return expired.size();
+        return abandoned.size();
     }
 
     // ---- 내부 ----

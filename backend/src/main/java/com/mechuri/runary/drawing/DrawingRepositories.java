@@ -10,12 +10,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 interface BoardRepository extends JpaRepository<Board, String> {
-    List<Board> findByWeekStartLessThan(LocalDate weekStart);
-
     /** 내가 참여한 그 주의 함께 그리기를 한 번에 가져온다(보관함 카드, N+1을 피한다). */
     @Query("select b from Board b where b.weekStart = :week"
             + " and b.id in (select m.boardId from BoardMember m where m.accountId = :me)")
     List<Board> findJoined(@Param("me") Long me, @Param("week") LocalDate week);
+
+    @Query("select b from Board b where not exists (select m.id from BoardMember m where m.boardId = b.id)")
+    List<Board> findWithoutMembers();
 }
 
 /** 함께 그리기 하나의 참여 인원. 여러 개를 한 번에 셀 때 쓴다. */
@@ -32,7 +33,6 @@ interface BoardMemberRepository extends JpaRepository<BoardMember, Long> {
             + " where m.boardId in :boardIds group by m.boardId")
     List<MemberCount> countByBoardIds(@Param("boardIds") Collection<String> boardIds);
     List<BoardMember> findByAccountId(Long accountId);
-    void deleteByBoardId(String boardId);
     void deleteByAccountId(Long accountId);
 }
 
