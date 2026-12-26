@@ -249,13 +249,16 @@ class RunariesTest {
         String id = board(a, null);
         fill(a, id, "민준").andExpect(status().isOk());
         BoardCell old = cells.findByBoardIdOrderBySlot(id).getFirst();
-        old.setRecord("{\"startedAt\":1.0,\"durationSeconds\":60.0,\"distanceMeters\":100.0,\"points\":[{\"latitude\":37.52,\"longitude\":127.03},{\"latitude\":37.53,\"longitude\":127.05}]}", false);
+        old.setShape("{\"startedAt\":1.0,\"durationSeconds\":60.0,\"distanceMeters\":100.0,\"points\":[{\"latitude\":37.52,\"longitude\":127.03},{\"latitude\":37.53,\"longitude\":127.05}]}", null);
+        org.springframework.test.util.ReflectionTestUtils.setField(old, "shapeOnly", null);
         cells.save(old);
         // 바꾸기 전이라도 응답에는 나가지 않는다
         assertThat(call(get("/boards/" + id), a, null).andReturn().getResponse().getContentAsString()).doesNotContain("127.0");
         assertThat(backfill.convertAll()).isEqualTo(1);
         assertThat(cells.findByBoardIdOrderBySlot(id).getFirst().getRecord()).doesNotContain("37.5").contains("\"distanceMeters\":100.0");
         assertThat(backfill.convertAll()).isZero();
+        // 목록의 작은 그림도 함께 채워진다
+        call(get("/boards/mine"), a, null).andExpect(jsonPath("$.ongoing[0].thumbs[0].points", hasSize(2)));
     }
 
     @Test
@@ -361,6 +364,10 @@ class RunariesTest {
         call(post("/boards/" + id + "/cells/0/hide"), a, null).andExpect(status().isNoContent());
         call(delete("/boards/" + id + "/membership"), d, null).andExpect(status().isNoContent());
         end(id);
+        // 창에는 실제로 들어갈 친구만 보인다. 숨긴 사이는 어느 쪽이 숨겼든 빠진다
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.againWith", contains("하늘")));
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.againWith", contains("하늘")));
+        call(get("/boards/" + id), b, null).andExpect(jsonPath("$.againWith", contains("민준", "유진")));
         String next = read(call(post("/boards/" + id + "/again"), a, req).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.members").value(2)).andExpect(jsonPath("$.waiting[*].name", contains("하늘"))), "$.id");
         assertThat(next).isNotEqualTo(id);
@@ -550,5 +557,83 @@ class RunariesTest {
         } finally {
             pool.shutdown();
         }
+    }
+
+    @Test
+    void 나만_보는_이름을_지어도_만든_사람이_정한_이름이_함께_온다() throws Exception {
+        String a = login("r-first-a", "민준");
+        String b = login("r-first-b", "하늘");
+        String id = board(a, "한강 러너들");
+        join(b, id);
+        call(put("/boards/" + id + "/name"), b, "{\"name\":\"귀찮은 모임\"}").andExpect(status().is2xxSuccessful());
+        call(get("/boards/" + id), b, null).andExpect(jsonPath("$.name").value("귀찮은 모임")).andExpect(jsonPath("$.firstName").value("한강 러너들"));
+        call(get("/boards/" + id), a, null).andExpect(jsonPath("$.name").value("한강 러너들"));
+    }
+
+    @Test
+    void 이어진_것에서_나갔다가_한_번_더를_누르면_그곳으로_돌아간다() throws Exception {
+        String a = login("r-back-a", "민준");
+        String b = login("r-back-b", "하늘");
+        String id = board(a, "한강 러너들");
+        join(b, id);
+        end(id);
+        String req = "{\"name\":null,\"startDate\":\"" + TODAY + "\",\"endDate\":\"" + TODAY.plusDays(6) + "\"}";
+        String next = read(call(post("/boards/" + id + "/again"), a, req).andExpect(status().isCreated()), "$.id");
+        call(delete("/boards/" + next + "/membership"), b, null).andExpect(status().isNoContent());
+        call(get("/boards/" + id), b, null).andExpect(jsonPath("$.nextBoardId").value(nullValue()));
+        call(post("/boards/" + id + "/again"), b, req).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(next))
+                .andExpect(jsonPath("$.members").value(2));
+        assertThat(boards.count()).isEqualTo(2);
+    }
+
+    @Test
+    void 숨긴_사이라_따로_시작한_것도_두_번_만들지_않는다() throws Exception {
+        String a = login("r-apart-a", "민준");
+        String b = login("r-apart-b", "하늘");
+        String c = login("r-apart-c", "유진");
+        String id = board(a, "한강 러너들");
+        join(b, id);
+        join(c, id);
+        fill(a, id, "민준").andExpect(status().isOk());
+        call(post("/boards/" + id + "/cells/0/hide"), c, null).andExpect(status().isNoContent());
+        end(id);
+        String req = "{\"name\":null,\"startDate\":\"" + TODAY + "\",\"endDate\":\"" + TODAY.plusDays(6) + "\"}";
+        call(post("/boards/" + id + "/again"), a, req).andExpect(status().isCreated());
+        String own = read(call(post("/boards/" + id + "/again"), c, req).andExpect(status().isCreated()), "$.id");
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.nextBoardId").value(own));
+        call(post("/boards/" + id + "/again"), c, req).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(own));
+        assertThat(boards.count()).isEqualTo(3);
+    }
+
+    @Test
+    void 보는_사이_칸_주인이_바뀌면_응원과_숨기기와_신고를_받지_않는다() throws Exception {
+        String a = login("r-key-a", "민준");
+        String b = login("r-key-b", "서연");
+        String c = login("r-key-c", "유진");
+        String id = board(a, null);
+        join(b, id);
+        join(c, id);
+        fill(a, id, "민준").andExpect(status().isOk());
+        String key = read(call(get("/boards/" + id), c, null), "$.cells[0].key");
+        call(delete("/boards/" + id + "/cells/0"), a, null).andExpect(status().is2xxSuccessful());
+        fill(b, id, "서연").andExpect(status().isOk());
+
+        String at = "/boards/" + id + "/cells/0/";
+        call(put(at + "cheer?cell=" + key), c, "{\"kind\":\"COOL\"}").andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("NO_CELL"));
+        call(delete(at + "cheer?cell=" + key), c, null).andExpect(status().isNotFound());
+        call(post(at + "hide?cell=" + key), c, null).andExpect(status().isNotFound());
+        call(post(at + "report?cell=" + key), c, "{\"reason\":\"OTHER\"}").andExpect(status().isNotFound());
+        assertThat(cheers.count()).isZero();
+        assertThat(hides.count()).isZero();
+
+        String now = read(call(get("/boards/" + id), c, null), "$.cells[0].key");
+        assertThat(now).isNotEqualTo(key);
+        call(put(at + "cheer?cell=" + now), c, "{\"kind\":\"COOL\"}").andExpect(status().isNoContent());
+        call(post(at + "hide?cell=" + now), c, null).andExpect(status().isNoContent());
+        // 숨긴 칸도 key가 와서 되돌릴 수 있다
+        call(get("/boards/" + id), c, null).andExpect(jsonPath("$.cells[0].key").value(now));
+        call(delete(at + "hide?cell=" + now), c, null).andExpect(status().isNoContent());
+        // 1.1.0은 key를 보내지 않는다
+        cheer(c, id, 0, "TOGETHER").andExpect(status().isNoContent());
     }
 }

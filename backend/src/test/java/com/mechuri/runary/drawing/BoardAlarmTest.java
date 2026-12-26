@@ -1,6 +1,7 @@
 package com.mechuri.runary.drawing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
@@ -69,7 +70,7 @@ class BoardAlarmTest {
         hides.deleteAll();
         accounts.deleteAll();
         sent.clear();
-        willAnswer(i -> sent.addAll(i.getArgument(0))).given(sender).send(anyList());
+        willAnswer(i -> sent.addAll(i.getArgument(0))).given(sender).send(anyList(), any());
     }
 
     record User(Long id, String token) {}
@@ -101,7 +102,7 @@ class BoardAlarmTest {
     private void cell(User who, String board, String name) {
         int slot = (int) cells.countByBoardId(board);
         BoardCell cell = new BoardCell(board, slot, who.id());
-        cell.fill(name, "default-1", null, null, "{\"startedAt\":0,\"durationSeconds\":1,\"distanceMeters\":1,\"points\":[]}",
+        cell.fill(name, "default-1", null, null, "{\"startedAt\":0,\"durationSeconds\":1,\"distanceMeters\":1,\"points\":[]}", "[]",
                 null, 0.8, true, false, "trace");
         cells.save(cell);
     }
@@ -296,7 +297,7 @@ class BoardAlarmTest {
     void 올리기는_알림이_실패해도_되고_나가면_알릴_일도_지워진다() throws Exception {
         User a = user("민준"), b = user("서연");
         String id = board(a, "한강 러너들", TODAY, TODAY.plusDays(5), b);
-        willThrow(new IllegalStateException("애플 연결 실패")).given(sender).send(anyList());
+        willThrow(new IllegalStateException("애플 연결 실패")).given(sender).send(anyList(), any());
         call(put("/boards/" + id + "/cells/0"), a.token(), "{\"name\":\"민준\",\"background\":\"default-1\",\"routeStyle\":\"trace\",\"record\":{\"startedAt\":"
                 + System.currentTimeMillis() / 1000 + ",\"durationSeconds\":1800,\"distanceMeters\":5000,\"points\":[{\"latitude\":37.52,\"longitude\":127.03}]}}");
         assertThat(cells.countByBoardId(id)).isEqualTo(1);

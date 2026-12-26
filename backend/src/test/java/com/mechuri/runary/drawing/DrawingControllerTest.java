@@ -463,4 +463,85 @@ class DrawingControllerTest {
         mvc.perform(get("/boards/current").header("Authorization", bearer(token))).andExpect(status().isOk());
         return stats.getPrepareStatementCount();
     }
+
+    private String stage(String token, String board) throws Exception {
+        return JsonPath.read(mvc.perform(post("/boards/" + board + "/photos").header("Authorization", bearer(token))
+                        .contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.key");
+    }
+
+    private static String photoCell(String name, String key) {
+        return cell(name, "photo").replaceFirst("\\{", "{\"photoKey\":\"" + key + "\",");
+    }
+
+    private static long files(String board) throws Exception {
+        java.nio.file.Path dir = java.nio.file.Path.of("build/test-photos", board);
+        if (!java.nio.file.Files.exists(dir)) {
+            return 0;
+        }
+        try (var all = java.nio.file.Files.list(dir)) {
+            return all.count();
+        }
+    }
+
+    @Test
+    void 사진을_먼저_받아_두고_칸과_함께_한_번에_바꾼다() throws Exception {
+        String a = login("d-stage-a");
+        String b = login("d-stage-b");
+        String board = newBoard(a, "ROWS_4");
+        join(b, board);
+        String first = stage(a, board);
+        // 받아 두기만 한 것은 친구에게 보이지 않는다
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b))).andExpect(jsonPath("$.filled").value(0));
+        fill(a, board, 0, photoCell("지응", first)).andExpect(status().isOk());
+        String url = JsonPath.read(mvc.perform(get("/boards/" + board).header("Authorization", bearer(b))).andReturn().getResponse().getContentAsString(), "$.cells[0].photoUrl");
+        mvc.perform(get(url).header("Authorization", bearer(b))).andExpect(status().isOk()).andExpect(content().bytes(JPEG));
+
+        // 다른 사진을 받아 둔 채 멈춰도 친구가 보는 모습은 그대로다
+        stage(a, board);
+        String second = stage(a, board);
+        assertThat(files(board)).isEqualTo(2);
+        mvc.perform(get("/boards/" + board).header("Authorization", bearer(b))).andExpect(jsonPath("$.cells[0].photoUrl").value(url));
+        mvc.perform(get(url).header("Authorization", bearer(b))).andExpect(status().isOk());
+        fill(a, board, 0, photoCell("지응", second)).andExpect(status().isOk()).andExpect(jsonPath("$.cells[0].photoUrl").value(org.hamcrest.Matchers.not(url)));
+        assertThat(files(board)).isEqualTo(1);
+        // 사진을 그대로 두고 글만 바꾼다
+        fill(a, board, 0, cell("지응이", "photo")).andExpect(status().isOk()).andExpect(jsonPath("$.cells[0].photoUrl").isNotEmpty());
+        assertThat(files(board)).isEqualTo(1);
+
+        // 남의 것, 없는 것, 이상한 값은 쓰지 못한다
+        String mine = stage(a, board);
+        for (String bad : new String[] {mine, "00000000-0000-0000-0000-000000000000.jpg", "../../etc/passwd"}) {
+            fill(b, board, 1, photoCell("민", bad)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_PHOTO"));
+        }
+        // 내리면 받아 둔 것까지 지운다
+        mvc.perform(delete("/boards/" + board + "/cells/0").header("Authorization", bearer(a))).andExpect(status().is2xxSuccessful());
+        assertThat(files(board)).isZero();
+        // 받아 두고 다시 오지 않은 것은 하루가 지나면 지운다. 칸이 쓰는 것은 남긴다
+        fill(a, board, 0, photoCell("지응", stage(a, board))).andExpect(status().isOk());
+        stage(b, board);
+        assertThat(service.purgeStaged(java.time.Instant.now())).isZero();
+        assertThat(service.purgeStaged(java.time.Instant.now().plus(java.time.Duration.ofDays(2)))).isGreaterThanOrEqualTo(1);
+        assertThat(files(board)).isEqualTo(1);
+        // 올리지 않고 나가도 남지 않는다
+        stage(b, board);
+        mvc.perform(delete("/boards/" + board + "/membership").header("Authorization", bearer(b))).andExpect(status().isNoContent());
+        assertThat(files(board)).isEqualTo(1);
+    }
+
+    @Test
+    void 사진을_먼저_받는_것도_참여한_사람과_사진만_된다() throws Exception {
+        String a = login("d-stage-c");
+        String outsider = login("d-stage-d");
+        String board = newBoard(a, "ROWS_4");
+        mvc.perform(post("/boards/" + board + "/photos").header("Authorization", bearer(outsider)).contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/boards/" + board + "/photos").header("Authorization", bearer(a)).contentType(MediaType.TEXT_PLAIN).content("not an image"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("INVALID_PHOTO"));
+        Board b = boards.findById(board).orElseThrow();
+        b.setPeriod(b.getStartDate().minusYears(1), b.getEndDate().minusYears(1));
+        boards.save(b);
+        mvc.perform(post("/boards/" + board + "/photos").header("Authorization", bearer(a)).contentType(MediaType.IMAGE_JPEG).content(JPEG))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("CLOSED"));
+    }
 }

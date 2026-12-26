@@ -6,7 +6,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -57,9 +56,12 @@ class BoardCell {
     @Column(length = 20)
     private String routeStyle;
 
-    @Lob
-    @Column(nullable = false)
+    // 기록과 경로(JSON). V8 전에는 oid라 하나를 읽을 때마다 DB를 열두 번쯤 오갔다
+    @Column(name = "record_json", nullable = false, columnDefinition = "text")
     private String record;
+    // 보관함 목록의 작은 그림에 쓰는 점(JSON). 목록은 record를 읽지 않는다. 이전 서버가 넣은 행은 비어 있다
+    @Column(columnDefinition = "text")
+    private String thumb;
 
     // 경로에서 위치를 뺐는지(FRD §5 올리는 경로). 이전 서버가 넣은 행은 비어 있다
     private Boolean shapeOnly;
@@ -76,7 +78,7 @@ class BoardCell {
         this.accountId = accountId;
     }
 
-    void fill(String displayName, String background, Double cropX, Double cropY, String record,
+    void fill(String displayName, String background, Double cropX, Double cropY, String record, String thumb,
               String caption, double routeScale, boolean showTime, boolean showPace, String routeStyle) {
         this.caption = caption;
         this.routeStyle = routeStyle;
@@ -87,7 +89,7 @@ class BoardCell {
         this.background = background;
         this.cropX = cropX;
         this.cropY = cropY;
-        setRecord(record, true);
+        setShape(record, thumb);
         this.updatedAt = Instant.now();
     }
 
@@ -102,9 +104,11 @@ class BoardCell {
     String getPhotoFile() { return photoFile; }
     void setPhotoFile(String photoFile) { this.photoFile = photoFile; }
     String getRecord() { return record; }
-    void setRecord(String record, boolean shapeOnly) {
+    /** 위치를 뺀 기록과 그 작은 그림. */
+    void setShape(String record, String thumb) {
         this.record = record;
-        this.shapeOnly = shapeOnly;
+        this.thumb = thumb;
+        this.shapeOnly = true;
     }
     boolean isShapeOnly() { return shapeOnly != null && shapeOnly; }
     String getCaption() { return caption; }
