@@ -179,7 +179,9 @@ export function mergeFirstPage(now: Page | null, fresh: Page): Page {
   const last = fresh.ended[fresh.ended.length - 1];
   if (!now || !fresh.next || !last) return fresh;
   const tail = now.ended.filter((b) => after(b, last));
-  return tail.length === 0 ? fresh : { ...fresh, ended: [...fresh.ended, ...tail], next: now.next };
+  // 그사이 끝난 긴 것은 시작한 날이 일러서 첫 묶음보다 뒤에 온다. 받아 둔 뒤쪽에는 없으므로 첫 묶음 끝부터 다시 받는다
+  const moved = now.ongoing.some((b) => after(b, last) && !fresh.ongoing.some((x) => x.id === b.id));
+  return tail.length === 0 || moved ? fresh : { ...fresh, ended: [...fresh.ended, ...tail], next: now.next };
 }
 
 export type ArchiveTab = 'all' | 'video' | 'board';

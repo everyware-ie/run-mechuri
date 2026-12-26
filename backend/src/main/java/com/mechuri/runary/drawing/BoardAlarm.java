@@ -42,6 +42,10 @@ class BoardAlarm {
     /** 이 시간 안에 또 올리면 새로 울리지 않고 앞의 알림을 바꾼다 */
     private static final Duration QUIET = Duration.ofHours(1);
     private static final Duration KEEP = Duration.ofDays(1);
+    /** 올리는 요청 안에서 애플을 기다리는 시간. 이보다 늦으면 올리기를 먼저 마친다 */
+    private static final Duration SOON = Duration.ofSeconds(2);
+    /** 정해진 시각에 한꺼번에 보낼 때 기다리는 시간 */
+    private static final Duration ALL = Duration.ofMinutes(2);
 
     private final BoardRepository boards;
     private final BoardMemberRepository members;
@@ -88,7 +92,7 @@ class BoardAlarm {
         if (news.existsByBoardIdAndAccountIdAndKind(boardId, who, kind)) {
             return;
         }
-        send(() -> {
+        send(SOON, () -> {
             Board board = boards.findById(boardId).orElse(null);
             if (board == null || board.isClosed(now.toInstant())) {
                 return List.of();
@@ -119,12 +123,12 @@ class BoardAlarm {
 
     /** 하나가 실패해도 나머지는 보낸다. */
     private void one(Supplier<List<Push>> make) {
-        quietly(() -> send(make));
+        quietly(() -> send(ALL, make));
     }
 
-    private void send(Supplier<List<Push>> make) {
+    private void send(Duration wait, Supplier<List<Push>> make) {
         List<Push> pushes = tx.execute(s -> make.get());
-        sender.send(pushes == null ? List.of() : pushes);
+        sender.send(pushes == null ? List.of() : pushes, wait);
     }
 
     static boolean isNight(LocalTime time) {

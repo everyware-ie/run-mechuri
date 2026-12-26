@@ -6,7 +6,7 @@ import SaveScreen from '../app/drawing/result';
 import type { BoardView, CellView } from './drawing';
 
 // FRD: docs/specs/frd/group-drawing.md §9 저장하고 공유하기 화면
-jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: 'b1' }) }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useLocalSearchParams: () => ({ id: 'b1' }), useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/components/board-poster', () => ({ BoardPoster: () => null, posterHeight: (w: number) => w * 16 / 9 }));

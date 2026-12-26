@@ -53,14 +53,14 @@ const { RenameDialog } = jest.requireMock('@/components/rename-dialog');
 const { BottomToast } = jest.requireMock('@/components/toast');
 
 const today = koreaToday();
-const cell = (slot: number, over: Partial<CellView> = {}) => ({ slot, mine: false, hidden: false, name: `친구${slot}`, record: { startedAt: slot }, routeStyle: 'neon', cheers: [], ...over }) as unknown as CellView;
+const cell = (slot: number, over: Partial<CellView> = {}) => ({ slot, key: `${slot}0`, mine: false, hidden: false, name: `친구${slot}`, record: { startedAt: slot }, routeStyle: 'neon', cheers: [], ...over }) as unknown as CellView;
 const me = (slot: number, over: Partial<CellView> = {}) => cell(slot, { mine: true, name: '서연', ...over });
 const board = (over: Partial<BoardView> = {}): BoardView => ({
   id: 'b1', layout: 'ROWS_4', name: '한강 러너들', weekStart: '', startDate: addDays(today, -1), endDate: addDays(today, 5), closesAt: '', closed: false,
   members: 4, slots: 4, cells: [cell(1), me(2), cell(3)], waiting: [{ key: '9', name: '유진' }], myKey: '7', nextBoardId: null, ...over,
   filled: over.filled ?? (over.cells ?? [cell(1), me(2), cell(3)]).length,
 });
-const ended = (over: Partial<BoardView> = {}) => board({ closed: true, startDate: addDays(today, -10), endDate: addDays(today, -3), ...over });
+const ended = (over: Partial<BoardView> = {}) => board({ closed: true, startDate: addDays(today, -10), endDate: addDays(today, -3), firstName: '한강 러너들', againWith: ['친구1', '유진'], ...over });
 let renderer: ReactTestRenderer;
 const open = async (b: BoardView | Error) => {
   mockApi.getBoard.mockImplementation(async () => { if (b instanceof Error) throw b; return b; });
@@ -164,10 +164,10 @@ it('칸을 누르면 그 러닝을 열고, 숨긴 것은 다시 볼지 묻는다
   await open(board({ cells: [cell(1, { hidden: true, record: null, name: null }), me(2), cell(3)] }));
   const tap = (slot: number) => act(async () => { const c = cells().find((x) => x.cell.slot === slot)!; c.onPress(c.cell); });
   await tap(2); await tap(3);
-  expect(mockRouter.push.mock.calls.map((c) => c[0].params.slot)).toEqual(['me', '3']);
+  expect(mockRouter.push.mock.calls.map((c) => [c[0].params.slot, c[0].params.cell])).toEqual([['me', undefined], ['3', '30']]);
   await tap(1);
   await press('다시 보기');
-  expect(mockApi.unhideCell).toHaveBeenCalledWith('b1', 1);
+  expect(mockApi.unhideCell).toHaveBeenCalledWith('b1', expect.objectContaining({ slot: 1, key: '10' }));
   expect(mockApi.getBoard).toHaveBeenCalledTimes(2);
 });
 
@@ -238,10 +238,26 @@ describe('끝난 것', () => {
     await press('새로 시작한 러너리즈 열기');
     expect(mockRouter.push).toHaveBeenCalledWith('/drawing/n');
     await act(async () => renderer.unmount());
-    await open(ended({ cells: [me(1)], waiting: [], members: 1 }));
+    await open(ended({ cells: [me(1)], waiting: [], members: 1, againWith: [] }));
     expect(texts()).not.toContain('저장하고 공유하기');
     await press('새로 시작');
     expect(renderer.root.findByType(CreateSheet).props).toMatchObject({ visible: true, again: undefined });
+  });
+
+  it('나만 보는 이름은 한 번 더에 쓰지 않고, 함께 들어갈 친구만 보인다', async () => {
+    // 친구3이 나를 숨겼다. 화면에는 보이지만 한 번 더에는 들어가지 않는다
+    await open(ended({ name: '귀찮은 모임' }));
+    expect(texts()).toContain('귀찮은 모임');
+    await press('같은 친구들과 한 번 더');
+    expect(renderer.root.findByType(CreateSheet).props.again).toEqual({ id: 'b1', name: '한강 러너들', friends: ['친구1', '유진'] });
+  });
+
+  it('기기에 둔 옛 모습이라 함께할 친구를 아직 모르면 한 번 더를 두지 않는다', async () => {
+    mockCached = ended({ againWith: null, firstName: undefined });
+    await open(new DrawingError('NETWORK', 0));
+    expect(texts()).toContain('저장하고 공유하기');
+    expect(texts()).not.toContain('같은 친구들과 한 번 더');
+    expect(texts()).not.toContain('새로 시작');
   });
 
   it('내 목록에서 삭제하면 보관함에서 되돌릴 수 있게 넘긴다', async () => {
@@ -256,10 +272,10 @@ it('친구 러닝을 숨기고 돌아오면 되돌릴 수 있게 알린다', asy
   await open(board());
   await act(async () => { tellBoardChange({ id: 'other', type: 'hidden', slot: 1, name: '하늘' }); });
   expect(toast()).toBeNull();
-  await act(async () => { tellBoardChange({ id: 'b1', type: 'hidden', slot: 1, name: '민준' }); });
+  await act(async () => { tellBoardChange({ id: 'b1', type: 'hidden', slot: 1, key: '10', name: '민준' }); });
   expect(toast()).toMatchObject({ title: '민준님의 러닝 숨김', actionLabel: '되돌리기' });
   await act(async () => { toast().onAction(); });
-  expect(mockApi.unhideCell).toHaveBeenCalledWith('b1', 1);
+  expect(mockApi.unhideCell).toHaveBeenCalledWith('b1', expect.objectContaining({ slot: 1, key: '10' }));
 });
 
 it('들어오면서 알릴 것이 있으면 토스트로 보인다', async () => {

@@ -1,6 +1,6 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useOnShow } from '@/hooks/use-on-show';
 import { onBoardChange } from '@/lib/board-changes';
 import { SLOW_AFTER_MS, errorText, myBoards, type BoardPage } from '@/lib/drawing';
 import { loadCachedList, saveCachedList } from '@/lib/drawing-cache';
@@ -30,6 +30,8 @@ export function useMyBoards(enabled = true): MyBoards {
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
   const [moreFailed, setMoreFailed] = useState(false);
+  /** 새로 받는 중에 끝까지 내렸다. 다 받으면 이어서 받는다 */
+  const [wanted, setWanted] = useState(false);
   const run = useRef(0);
   const loadingMore = useRef(false);
 
@@ -59,13 +61,15 @@ export function useMyBoards(enabled = true): MyBoards {
       });
     return () => { clearTimeout(timer); run.current++; };
   }, [enabled]);
-  useFocusEffect(load);
+  useOnShow(load);
 
   const next = page?.next ?? null;
   const loadMore = useCallback(() => {
-    // 처음 묶음을 새로 받는 중이면 이어질 자리가 바뀔 수 있어 기다린다
-    if (!next || loadingMore.current || loading) return;
+    if (!next || loadingMore.current) return;
+    // 처음 묶음을 새로 받는 중이면 이어질 자리가 바뀔 수 있어 기다린다. 목록은 길이가 그대로면 다시 부르지 않으므로 기억해 둔다
+    if (loading) { setWanted(true); return; }
     loadingMore.current = true;
+    setWanted(false);
     setMoreFailed(false);
     const mine = run.current;
     myBoards(next)
@@ -76,8 +80,13 @@ export function useMyBoards(enabled = true): MyBoards {
           : now));
       })
       .catch(() => { if (run.current === mine) setMoreFailed(true); })
-      .finally(() => { loadingMore.current = false; });
+      .finally(() => {
+        loadingMore.current = false;
+        // 받는 사이 처음 묶음을 새로 받아서 버렸다. 새 자리에서 다시 받는다
+        if (run.current !== mine) setWanted(true);
+      });
   }, [next, loading]);
+  useEffect(() => { if (wanted && !loading && !error) loadMore(); }, [wanted, loading, error, loadMore]);
 
   // 다른 화면에서 바꾼 것을 서버에서 다시 받기 전에 바로 보인다
   useEffect(() => onBoardChange((change) => {

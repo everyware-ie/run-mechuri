@@ -16,6 +16,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -46,7 +49,6 @@ public class PushSender {
     private static final Logger log = LoggerFactory.getLogger(PushSender.class);
     // 애플은 20분보다 자주 새 토큰을 만들거나 60분 넘게 쓰면 거절한다
     private static final Duration TOKEN_LIFE = Duration.ofMinutes(40);
-    // 올리는 요청 안에서 보내므로 애플이 느려도 오래 붙잡지 않는다
     private static final Duration TIMEOUT = Duration.ofSeconds(4);
     private static final int BATCH = 20;
     private static final Set<String> DEAD = Set.of("Unregistered", "BadDeviceToken", "DeviceTokenNotForTopic", "ExpiredToken");
@@ -80,8 +82,11 @@ public class PushSender {
         this.sandboxHost = sandboxHost;
     }
 
-    /** 거래 밖에서 부른다. 애플을 기다리는 동안 DB 연결을 잡아 두지 않는다. */
-    public void send(List<Push> pushes) {
+    /**
+     * 거래 밖에서 부른다. 애플을 기다리는 동안 DB 연결을 잡아 두지 않는다.
+     * wait가 지나면 다 보내지 못했어도 돌아간다. 남은 것은 뒤에서 이어 보내지만, Cloud Run은 응답한 뒤 CPU를 줄여서 늦거나 못 갈 수 있다.
+     */
+    public void send(List<Push> pushes, Duration wait) {
         if (pushes.isEmpty() || keyId.isBlank() || keyPath.isBlank()) {
             return;
         }
@@ -95,12 +100,25 @@ public class PushSender {
         String auth = token(Instant.now());
         Set<String> dead = ConcurrentHashMap.newKeySet();
         // 애플은 새 연결에서 첫 요청이 통과할 때까지 동시에 하나만 받는다. 하나를 먼저 보내고 나머지를 나눠 보낸다
+        CompletableFuture<Void> all = CompletableFuture.completedFuture(null);
         for (int from = 0, size = 1; from < jobs.size(); from += size, size = BATCH) {
-            CompletableFuture.allOf(jobs.subList(from, Math.min(from + size, jobs.size())).stream()
-                    .map(j -> post(j.getKey(), j.getValue(), auth, dead)).toArray(CompletableFuture[]::new)).join();
+            List<Map.Entry<Push, String>> batch = jobs.subList(from, Math.min(from + size, jobs.size()));
+            all = all.thenCompose(done -> CompletableFuture.allOf(batch.stream()
+                    .map(j -> post(j.getKey(), j.getValue(), auth, dead)).toArray(CompletableFuture[]::new)));
         }
-        if (!dead.isEmpty()) {
-            tx.executeWithoutResult(s -> devices.removeDead(new HashSet<>(dead)));
+        all = all.thenRun(() -> {
+            if (!dead.isEmpty()) {
+                tx.executeWithoutResult(s -> devices.removeDead(new HashSet<>(dead)));
+            }
+        });
+        try {
+            all.get(wait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            log.warn("애플이 늦어 알림 {}개를 다 보내지 못하고 돌아갑니다", jobs.size());
+        } catch (ExecutionException e) {
+            log.warn("알림을 보내지 못했습니다", e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

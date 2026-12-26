@@ -8,13 +8,14 @@ import { INVITE_SAMPLE, RUN_SAMPLE, SampleArt } from '@/components/runaries-art'
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton } from '@/components/sheet';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { useToday } from '@/hooks/use-on-show';
 import { forgetSession, getSavedToken } from '@/lib/account';
 import { markConnectedOnce } from '@/lib/connection-store';
 import { DrawingError, MAX_CELLS, errorText, getPreview, joinBoard, type BoardView, type Preview } from '@/lib/drawing';
 import { goBackOrHome } from '@/lib/navigation';
 import { keepBoard } from '@/lib/pending-delete';
 import { clearPendingInvite, getPendingInvite, savePendingInvite } from '@/lib/pending-invite';
-import { boardName, inviteStatus, koreaToday, notStarted, periodBeside } from '@/lib/runaries';
+import { boardName, inviteStatus, notStarted, periodBeside } from '@/lib/runaries';
 
 // FRD: docs/specs/frd/group-drawing.md §3 초대받은 화면
 // 로그인하지 않아도 보인다. `함께할게요`를 누른 뒤 로그인하면 다시 누르지 않아도 이어서 함께한다.
@@ -22,13 +23,15 @@ import { boardName, inviteStatus, koreaToday, notStarted, periodBeside } from '@
 export default function InviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { width } = useWindowDimensions();
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [artHeight, setArtHeight] = useState(0);
   const working = useRef(false);
+  /** 로그인하고 돌아왔다. 다시 누르지 않아도 이어서 함께한다 */
+  const resume = useRef(false);
 
   const enter = useCallback(async (p: Preview) => {
     if (working.current) return;
@@ -62,16 +65,20 @@ export default function InviteScreen() {
     setError('');
     (async () => {
       const [pending, token] = await Promise.all([getPendingInvite(), getSavedToken()]);
-      const resume = pending?.id === id && !!token;
-      // 로그인하지 않고 돌아왔다. 다음에 다른 일로 로그인했을 때 저절로 함께하게 되지 않도록 잊는다
-      if (pending?.id === id && !token) await clearPendingInvite();
-      if (alive && resume) setBusy(true);
+      if (pending?.id === id) {
+        // 이 화면이 이어받았으니 바로 잊는다. 불러오지 못한 채 밀어서 나가도 홈이 다시 열지 않는다.
+        // 로그인하지 않고 돌아왔을 때도, 다음에 다른 일로 로그인하면 저절로 함께하게 되지 않도록 잊는다
+        await clearPendingInvite();
+        resume.current = !!token;
+      }
+      const go = resume.current && !!token;
+      if (alive && go) setBusy(true);
       const p = await getPreview(id);
       if (!alive) return;
       setPreview(p);
-      if (!resume) return;
+      if (!go) return;
+      resume.current = false;
       setBusy(false);
-      await clearPendingInvite();
       if (p.member || (!p.closed && !p.full)) await enter(p);
     })().catch((e) => { if (alive) { setBusy(false); setError(errorText(e)); } });
     return () => { alive = false; };

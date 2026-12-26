@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { createBoard, errorText, startAgain, type BoardView } from '@/lib/drawing';
+import { SLOW_AFTER_MS, createBoard, errorText, startAgain, type BoardView } from '@/lib/drawing';
 import { shareInvite } from '@/lib/invite-share';
 import {
   MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, koreaToday, nameList, quickOf, thisMonth, thisWeek, withStart, type Period,
@@ -41,6 +41,7 @@ function Sheet({ onClose, onCreated, again }: Props) {
   const [periodTop, setPeriodTop] = useState(0);
   const [busy, setBusy] = useState<CreatedNext | null>(null);
   const [error, setError] = useState('');
+  const [slow, setSlow] = useState(false);
   const working = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -63,6 +64,7 @@ function Sheet({ onClose, onCreated, again }: Props) {
   const create = async (next: CreatedNext) => {
     if (working.current) return;
     working.current = true; setBusy(next); setError(''); setSide(null);
+    const timer = setTimeout(() => { if (alive.current) setSlow(true); }, SLOW_AFTER_MS);
     try {
       if (again) {
         const started = await startAgain(again.id, { name: name.trim(), ...period });
@@ -77,12 +79,16 @@ function Sheet({ onClose, onCreated, again }: Props) {
     } catch (e) {
       if (alive.current) { setError(errorText(e)); setBusy(null); }
     } finally {
+      clearTimeout(timer);
       working.current = false;
+      if (alive.current) setSlow(false);
     }
   };
+  // 만드는 중에 닫으면 만들어졌는지 알 수 없어서, 또 만들면 같은 것이 두 개가 된다
+  const close = () => { if (!working.current) onClose(); };
 
   return (
-    <BottomSheet visible onClose={onClose} onSheetLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
+    <BottomSheet visible onClose={close} onSheetLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
       overlay={side && (
         <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={() => setSide(null)}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setSide(null)} accessibilityRole="button" accessibilityLabel="달력 닫기" />
@@ -124,7 +130,8 @@ function Sheet({ onClose, onCreated, again }: Props) {
         </View>
       </View>
       {/* 오류가 나와도 창의 높이가 바뀌지 않게 자리를 비워 둔다 */}
-      <Text accessibilityRole={error ? 'alert' : undefined} numberOfLines={1} adjustsFontSizeToFit style={styles.error}>{error}</Text>
+      <Text accessibilityRole={error ? 'alert' : undefined} numberOfLines={1} adjustsFontSizeToFit
+        style={[styles.error, !error && { color: Colors.textMuted }]}>{error || (slow ? '잠시만 기다려 주세요' : '')}</Text>
       {again ? <BigButton title="시작할게요" busy={!!busy} onPress={() => { void create('again'); }} /> : (
         <>
           <BigButton title="카카오톡으로 초대" busy={busy === 'open'} disabled={!!busy && busy !== 'open'} onPress={() => { void create('open'); }} />
