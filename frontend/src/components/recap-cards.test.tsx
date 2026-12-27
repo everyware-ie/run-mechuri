@@ -1,5 +1,5 @@
 import { act, createElement } from 'react';
-import { Share, Text } from 'react-native';
+import { Linking, Text } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { buildRecap } from '@/lib/recap';
@@ -14,6 +14,8 @@ jest.mock('@shopify/react-native-skia', () => ({ makeImageFromView: jest.fn(asyn
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' } }));
 jest.mock('@/lib/recap-sync', () => ({ recordRecapEvent: jest.fn() }));
+const mockStory = jest.fn(async (_path: string) => undefined);
+jest.mock('../../modules/instagram-story-share/src/InstagramStoryShareModule', () => ({ __esModule: true, default: { shareImageToStory: (p: string) => mockStory(p) } }));
 jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const mockSelect = jest.fn(async () => undefined);
@@ -75,20 +77,20 @@ const press = (label: string) => act(async () => {
   renderer.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => [t.props.children].flat().join('') === label)).at(-1)!.props.onPress();
 });
 
-it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, 공유하기는 그림 파일을 넘긴다', async () => {
-  const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, Instagram 공유는 그림 파일을 스토리로 넘긴다', async () => {
+  jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
   const { setStringAsync } = jest.requireMock('expo-clipboard');
   const { writeAsStringAsync } = jest.requireMock('expo-file-system/legacy');
   await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, token: null, onClose: jest.fn() });
   await press('이 카드 공유');
   expect(texts()).toContain('카드 1 공유');
   expect(texts()).toContain('2026년 614 km. 제일 멀리 달린 날은 10월 18일 15.2 km 🏃');
-  expect(texts()).toContain('2026 러닝 리캡 · 러너리');
+  expect(texts()).toContain('Runary');
   await press('본문 복사');
   expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining('내 리캡 만들기 https://apps.apple.com/'));
-  await press('공유하기');
+  await press('Instagram 공유');
   expect(writeAsStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\/recap-total-/), 'BASE64', { encoding: 'base64' });
-  expect(shareSpy).toHaveBeenCalledWith({ url: expect.stringMatching(/recap-total-.*\.png$/) });
+  expect(mockStory).toHaveBeenCalledWith(expect.stringMatching(/recap-total-.*\.png$/));
 });
 
 const ROUTE = [{ latitude: 37.5, longitude: 127, timestamp: '' }, { latitude: 37.51, longitude: 127.01, timestamp: '' }];
@@ -129,7 +131,6 @@ it('경로를 읽다 실패하면 달력 대신 다시 시도를 보여 주고, 
 
 it('공유 창을 열면 리캡을 시작한 계정으로 카드를 남긴다', async () => {
   const { recordRecapEvent } = jest.requireMock('@/lib/recap-sync');
-  jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
   mockGetRoute.mockResolvedValue({ coordinates: ROUTE });
   const runs = [outdoor(10, 15.2), outdoor(4, 5), outdoor(1, 5.1)];
   await render({ recap: buildRecap(runs, 2026, new Date(2026, 11, 26))!, runs, sample: false, token: 'tok', onClose: jest.fn() });

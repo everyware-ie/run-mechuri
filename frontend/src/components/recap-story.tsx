@@ -14,7 +14,7 @@ import type { Point } from '@/lib/route-projection';
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 
 // 시안 S2 카드별 공유 이미지(스토리 9:16). 밖으로 나가는 그림이라 앱 화면과 따로 그린다.
-// 모든 장에 앱 이름, '2026 러닝 리캡 · 러너리', 카드 번호, 집계 기준일을 남겨 본 사람이 찾아올 수 있게 한다(PRD).
+// 모든 장에 카드 번호와 앱 이름(아래 가운데 'Runary')을 남겨 본 사람이 찾아올 수 있게 한다(PRD, 2026-12-28 지민).
 // 시안은 너비 270 기준이다. width를 주면 모든 값을 그 비율로 키운다(미리보기 204, 저장 360 → 3배 화면에서 1080×1920).
 
 /** 카드 화면과 공유 이미지가 함께 쓰는 지금 상태 */
@@ -109,7 +109,7 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
           {title(`${WEEKDAYS[w.weekday]}요일에 가장 많이 뛰었어요.`)}
           <View style={styles.middle}>
             <Bars values={w.weekdayCounts} labels={WEEKDAYS} width={inner} height={90 * s} barWidth={16 * s} labelSize={8 * s} highlight={w.weekday} />
-            <Text style={[styles.line, t(13, { marginTop: 22 * s })]}>주로 {w.period} {w.hour}시대에 출발했어요.</Text>
+            <Text style={[styles.line, t(13, { marginTop: 22 * s })]}>주로 {w.period} {w.hour}시에 출발했어요.</Text>
             <View style={{ marginTop: 10 * s }}>
               <Bars values={w.hourCounts} labels={w.hourCounts.map(() => null)} width={inner} height={64 * s} barWidth={7 * s} highlight={w.hour} />
             </View>
@@ -187,16 +187,10 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
 
   return (
     <View ref={ref} collapsable={false} style={[styles.story, { width, height: width * (480 / 270), paddingTop: 24 * s, paddingHorizontal: 22 * s, paddingBottom: 20 * s }]}>
-      <View style={styles.header}>
-        <Text style={[styles.brand, t(17, { letterSpacing: -0.5 * s })]}>Runary</Text>
-        <Text style={[styles.mono, t(9)]}>{RECAP_YEAR} RECAP · {index + 1}/{total}</Text>
-      </View>
+      <Text style={[styles.mono, t(9)]}>{scene.sample ? '예시 · ' : ''}{RECAP_YEAR} RECAP · {index + 1}/{total}</Text>
       {body}
       {foot}
-      <View style={[styles.header, { marginTop: 12 * s }]}>
-        <Text style={[styles.mono, t(8)]}>{scene.sample ? '예시 · ' : ''}{RECAP_YEAR} 러닝 리캡 · 러너리</Text>
-        <Text style={[styles.mono, t(8)]}>{recap.asOfDate.slice(5).replace('-', '.')} 기준</Text>
-      </View>
+      <Text style={[styles.brand, t(17, { letterSpacing: -0.5 * s, marginTop: 14 * s })]}>Runary</Text>
     </View>
   );
 });
@@ -204,8 +198,7 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
 // 시안 .story와 그 안의 글자 값
 const styles = StyleSheet.create({
   story: { backgroundColor: Colors.bg, overflow: 'hidden' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { fontFamily: DISPLAY, color: Colors.text },
+  brand: { fontFamily: DISPLAY, color: Colors.text, textAlign: 'center' },
   mono: { fontFamily: Fonts.mono, letterSpacing: 1, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, color: Colors.text },
   middle: { flex: 1, justifyContent: 'center', minHeight: 0 },

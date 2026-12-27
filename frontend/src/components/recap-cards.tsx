@@ -183,7 +183,7 @@ export function RecapCards({ recap, runs, sample, token, onClose }: Props) {
               <Bars values={w.weekdayCounts} labels={WEEKDAYS} width={contentWidth} height={150} barWidth={22} labelSize={12} highlight={w.weekday} />
             </View>
             <View style={{ flex: 1 }} />
-            <Text style={[cardText.title, { fontSize: 22, lineHeight: 30 }]}>주로 {w.period} {w.hour}시대에 출발했어요.</Text>
+            <Text style={[cardText.title, { fontSize: 22, lineHeight: 30 }]}>주로 {w.period} {w.hour}시에 출발했어요.</Text>
             <View style={{ marginTop: 18 }}>
               <Bars values={w.hourCounts} labels={w.hourCounts.map((_, h) => (h % 3 === 0 ? String(h) : null))}
                 width={contentWidth} height={110} barWidth={contentWidth / 33} highlight={w.hour} />

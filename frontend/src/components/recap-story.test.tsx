@@ -15,13 +15,13 @@ const texts = () => renderer.root.findAllByType(Text).map(t => [t.props.children
 const CARDS: CardKey[] = ['total', 'month', 'when', 'metaphor', 'route', 'type', 'summary'];
 const sample: RecapScene = { recap: SAMPLE_RECAP, sample: true, chosen: SAMPLE_RUNS[0], pick: 'longest', single: false, points: null, noRoute: false, showRoute: true };
 
-it.each(CARDS)('공유 이미지 %s 카드에는 앱 이름·리캡 이름·카드 번호·기준일이 남는다(PRD)', async card => {
+it.each(CARDS)('공유 이미지 %s 카드에는 카드 번호와 아래 가운데 앱 이름이 남는다(PRD)', async card => {
   await act(async () => { renderer = create(createElement(StoryCard, { scene: sample, card, index: CARDS.indexOf(card), total: 7, width: 270 })); });
   const all = texts();
   expect(all).toContain('Runary');
-  expect(all).toContain('예시 · 2026 러닝 리캡 · 러너리');
-  expect(all).toContain(`2026 RECAP · ${CARDS.indexOf(card) + 1}/7`);
-  expect(all).toContain('12.26 기준');
+  expect(all).toContain(`예시 · 2026 RECAP · ${CARDS.indexOf(card) + 1}/7`);
+  expect(all).not.toContain('러닝 리캡 · 러너리');
+  expect(all).not.toMatch(/\d\d\.\d\d 기준/);
 });
 
 it('경로 없는 카드 5 공유 이미지는 달력과 실내 러닝 횟수(E3)', async () => {

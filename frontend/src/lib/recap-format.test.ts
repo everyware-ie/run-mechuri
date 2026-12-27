@@ -38,13 +38,13 @@ test('§5 metaphor line', () => {
 test('§6 runner title and reason chips', () => {
   expect(runnerTitle(SAMPLE_RECAP.runnerType)).toBe('꾸준한 새벽 러너');
   expect(runnerTitle({ modifier: '나만의 속도로 달리는', period: null })).toBe('나만의 속도로 달리는 러너');
-  expect(runnerChips(SAMPLE_RECAP)).toEqual(['8주 연속', '새벽 6시대']);
+  expect(runnerChips(SAMPLE_RECAP)).toEqual(['8주 연속', '새벽 6시']);
 });
 
 test('§6 chips follow the modifier that was picked', () => {
   const at = (m: number, d: number, km: number) => ({ id: `${m}-${d}-${km}`, date: new Date(2026, m - 1, d, 19).toISOString(), distanceMeters: km * 1000, durationSeconds: km * 360, isIndoor: false });
   const far = buildRecap([at(1, 4, 5), at(3, 4, 21.3), at(6, 4, 5)], 2026, new Date(2026, 11, 26))!;
-  expect(runnerChips(far)).toEqual(['한 번에 21.3 km', '저녁 19시대']);
+  expect(runnerChips(far)).toEqual(['한 번에 21.3 km', '저녁 19시']);
   const few = buildRecap([at(1, 4, 5)], 2026, new Date(2026, 11, 26))!;
   expect(runnerChips(few)).toEqual([]);
 });
