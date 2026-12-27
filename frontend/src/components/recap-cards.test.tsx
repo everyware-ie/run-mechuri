@@ -17,7 +17,7 @@ jest.mock('@/lib/recap-sync', () => ({ recordRecapEvent: jest.fn() }));
 jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const mockSelect = jest.fn(async () => undefined);
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), canDismiss: jest.fn(() => false) } }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true, router: { push: jest.fn(), replace: jest.fn(), canDismiss: jest.fn(() => false) } }));
 jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ setSelectedRun: mockSelect }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../modules/health-kit-bridge/src/HealthKitBridgeModule', () => ({ __esModule: true, default: { getRoute: (id: string) => mockGetRoute(id) } }));
