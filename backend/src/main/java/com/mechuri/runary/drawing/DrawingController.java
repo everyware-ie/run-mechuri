@@ -117,13 +117,20 @@ class DrawingController {
     BoardView fill(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
                    @RequestBody CellRequest request) {
         BoardView board = service.fill(me(jwt), id, slot, request);
-        // 내 사진이면 사진까지 올라온 뒤에 알린다. 먼저 알리면 친구가 사진 없는 칸을 본다
-        if (!request.background().equals("photo")) {
+        // 1.1.0은 사진을 뒤에 따로 올린다. 그때는 사진까지 올라온 뒤에 알린다. 먼저 알리면 친구가 사진 없는 칸을 본다
+        if (!request.background().equals("photo") || request.photoKey() != null) {
             alarm.uploaded(me(jwt), id);
         }
         return board;
     }
 
+    /** 칸에 쓸 사진을 먼저 받는다(FRD §5 올리기). 받은 key를 칸을 올릴 때 photoKey로 보낸다. */
+    @PostMapping(value = "/boards/{id}/photos", consumes = MediaType.ALL_VALUE)
+    Map<String, String> stagePhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @RequestBody byte[] bytes) {
+        return Map.of("key", service.stagePhoto(me(jwt), id, bytes));
+    }
+
+    /** 1.1.0이 칸을 올린 뒤에 부른다. 새 앱은 위의 것을 쓴다. */
     @PutMapping(value = "/boards/{id}/cells/{slot}/photo", consumes = MediaType.ALL_VALUE)
     ResponseEntity<Void> uploadPhoto(@AuthenticationPrincipal Jwt jwt, @PathVariable String id,
                                      @PathVariable int slot, @RequestBody byte[] bytes) {
@@ -146,35 +153,38 @@ class DrawingController {
 
     @PostMapping("/boards/{id}/cells/{slot}/report")
     ResponseEntity<Void> report(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
-                                @RequestBody ReportRequest request) {
-        service.report(me(jwt), id, slot, request.reason());
+                                @RequestParam(required = false) String cell, @RequestBody ReportRequest request) {
+        service.report(me(jwt), id, slot, cell, request.reason());
         return ResponseEntity.noContent().build();
     }
 
-    /** 칸 번호로 숨긴다. 다른 사람의 계정 번호를 앱에 내려 주지 않기 위해서다. */
+    /** 칸으로 숨긴다. 다른 사람의 계정 번호를 앱에 내려 주지 않기 위해서다. cell은 칸의 key다. */
     @PostMapping("/boards/{id}/cells/{slot}/hide")
-    ResponseEntity<Void> hide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
-        service.hideCell(me(jwt), id, slot, true);
+    ResponseEntity<Void> hide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
+                              @RequestParam(required = false) String cell) {
+        service.hideCell(me(jwt), id, slot, cell, true);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/boards/{id}/cells/{slot}/hide")
-    ResponseEntity<Void> unhide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
-        service.hideCell(me(jwt), id, slot, false);
+    ResponseEntity<Void> unhide(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
+                                @RequestParam(required = false) String cell) {
+        service.hideCell(me(jwt), id, slot, cell, false);
         return ResponseEntity.noContent().build();
     }
 
     /** 응원을 보내거나 다른 말로 바꾼다(FRD §15). */
     @PutMapping("/boards/{id}/cells/{slot}/cheer")
     ResponseEntity<Void> cheer(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
-                               @RequestBody CheerRequest request) {
-        service.cheer(me(jwt), id, slot, request.kind());
+                               @RequestParam(required = false) String cell, @RequestBody CheerRequest request) {
+        service.cheer(me(jwt), id, slot, cell, request.kind());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/boards/{id}/cells/{slot}/cheer")
-    ResponseEntity<Void> takeCheer(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot) {
-        service.takeCheer(me(jwt), id, slot);
+    ResponseEntity<Void> takeCheer(@AuthenticationPrincipal Jwt jwt, @PathVariable String id, @PathVariable int slot,
+                                   @RequestParam(required = false) String cell) {
+        service.takeCheer(me(jwt), id, slot, cell);
         return ResponseEntity.noContent().build();
     }
 

@@ -1,5 +1,7 @@
 package com.mechuri.runary.drawing;
 
+import java.time.Instant;
+
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -23,5 +25,6 @@ public class DrawingCleanup {
     @Scheduled(cron = "0 30 4 * * *", zone = "Asia/Seoul")
     void purgeAbandoned() {
         service.purgeAbandoned();
+        service.purgeStaged(Instant.now());
     }
 }

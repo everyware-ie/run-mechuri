@@ -60,6 +60,13 @@ export const withStart = (p: Period, startDate: string): Period =>
 /** 끝나는 날은 오늘과 시작하는 날 가운데 늦은 날부터 고를 수 있다. */
 export const earliestEnd = (p: Period, today: string) => (p.startDate > today ? p.startDate : today);
 
+/** 창을 열어 둔 채 날이 바뀌었을 때의 기간. 이번 주와 이번 달은 새 주와 달이 되고, 직접 고른 날은 이미 지난 끝나는 날만 바뀐다. */
+export function periodOn(p: Period, was: string, today: string): Period {
+  const quick = quickOf(p, was);
+  if (quick) return quick === 'week' ? thisWeek(today) : thisMonth(today);
+  return p.endDate < today ? { ...p, endDate: earliestEnd(p, today) } : p;
+}
+
 export const dayText = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`;
 export const monthText = (month: string) => `${Number(month.slice(0, 4))}년 ${Number(month.slice(5, 7))}월`;
 /** `12월 20일 ~ 26일`, 달이 바뀌면 `12월 29일 ~ 1월 4일`, 하루면 `12월 20일`. */
@@ -179,7 +186,9 @@ export function mergeFirstPage(now: Page | null, fresh: Page): Page {
   const last = fresh.ended[fresh.ended.length - 1];
   if (!now || !fresh.next || !last) return fresh;
   const tail = now.ended.filter((b) => after(b, last));
-  return tail.length === 0 ? fresh : { ...fresh, ended: [...fresh.ended, ...tail], next: now.next };
+  // 그사이 끝난 긴 것은 시작한 날이 일러서 첫 묶음보다 뒤에 온다. 받아 둔 뒤쪽에는 없으므로 첫 묶음 끝부터 다시 받는다
+  const moved = now.ongoing.some((b) => after(b, last) && !fresh.ongoing.some((x) => x.id === b.id));
+  return tail.length === 0 || moved ? fresh : { ...fresh, ended: [...fresh.ended, ...tail], next: now.next };
 }
 
 export type ArchiveTab = 'all' | 'video' | 'board';

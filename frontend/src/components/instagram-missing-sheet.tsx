@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
@@ -20,8 +21,9 @@ type Props = {
 };
 
 export function InstagramMissingSheet({ visible, description, primaryLabel, onPrimary, onClose }: Props) {
+  const focused = useIsFocused(); // 초대 링크로 열린 화면을 가리지 않게 감춘다
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.scrim}>
         <View style={styles.card}>
           <Text style={styles.title}>인스타그램이 없습니다</Text>

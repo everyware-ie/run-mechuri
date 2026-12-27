@@ -53,6 +53,10 @@ class Board {
     @Column(length = 36, unique = true)
     private String previousBoardId;
 
+    // "한 번 더"로 시작했으면 앞의 것. 친구가 먼저 시작해서 previousBoardId를 못 쓴 것에도 있다
+    @Column(length = 36)
+    private String againOf;
+
     // 끝나기 전날 알림과 완성 알림을 보낸 때(FRD §16). 한 번만 보낸다
     private Instant closingPushedAt;
     private Instant donePushedAt;
@@ -60,12 +64,13 @@ class Board {
     protected Board() {
     }
 
-    Board(String id, Layout layout, String name, LocalDate startDate, LocalDate endDate, String previousBoardId, Long createdBy) {
+    Board(String id, Layout layout, String name, LocalDate startDate, LocalDate endDate, String previousBoardId, String againOf, Long createdBy) {
         this.id = id;
         this.layout = layout;
         this.name = name;
         setPeriod(startDate, endDate);
         this.previousBoardId = previousBoardId;
+        this.againOf = againOf;
         this.createdBy = createdBy;
         this.createdAt = Instant.now();
     }

@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,15 +10,16 @@ import { Colors, Fonts, Radius } from '@/constants/theme';
 type Props = { visible: boolean; onClose: () => void; children: ReactNode };
 
 /**
- * 아래에서 올라오는 창. overlay는 창 위에 겹쳐 띄우는 것(달력)이고 창의 높이를 바꾸지 않는다.
+ * 아래에서 올라오는 창. 창을 연 채 초대 링크나 알림으로 다른 화면이 열리면 그 화면을 가리지 않게 감추고, 돌아오면 그대로 보인다. overlay는 창 위에 겹쳐 띄우는 것(달력)이고 창의 높이를 바꾸지 않는다.
  * 뒤 화면은 Modal이 이미 가린다. 창에 accessibilityViewIsModal을 주면 겹쳐 띄운 달력과 바깥의 닫기를 VoiceOver가 읽지 못한다.
  */
 export function BottomSheet({ visible, onClose, children, overlay, onSheetLayout }: Props & {
   overlay?: ReactNode; onSheetLayout?: (e: LayoutChangeEvent) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.bottom}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
         <View onLayout={onSheetLayout} style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 20) + 4 }]}>
@@ -31,12 +33,13 @@ export function BottomSheet({ visible, onClose, children, overlay, onSheetLayout
 
 /** 가운데 창. 입력이나 되돌릴 수 없는 일을 물을 때 쓴다. */
 export function CenterDialog({ visible, onClose, title, children }: Props & { title: string }) {
+  const focused = useIsFocused();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" style={styles.center}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" />
         <View style={styles.dialog}>
-          <Text style={styles.dialogTitle}>{title}</Text>
+          <Text lineBreakStrategyIOS="hangul-word" style={styles.dialogTitle}>{title}</Text>
           {children}
         </View>
       </KeyboardAvoidingView>
@@ -70,7 +73,7 @@ export function BigButton({ title, onPress, tone = 'primary', disabled, busy }: 
   return (
     <Pressable onPress={onPress} disabled={disabled || busy} accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       style={({ pressed }) => [styles.button, tone === 'text' && styles.buttonLow, t.box, disabled && { opacity: 0.35 }, (pressed || busy) && { opacity: 0.7 }]}>
-      <Text style={[styles.buttonText, t.text]}>{title}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.buttonText, t.text]}>{title}</Text>
     </Pressable>
   );
 }
@@ -85,7 +88,7 @@ const styles = StyleSheet.create({
   dialogText: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 22, color: Colors.textMuted, textAlign: 'center' },
   menu: { height: 54, justifyContent: 'center' },
   menuText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text },
-  button: { height: 54, borderRadius: Radius.pill + 1, alignItems: 'center', justifyContent: 'center' },
+  button: { height: 54, borderRadius: Radius.pill + 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   buttonLow: { height: 44 },
   buttonText: { fontFamily: Fonts.sansBold, fontSize: 16 },
 });

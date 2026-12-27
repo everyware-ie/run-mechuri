@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { getSavedToken } from '@/lib/account';
 import { DrawingError, removeFromList } from '@/lib/drawing';
+import { ownerOf } from '@/lib/drawing-cache';
 import { deleteResult } from '@/lib/results-store';
 import { keyOf, type ArchiveItem } from '@/lib/runaries';
 
@@ -32,13 +34,37 @@ export const onDeleteState = (listener: () => void) => {
   return () => { listeners.delete(listener); };
 };
 
-const remember = (items: DeleteTarget[]) =>
-  (items.length > 0 ? AsyncStorage.setItem(KEY, JSON.stringify(items)) : AsyncStorage.removeItem(KEY)).catch(() => {});
+/** 기기에 적어 둔 것. 러너리즈는 누가 지웠는지 함께 적는다. 다른 계정으로 지우면 지우지도 않고 지운 것으로 알게 된다. */
+type Stored = DeleteTarget & { owner?: string };
+const currentOwner = async () => {
+  const token = await getSavedToken().catch(() => null);
+  return token ? ownerOf(token) : undefined;
+};
+async function readStored(): Promise<Stored[]> {
+  try {
+    const saved: unknown = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]');
+    return Array.isArray(saved) ? saved.filter((x) => (x?.kind === 'video' || x?.kind === 'board') && typeof x.id === 'string') : [];
+  } catch {
+    return []; // 깨진 글이면 지울 것이 없다고 본다
+  }
+}
+let writing: Promise<void> = Promise.resolve();
+/** 지금 계정이 지울 것을 적는다. 다른 계정이 지우려던 것은 그 계정으로 다시 로그인할 때까지 남겨 둔다. */
+const remember = (items: DeleteTarget[]) => (writing = writing.then(async () => {
+  const owner = await currentOwner();
+  const others = (await readStored()).filter((x) => x.owner !== undefined && x.owner !== owner);
+  const all: Stored[] = [...others, ...items.map(({ kind, id }) => (kind === 'board' ? { kind, id, owner } : { kind, id }))];
+  await (all.length > 0 ? AsyncStorage.setItem(KEY, JSON.stringify(all)) : AsyncStorage.removeItem(KEY));
+}).catch(() => {}));
 
 /** 이미 없는 것을 다시 지우라고 한 것이면 지운 것으로 본다. */
 const alreadyGone = (e: unknown) => e instanceof DrawingError && (e.code === 'NO_BOARD' || e.code === 'NOT_MEMBER');
 
+/** 로그아웃할 때마다 는다. 앞 계정의 삭제가 늦게 실패해도 다음 계정의 화면에 알리지 않는다. */
+let session = 0;
+
 async function run(items: DeleteTarget[]) {
+  const mine = session;
   const failed: DeleteTarget[] = [];
   for (const item of items) {
     try {
@@ -47,6 +73,7 @@ async function run(items: DeleteTarget[]) {
       if (!alreadyGone(e)) failed.push(item);
     }
   }
+  if (mine !== session) return;
   if (failed.length > 0) {
     const gone = new Set(state.gone);
     failed.forEach((x) => gone.delete(keyOf(x)));
@@ -100,13 +127,25 @@ export function keepBoard(id: string) {
   void remember(items);
 }
 
-/** 앱을 열 때 한 번. 지난번에 지우지 못하고 꺼진 것을 마저 지운다. */
+/** 로그아웃을 기다리게 하는 시간. 이보다 늦으면 적어 둔 것을 그 계정으로 다시 로그인했을 때 지운다. */
+const LEAVE_WAIT_MS = 3_000;
+/** 로그아웃하거나 탈퇴하기 전에 부른다. 기다리던 삭제를 이 계정으로 보내고, 다음 계정에 남기지 않는다. */
+export async function leaveDeletes() {
+  const boards = state.pending?.items.filter((x) => x.kind === 'board') ?? [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([commitDelete(), new Promise<void>((done) => { timer = setTimeout(done, LEAVE_WAIT_MS); })]);
+  clearTimeout(timer);
+  session++;
+  const left = state.failed?.items.filter((x) => boards.some((b) => b.id === x.id)) ?? [];
+  if (left.length > 0) await remember(left);
+  set({ pending: null, failed: null, gone: new Set([...state.gone].filter((key) => key.startsWith('video:'))) });
+}
+
+/** 로그인을 확인한 뒤 한 번. 지난번에 지우지 못하고 꺼진 것 가운데 이 계정의 것을 마저 지운다. */
 export async function finishStoredDeletes() {
-  let items: DeleteTarget[] = [];
-  try {
-    const saved: unknown = JSON.parse((await AsyncStorage.getItem(KEY)) ?? '[]');
-    if (Array.isArray(saved)) items = saved.filter((x) => (x?.kind === 'video' || x?.kind === 'board') && typeof x.id === 'string');
-  } catch { /* 깨진 글이면 지울 것이 없다고 본다 */ }
+  const owner = await currentOwner();
+  let items: DeleteTarget[] = (await readStored()).filter((x) => x.kind === 'video' || x.owner === undefined || x.owner === owner)
+    .map(({ kind, id }) => ({ kind, id }));
   // 읽는 사이 새로 삭제한 것이 있으면 그것은 되돌릴 시간이 남아 있다
   const waiting = new Set(state.pending?.items.map(keyOf));
   items = items.filter((x) => !waiting.has(keyOf(x)));

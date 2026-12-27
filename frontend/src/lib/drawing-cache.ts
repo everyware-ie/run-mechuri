@@ -8,7 +8,7 @@ import { isOver, koreaToday } from '@/lib/runaries';
 // 운영 서버가 쉬다가 깨어나면 응답이 20초 넘게 걸린다(2026-12-16 측정). 마지막으로 받은 목록의 첫 묶음과
 // 최근에 연 것 몇 개를 기기에 두고 화면을 열 때 먼저 보인 뒤, 서버 응답이 오면 바꾼다.
 // - 키마다 하나씩 덮어쓴다. 쌓이지 않는다
-// - 로그인 토큰이 바뀌면(로그아웃, 다른 계정) 버린다. 토큰 자체는 저장하지 않고 짧은 지문만 둔다
+// - 다른 계정으로 로그인하면 버린다. 토큰 자체는 저장하지 않는다
 // - 1MB를 넘지 않게 뒤의 것부터 뺀다
 
 const LIST_KEY = 'drawing.mine.v1';
@@ -19,8 +19,23 @@ export const MAX_CACHE_CHARS = 1_000_000;
 const KEEP_BOARDS = 5;
 const KEEP_ENDED_WHEN_BIG = 10;
 
-/** 토큰을 그대로 두지 않으려고 쓰는 짧은 지문(FNV-1a). 보안용이 아니라 계정이 바뀌었는지 알아보는 용도다. */
+/** 로그인 토큰 안의 계정 번호. 모르는 모양이면 null */
+function accountIn(token: string): string | null {
+  try {
+    const body = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { sub } = JSON.parse(atob(body.padEnd(Math.ceil(body.length / 4) * 4, '=')));
+    return typeof sub === 'string' && sub ? `account-${sub}` : null;
+  } catch {
+    return null;
+  }
+}
+/**
+ * 누구의 것인지 알아보는 값. 토큰은 앱을 열 때마다 새로 받으므로(로그인 FRD §2) 토큰이 아니라 그 안의 계정 번호를 쓴다.
+ * 계정 번호를 못 읽으면 토큰의 짧은 지문(FNV-1a)을 쓴다. 토큰을 그대로 저장하지 않는다.
+ */
 export function ownerOf(token: string): string {
+  const account = accountIn(token);
+  if (account) return account;
   let h = 0x811c9dc5;
   for (let i = 0; i < token.length; i++) {
     h ^= token.charCodeAt(i);

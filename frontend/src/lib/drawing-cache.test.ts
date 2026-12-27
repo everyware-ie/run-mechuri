@@ -52,6 +52,12 @@ describe('러너리즈 목록 저장 (FRD §1 불러오는 동안)', () => {
   });
 });
 
+it('앱을 열 때마다 토큰을 새로 받아도 같은 계정이면 저장한 것을 그대로 쓴다', () => {
+  const jwt = (sub: string, iat: number) => ['h', Buffer.from(JSON.stringify({ sub, iat })).toString('base64url'), `s${iat}`].join('.');
+  expect(ownerOf(jwt('7', 1))).toBe(ownerOf(jwt('7', 2)));
+  expect(ownerOf(jwt('7', 1))).not.toBe(ownerOf(jwt('8', 1)));
+});
+
 describe('모인 화면 저장', () => {
   it('최근에 연 다섯 개만 남긴다', () => {
     const raw = encodeBoards(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => board(id)), 'o');

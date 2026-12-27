@@ -13,7 +13,7 @@ jest.setTimeout(15_000);
 
 // Jest hoists module factories before imports.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-jest.mock('expo-router', () => ({ useFocusEffect: (callback: () => unknown) => require('react').useEffect(callback, [callback]), router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ useIsFocused: () => true, useFocusEffect: (callback: () => unknown) => require('react').useEffect(callback, [callback]), router: { push: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/components/run-map', () => ({ RunMap: () => null }));

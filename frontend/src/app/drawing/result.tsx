@@ -7,17 +7,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BoardPoster, posterHeight } from '@/components/board-poster';
 import { ExportFormatToggle } from '@/components/export-format-toggle';
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
+import { Loading } from '@/components/loading';
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton } from '@/components/sheet';
 import { BottomToast, type ToastContent } from '@/components/toast';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useBoard } from '@/hooks/use-board';
 import { THUMBNAIL_WAIT_MS, loadPhotoLibrary, within } from '@/hooks/use-save-to-photos';
+import { useToday } from '@/hooks/use-on-show';
 import type { ExportFormat } from '@/hooks/use-still-image';
 import { fetchMe } from '@/lib/account';
 import { FRAME, myCell, type BoardView } from '@/lib/drawing';
 import { posterTiles, renderBoardPhoto, renderBoardVideo, type PosterSeat } from '@/lib/drawing-export';
-import { koreaToday, seatText } from '@/lib/runaries';
+import { seatText } from '@/lib/runaries';
 import InstagramStoryShare from '../../../modules/instagram-story-share/src/InstagramStoryShareModule';
 import RouteRenderer from '../../../modules/route-renderer/src/RouteRendererModule';
 
@@ -40,7 +42,7 @@ export default function DrawingResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { board, token, error, reload } = useBoard(id);
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
   const [nickname, setNickname] = useState<string | null>(null);
   // 들어올 때마다 영상과 꽉 채운 것에서 시작한다. 안 올린 친구의 이름이 모르고 나가지 않게 고른 것을 기억하지 않는다
   const [format, setFormat] = useState<ExportFormat>('video');
@@ -159,7 +161,7 @@ export default function DrawingResultScreen() {
       <View style={styles.area} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setArea({ width: w, height: h }); }}>
         {!board ? (
           error ? <><Text style={styles.sub}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
-            : <ActivityIndicator color={Colors.text} accessibilityLabel="러너리즈 불러오는 중" />
+            : <Loading label="러너리즈 불러오는 중" />
         ) : width > 0 && (
           <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={posters.length > 1 && !busy}
             scrollEventThrottle={32} onScroll={(e) => setPage(e.nativeEvent.contentOffset.x > width / 2 ? 1 : 0)}
