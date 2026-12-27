@@ -16,6 +16,16 @@ struct RunRecordPayload: Record {
   @Field var hasRoute: Bool = false
 }
 
+// 리캡 FRD §1 집계 범위: 실내·실외, 경로 유무와 무관하게 그해의 모든 달리기.
+struct RecapRunPayload: Record {
+  @Field var id: String = ""
+  @Field var date: String = ""
+  // §2: 거리가 빠진 기록은 거리 합계에서만 뺀다. 0과 구분하려고 nil로 둔다.
+  @Field var distanceMeters: Double?
+  @Field var durationSeconds: Double = 0
+  @Field var isIndoor: Bool = false
+}
+
 struct CoordinatePayload: Record {
   @Field var latitude: Double = 0
   @Field var longitude: Double = 0
@@ -79,7 +89,7 @@ public class HealthKitBridgeModule: Module {
       let indexed = try await withThrowingTaskGroup(of: (Int, RunRecordPayload, Bool).self) { group in
         for (index, workout) in outdoorWorkouts.enumerated() {
           group.addTask {
-            var payload = RunRecordPayload()
+            let payload = RunRecordPayload()
             payload.id = workout.uuid.uuidString
             if workout.sourceRevision.source.bundleIdentifier == Bundle.main.bundleIdentifier {
               payload.runaryRunID = workout.metadata?["com.mechuri.runary.runID"] as? String
@@ -127,6 +137,26 @@ public class HealthKitBridgeModule: Module {
       return indexed.sorted { $0.0 < $1.0 }.map { $0.1 }
     }
 
+    // 리캡 FRD §1: 기기 현지 시간으로 그해 1월 1일부터 다음 해 1월 1일 전까지 시작한 달리기.
+    // 경로 유무·심박은 기록 수만큼 쿼리가 붙어서 넣지 않는다. 경로가 필요하면 getRoute를 쓴다.
+    AsyncFunction("getRecapRuns") { (year: Int) async throws -> [RecapRunPayload] in
+      let calendar = Calendar.current
+      guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+            let end = calendar.date(byAdding: .year, value: 1, to: start) else { return [] }
+      let inYear = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+      let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [HKQuery.predicateForWorkouts(with: .running), inYear])
+      let formatter = ISO8601DateFormatter()
+      return try await self.fetchRunWorkouts(predicate: predicate).map { workout in
+        let payload = RecapRunPayload()
+        payload.id = workout.uuid.uuidString
+        payload.date = formatter.string(from: workout.startDate)
+        payload.distanceMeters = workout.totalDistance?.doubleValue(for: .meter())
+        payload.durationSeconds = workout.duration
+        payload.isIndoor = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false
+        return payload
+      }
+    }
+
     // §5: 고른 다음 트랙 좌표를 앱이 복사해 보관한다. 여기서 실제 좌표를 가져온다.
     AsyncFunction("getRoute") { (workoutId: String) async throws -> TrackPayload in
       guard let workout = try await self.findWorkout(byId: workoutId) else {
@@ -136,11 +166,11 @@ public class HealthKitBridgeModule: Module {
       async let energy = self.workoutSum(.activeEnergyBurned, unit: .kilocalorie(), workout: workout)
       async let steps = self.workoutSum(.stepCount, unit: .count(), workout: workout)
       let routes = try await self.fetchRoutes(for: workout)
-      var payload = TrackPayload()
+      let payload = TrackPayload()
       for (segment, route) in routes.sorted(by: { $0.startDate < $1.startDate }).enumerated() {
         let locations = try await self.fetchLocations(for: route)
         payload.coordinates += locations.map { location in
-          var coord = CoordinatePayload()
+          let coord = CoordinatePayload()
           coord.latitude = location.coordinate.latitude
           coord.longitude = location.coordinate.longitude
           coord.timestamp = ISO8601DateFormatter().string(from: location.timestamp)
@@ -148,7 +178,7 @@ public class HealthKitBridgeModule: Module {
           return coord
         }
       }
-      var metrics = WorkoutMetricsPayload()
+      let metrics = WorkoutMetricsPayload()
       metrics.activeCalories = await energy
       if let count = await steps, workout.duration > 0 {
         metrics.averageCadence = count / (workout.duration / 60)
@@ -203,10 +233,20 @@ public class HealthKitBridgeModule: Module {
   // MARK: - 내부 쿼리 헬퍼
 
   private func fetchOutdoorRunWorkouts() async throws -> [HKWorkout] {
-    let predicate = HKQuery.predicateForWorkouts(with: .running)
+    let workouts = try await fetchRunWorkouts(predicate: HKQuery.predicateForWorkouts(with: .running))
+
+    // 실내 러닝 제외 (§2-1). 실내는 metadata에 표시되고, 대체로 경로 자체가 없다.
+    return workouts.filter { workout in
+      let isIndoor = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false
+      return !isIndoor
+    }
+  }
+
+  /// 최신순으로 정렬한 워크아웃. 거르는 조건은 부르는 쪽이 predicate로 준다.
+  private func fetchRunWorkouts(predicate: NSPredicate) async throws -> [HKWorkout] {
     let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
 
-    let workouts: [HKWorkout] = try await withCheckedThrowingContinuation { continuation in
+    return try await withCheckedThrowingContinuation { continuation in
       let query = HKSampleQuery(
         sampleType: HKObjectType.workoutType(),
         predicate: predicate,
@@ -220,12 +260,6 @@ public class HealthKitBridgeModule: Module {
         }
       }
       self.healthStore.execute(query)
-    }
-
-    // 실내 러닝 제외 (§2-1). 실내는 metadata에 표시되고, 대체로 경로 자체가 없다.
-    return workouts.filter { workout in
-      let isIndoor = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false
-      return !isIndoor
     }
   }
 
