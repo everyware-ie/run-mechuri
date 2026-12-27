@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/screen-header';
@@ -79,12 +79,14 @@ export default function NicknameScreen() {
       ) : (
         <ScreenHeader title="닉네임 변경" />
       )}
-      <KeyboardAvoidingView behavior="padding" style={styles.body}>
+      {/* 글자를 크게 쓰거나 화면이 낮으면 입력칸과 완료가 키보드에 가려져서 스크롤되게 둔다 */}
+      <KeyboardAvoidingView behavior="padding" style={styles.safeArea}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" alwaysBounceVertical={false}>
         {signup && (
           <>
             <Text style={styles.mono}>SIGN UP · NICKNAME</Text>
             <Text style={styles.h1}>닉네임을 정해 주세요</Text>
-            <Text style={styles.sub}>크루에서 다른 사람에게 보이는 이름이에요. 나중에 내 계정에서 바꿀 수 있어요.</Text>
+            <Text style={styles.sub}>함께하는 친구에게 보이는 이름이에요.{'\n'}나중에 내 계정에서 바꿀 수 있어요.</Text>
           </>
         )}
         <View style={[styles.fieldBlock, signup && { marginTop: 32 }]}>
@@ -123,8 +125,9 @@ export default function NicknameScreen() {
             <Text style={styles.hint}>{current}</Text>
           </View>
         )}
-        <View style={{ flex: 1 }} />
+        <View style={{ flexGrow: 1, minHeight: 16 }} />
         <ThemedButton title="완료" disabled={!canSubmit} onPress={() => { void submit(); }} />
+      </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -134,7 +137,7 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
   nav: { height: 44, paddingHorizontal: 8, justifyContent: 'center' },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { flex: 1, paddingHorizontal: 24, paddingBottom: 16 },
+  body: { flexGrow: 1, paddingHorizontal: 24, paddingBottom: 16 },
   mono: { marginTop: 20, fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   h1: { marginTop: 10, fontFamily: Fonts.sansBold, fontSize: 26, lineHeight: 35, color: Colors.text },
   sub: { marginTop: 6, fontFamily: Fonts.sans, fontSize: 15, lineHeight: 24, color: Colors.textMuted },

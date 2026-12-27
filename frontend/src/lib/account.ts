@@ -104,7 +104,8 @@ export async function fetchMe(token: string): Promise<Me | null> {
   if (res.status === 401) return null;
   if (!res.ok) throw new Error(`내 계정 조회 실패 ${res.status}`);
   const { token: renewed, ...me }: MeWithToken = await res.json();
-  await saveToken(renewed);
+  // 답이 늦게 오는 사이 로그아웃했거나 다른 계정으로 로그인했으면 되살리지 않는다
+  if ((await getSavedToken()) === token) await saveToken(renewed);
   return me;
 }
 
@@ -162,6 +163,11 @@ export const clearSavedToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);
 // 로그인 관문(로그인 FRD §2). 앱을 연 뒤 한 번만 서버에 확인한다.
 // 로그인하지 못했을 때 "나중에 하기"를 누르면 이번 실행은 묻지 않고, 다음에 앱을 열 때 다시 묻는다.
 let sessionCheck: Promise<boolean> | null = null;
+// 서버가 쉬다 깨어나는 데 20초 넘게 걸린다. 그동안 앱을 막지 않는다
+const SESSION_WAIT_MS = 3_000;
+const lostListeners = new Set<() => void>();
+/** 저장된 로그인을 믿고 먼저 연 뒤에 서버가 거절하면 알린다. 돌려주는 함수를 부르면 그만 듣는다. */
+export const onSessionLost = (tell: () => void) => { lostListeners.add(tell); return () => { lostListeners.delete(tell); }; };
 let skippedThisLaunch = false;
 let loggedIn = false;
 
@@ -180,20 +186,27 @@ export async function completeLogin(token: string) {
 
 /**
  * 로그인 화면으로 보내야 하면 false.
- * 네트워크가 없어 확인하지 못하면 저장된 토큰을 믿고 통과시킨다. 밖에서 측정을 못 하게 되면 안 된다.
+ * 네트워크가 없어 확인하지 못하거나 답이 늦으면 저장된 토큰을 믿고 통과시킨다. 밖에서 측정을 못 하게 되면 안 된다.
  */
 export function checkSession(): Promise<boolean> {
   if (!accountEnabled || skippedThisLaunch) return Promise.resolve(true);
   sessionCheck ??= (async () => {
     const token = await getSavedToken();
     if (!token) return false;
-    try {
-      const me = await fetchMe(token);
-      if (!me?.nickname) { await clearSavedToken(); return false; }
-    } catch (e) {
-      console.warn('[account] session check offline', e);
-    }
+    const asked = fetchMe(token).then((me) => !!me?.nickname, (e) => { console.warn('[account] session check offline', e); return true; });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), SESSION_WAIT_MS); });
+    const answer = await Promise.race([asked, late]);
+    clearTimeout(timer);
+    if (answer === false) { await clearSavedToken(); return false; }
     loggedIn = true;
+    if (answer === null) {
+      void asked.then(async (ok) => {
+        if (ok || (await getSavedToken()) !== token) return;
+        await forgetSession();
+        lostListeners.forEach((tell) => tell());
+      });
+    }
     return true;
   })().catch((e) => { sessionCheck = null; throw e; });
   return sessionCheck;
