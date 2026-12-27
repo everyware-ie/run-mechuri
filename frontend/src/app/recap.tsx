@@ -4,6 +4,7 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
+import { LABEL } from '@/components/recap-card-parts';
 import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { StoryCard, type RecapScene } from '@/components/recap-story';
@@ -174,7 +175,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 10, right: 10, fontFamily: Fonts.sansBold, fontSize: 11, color: Colors.text, overflow: 'hidden',
     backgroundColor: 'rgba(11,13,16,0.85)', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: Colors.borderStrong,
   },
-  mono: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 15, letterSpacing: 1.3, color: Colors.textMuted },
+  mono: { fontFamily: LABEL, fontSize: 11, lineHeight: 15, letterSpacing: 1.3, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, fontSize: 26, lineHeight: 36, letterSpacing: -0.4, color: Colors.text },
   sub: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 24, color: Colors.textMuted },
   loadingTitle: { fontFamily: Fonts.sansBold, fontSize: 19, color: Colors.text },

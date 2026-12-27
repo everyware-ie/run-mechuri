@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
-import { BigNumber, Bars, cardText, Chip, Circles, DISPLAY, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
+import { Bars, BigNumber, cardText, Chip, Circles, DISPLAY, LABEL, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
 import { RecapNext } from '@/components/recap-next';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { RecapShare } from '@/components/recap-share';
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 10 },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   centerFill: { flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: 0 },
-  mono: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 15, letterSpacing: 1.3, color: Colors.textMuted },
+  mono: { fontFamily: LABEL, fontSize: 11, lineHeight: 15, letterSpacing: 1.3, color: Colors.textMuted },
   sampleTag: { fontFamily: Fonts.sansBold, fontSize: 11, color: Colors.text, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: Colors.borderStrong, overflow: 'hidden' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.accent },
   tooltip: { position: 'absolute', right: 0, top: -8, borderRadius: 14, backgroundColor: '#1E242B', paddingVertical: 10, paddingHorizontal: 12, gap: 4, borderWidth: 1, borderColor: 'rgba(255,90,43,0.6)' },

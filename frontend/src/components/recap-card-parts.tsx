@@ -7,7 +7,10 @@ import { RECAP_YEAR } from '@/lib/recap';
 
 // 리캡 카드의 조각들. 시안 recap-prototype의 .tl, .big, .stat, .chip과 막대·달력·동그라미 그림 값을 옮겼다.
 
-export const DISPLAY = 'SpaceGrotesk_700Bold'; // 숫자 전용. 한글 글리프가 없어 한글이 섞이면 Pretendard를 쓴다
+// 리캡의 숫자·라벨도 Pretendard로 쓴다(2026-12-28 지민). 'Runary' 글자 로고만 Space Grotesk다
+export const DISPLAY = Fonts.sansBold;
+export const LABEL = Fonts.sans;
+export const BRAND = 'SpaceGrotesk_700Bold';
 const MUTED_BAR = 'rgba(237,241,245,0.2)';
 
 /** 막대 그래프. 가장 큰 값이 꽉 찬 높이이고, 0인 칸도 2px 바닥을 남긴다(시안 시간대 막대) */
@@ -31,7 +34,7 @@ export function Bars({ values, labels, width, height, highlight, barWidth, label
       })}
       {labels.map((label, i) => label && (
         <SvgText key={`l${i}`} x={i * step + barWidth / 2} y={height - 5} textAnchor="middle" fontSize={labelSize}
-          fontFamily={Fonts.mono} fill={i === highlight ? Colors.text : Colors.textMuted}>{label}</SvgText>
+          fontFamily={LABEL} fill={i === highlight ? Colors.text : Colors.textMuted}>{label}</SvgText>
       ))}
     </Svg>
   );
@@ -115,12 +118,12 @@ export const cardText = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  mono: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
+  mono: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   circles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   calendarRow: { flexDirection: 'row', alignItems: 'center' },
   dayOff: { backgroundColor: 'rgba(237,241,245,0.1)' },
   dayOn: { backgroundColor: Colors.accent, shadowColor: Colors.accent, shadowOpacity: 0.7, shadowRadius: 3, shadowOffset: { width: 0, height: 0 } },
-  statKey: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.1, color: Colors.textMuted },
+  statKey: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.1, color: Colors.textMuted },
   statValue: { fontFamily: Fonts.sansBold, letterSpacing: -0.4, color: Colors.text },
   statRow: { flexDirection: 'row', gap: 10, borderTopWidth: 1, borderTopColor: 'rgba(237,241,245,0.1)', paddingTop: 14 },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(237,241,245,0.08)', justifyContent: 'center' },

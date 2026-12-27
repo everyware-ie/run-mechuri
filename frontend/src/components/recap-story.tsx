@@ -1,7 +1,8 @@
 import { forwardRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 
-import { Bars, Circles, DISPLAY, YearCalendar } from '@/components/recap-card-parts';
+import { Bars, BRAND, Circles, DISPLAY, LABEL, YearCalendar } from '@/components/recap-card-parts';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { Colors, Fonts } from '@/constants/theme';
 import { RECAP_YEAR, type Recap } from '@/lib/recap';
@@ -15,7 +16,7 @@ import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBrid
 
 // 시안 S2 카드별 공유 이미지(스토리 9:16). 밖으로 나가는 그림이라 앱 화면과 따로 그린다.
 // 모든 장에 카드 번호와 앱 이름(아래 가운데 'Runary')을 남겨 본 사람이 찾아올 수 있게 한다(PRD, 2026-12-28 지민).
-// 시안은 너비 270 기준이다. width를 주면 모든 값을 그 비율로 키운다(미리보기 204, 저장 360 → 3배 화면에서 1080×1920).
+// 시안은 너비 270 기준이다. width를 주면 모든 값을 그 비율로 키운다. 밖으로 나갈 때는 StoryFrame에 담는다.
 
 /** 카드 화면과 공유 이미지가 함께 쓰는 지금 상태 */
 export type RecapScene = {
@@ -195,11 +196,39 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
   );
 });
 
+/**
+ * 밖으로 나가는 9:16 그림(2026-12-28 지민). 카드를 88% 크기로 가운데 두고 모서리를 둥글게,
+ * 둘레는 N1 미리보기와 같은 남색 그라데이션으로 채운다. 인스타 스토리 배경으로 넘겨도 카드가 떠 보인다.
+ * width는 그림 전체 너비다(미리보기 204, 저장 360 → 3배 화면에서 1080×1920).
+ */
+export const StoryFrame = forwardRef<View, Props>(function StoryFrame({ width, ...card }, ref) {
+  const height = width * (16 / 9);
+  const inner = width * 0.88;
+  return (
+    <View ref={ref} collapsable={false} style={{ width, height, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="recap-frame" x1="0" y1="0" x2="0.35" y2="1">
+            <Stop offset="0" stopColor="#1B2430" />
+            <Stop offset="0.5" stopColor="#121821" />
+            <Stop offset="1" stopColor="#0B0D10" />
+          </LinearGradient>
+        </Defs>
+        <Rect width={width} height={height} fill="url(#recap-frame)" />
+      </Svg>
+      <View style={[styles.frameCard, { borderRadius: inner * 0.06 }]}>
+        <StoryCard {...card} width={inner} />
+      </View>
+    </View>
+  );
+});
+
 // 시안 .story와 그 안의 글자 값
 const styles = StyleSheet.create({
   story: { backgroundColor: Colors.bg, overflow: 'hidden' },
-  brand: { fontFamily: DISPLAY, color: Colors.text, textAlign: 'center' },
-  mono: { fontFamily: Fonts.mono, letterSpacing: 1, color: Colors.textMuted },
+  frameCard: { overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.14)' },
+  brand: { fontFamily: BRAND, color: Colors.text, textAlign: 'center' },
+  mono: { fontFamily: LABEL, letterSpacing: 1, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, color: Colors.text },
   middle: { flex: 1, justifyContent: 'center', minHeight: 0 },
   center: { alignItems: 'center' },
@@ -207,7 +236,7 @@ const styles = StyleSheet.create({
   unit: { fontFamily: DISPLAY, color: Colors.textMuted, letterSpacing: 0 },
   line: { fontFamily: Fonts.sansBold, color: Colors.text },
   glow: { textShadowColor: 'rgba(255,90,43,0.55)', textShadowRadius: 18, textShadowOffset: { width: 0, height: 0 } },
-  statKey: { fontFamily: Fonts.mono, letterSpacing: 0.8, color: Colors.textMuted },
+  statKey: { fontFamily: LABEL, letterSpacing: 0.8, color: Colors.textMuted },
   statValue: { fontFamily: Fonts.sansBold, color: Colors.text },
   chip: { backgroundColor: 'rgba(237,241,245,0.08)', justifyContent: 'center' },
   chipText: { fontFamily: Fonts.sansBold, color: Colors.text },
