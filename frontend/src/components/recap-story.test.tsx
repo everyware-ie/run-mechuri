@@ -6,7 +6,7 @@ import { buildRecap } from '@/lib/recap';
 import type { CardKey } from '@/lib/recap-format';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
 
-import { StoryCard, type RecapScene } from './recap-story';
+import { StoryCard, StoryFrame, type RecapScene } from './recap-story';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let renderer: ReactTestRenderer;
@@ -41,4 +41,11 @@ it('거리가 빠진 기록이 있으면 공유 이미지에도 집계 건수를
   const recap = buildRecap(runs, 2026, new Date(2026, 11, 26))!;
   await act(async () => { renderer = create(createElement(StoryCard, { scene: { ...sample, recap, sample: false }, card: 'total', index: 0, total: 5, width: 270 })); });
   expect(texts()).toContain('거리는 1회 기준');
+});
+
+it('밖으로 나가는 그림은 9:16 액자 안에 카드를 88% 크기로 담는다', async () => {
+  await act(async () => { renderer = create(createElement(StoryFrame, { scene: sample, card: 'total', index: 0, total: 7, width: 360 })); });
+  const [frame] = renderer.root.findAll(n => n.props.collapsable === false);
+  expect(frame.props.style).toMatchObject({ width: 360, height: 640 });
+  expect(texts()).toContain('예시 · 2026 RECAP · 1/7');
 });

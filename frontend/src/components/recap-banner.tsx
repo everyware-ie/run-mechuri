@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LABEL } from '@/components/recap-card-parts';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { RECAP_YEAR } from '@/lib/recap';
@@ -24,6 +25,6 @@ const styles = StyleSheet.create({
     paddingVertical: 18, paddingLeft: 20, paddingRight: 18, borderWidth: 1, borderColor: 'rgba(255,90,43,0.5)',
   },
   text: { flex: 1, gap: 6 },
-  label: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.accent },
+  label: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.3, color: Colors.accent },
   title: { fontFamily: Fonts.sansBold, fontSize: 18, lineHeight: 24, color: Colors.text },
 });

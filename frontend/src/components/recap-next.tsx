@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Circle, Path, Svg } from 'react-native-svg';
 
-import { DISPLAY } from '@/components/recap-card-parts';
+import { DISPLAY, LABEL } from '@/components/recap-card-parts';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { Colors, Fonts } from '@/constants/theme';
 import { RECAP_YEAR } from '@/lib/recap';
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   nav: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, paddingHorizontal: 24, paddingTop: 8 },
-  mono: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
+  mono: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, fontSize: 26, lineHeight: 36, letterSpacing: -0.4, color: Colors.text, marginTop: 12 },
   sub: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 24, color: Colors.textMuted, marginTop: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 0 },

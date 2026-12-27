@@ -7,7 +7,8 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
-import { StoryCard, type RecapScene } from '@/components/recap-story';
+import { LABEL } from '@/components/recap-card-parts';
+import { StoryFrame, type RecapScene } from '@/components/recap-story';
 import { BottomToast, type ToastContent } from '@/components/toast';
 import { Colors, Fonts } from '@/constants/theme';
 import { loadPhotoLibrary } from '@/hooks/use-save-to-photos';
@@ -19,7 +20,7 @@ import InstagramStoryShare from '../../modules/instagram-story-share/src/Instagr
 // 버튼은 사진으로 저장과 Instagram 스토리 공유 두 개다(2026-12-28 지민).
 // 영상 공유(S1b)는 1차에서 뺐다(2026-12-27). 공유 창을 연 기록은 서버 단계(FRD §8)에서 붙인다.
 
-const PREVIEW = 204;
+const PREVIEW = 220;
 const CAPTURE = 360; // 3배 화면에서 1080×1920
 
 type Props = { scene: RecapScene; card: CardKey; index: number; total: number; text: string; onClose: () => void };
@@ -102,7 +103,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
         {/* 작은 화면(iPhone SE)과 큰 글씨에서도 버튼까지 닿게 스크롤한다 */}
         <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 34 }]}>
           <View style={styles.preview} accessibilityRole="image" accessibilityLabel="밖으로 나갈 이미지">
-            <StoryCard scene={scene} card={card} index={index} total={total} width={PREVIEW} />
+            <StoryFrame scene={scene} card={card} index={index} total={total} width={PREVIEW} />
           </View>
 
           <View style={styles.textBox}>
@@ -127,7 +128,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
 
         {/* 저장·공유할 원본 크기 카드. 화면 밖에 그려 두고 그림으로 찍는다 */}
         <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <StoryCard ref={captureRef} scene={scene} card={card} index={index} total={total} width={CAPTURE} />
+          <StoryFrame ref={captureRef} scene={scene} card={card} index={index} total={total} width={CAPTURE} />
         </View>
 
         <InstagramMissingSheet visible={missing} description="대신 사진을 기기에 저장해서 나중에 올려주세요." primaryLabel="사진 저장"
@@ -146,9 +147,9 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   navTitle: { flex: 1, textAlign: 'center', fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
   body: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 4, gap: 12 },
-  preview: { alignSelf: 'center', borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },
+  preview: { alignSelf: 'center', borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },
   textBox: { borderRadius: 16, backgroundColor: Colors.bgCard, paddingVertical: 12, paddingHorizontal: 16, gap: 6 },
-  mono: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
+  mono: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   text: { fontFamily: Fonts.sans, fontSize: 14, lineHeight: 21, color: Colors.text },
   link: { color: '#7FB0FF' },
   copy: { alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
