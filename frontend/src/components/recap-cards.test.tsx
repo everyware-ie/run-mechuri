@@ -15,6 +15,9 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' } }));
 jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+const mockSelect = jest.fn(async () => undefined);
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn(), canDismiss: jest.fn(() => false) } }));
+jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ setSelectedRun: mockSelect }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../modules/health-kit-bridge/src/HealthKitBridgeModule', () => ({ __esModule: true, default: { getRoute: (id: string) => mockGetRoute(id) } }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,9 +31,9 @@ const tap = (x: number) => act(async () => {
 });
 const render = (props: Parameters<typeof RecapCards>[0]) => act(async () => { renderer = create(createElement(RecapCards, props)); });
 
-it('예시 리캡은 일곱 장을 오른쪽 탭으로 넘기고, 왼쪽 탭으로 돌아온다', async () => {
-  const onEnd = jest.fn();
-  await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, onClose: jest.fn(), onEnd });
+it('예시 리캡은 일곱 장을 오른쪽 탭으로 넘기고, 왼쪽 탭으로 돌아온다. 끝까지 넘기면 꾸밀 기록이 없어 닫는다', async () => {
+  const onClose = jest.fn();
+  await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, onClose });
   expect(texts()).toContain('82일 동안 614 km를 달렸어요.');
   expect(texts()).toContain('예시');
   await tap(300);
@@ -41,7 +44,7 @@ it('예시 리캡은 일곱 장을 오른쪽 탭으로 넘기고, 왼쪽 탭으�
   expect(texts()).toContain('나의 2026');
   expect(texts()).toContain('꾸준한 새벽 러너');
   await tap(300);
-  expect(onEnd).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 it('기록 1건(E2)은 가장 많이 달린 달·언제 달렸나를 건너뛰어 다섯 장이고, 카드 5가 올해의 첫 러닝이다', async () => {
@@ -84,4 +87,29 @@ it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, 
   await press('공유하기');
   expect(writeAsStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\/recap-total-/), 'BASE64', { encoding: 'base64' });
   expect(shareSpy).toHaveBeenCalledWith({ url: expect.stringMatching(/recap-total-.*\.png$/) });
+});
+
+const ROUTE = [{ latitude: 37.5, longitude: 127, timestamp: '' }, { latitude: 37.51, longitude: 127.01, timestamp: '' }];
+const outdoor = (m: number, km: number): RecapRun => ({ id: `out-${m}`, date: new Date(2026, m - 1, 18, 6).toISOString(), distanceMeters: km * 1000, durationSeconds: km * 378, isIndoor: false });
+
+it('카드 7 다음(N1)은 고른 날을 경로 꾸미기로 넘겨 배경 선택을 연다', async () => {
+  const { router } = jest.requireMock('expo-router');
+  mockGetRoute.mockResolvedValue({ coordinates: ROUTE, metrics: { activeCalories: 900 } });
+  const runs = [outdoor(10, 15.2), outdoor(4, 5), outdoor(1, 5.1)];
+  await render({ recap: buildRecap(runs, 2026, new Date(2026, 11, 26))!, runs, sample: false, onClose: jest.fn() });
+  for (let i = 0; i < 7; i++) await tap(300);
+  expect(texts()).toContain('올해의 그 길,\n영상으로도 남겨 볼까요?');
+  await press('10월 18일 경로 꾸미기');
+  expect(mockSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'out-10', distanceMeters: 15200, hasRoute: true, activeCalories: 900 }), expect.objectContaining({ coordinates: ROUTE }));
+  expect(router.push).toHaveBeenCalledWith('/background-selection');
+});
+
+it('경로가 없는 날이면(E3) N1 대신 기록 선택으로 보낸다', async () => {
+  const { router } = jest.requireMock('expo-router');
+  router.push.mockClear();
+  mockGetRoute.mockResolvedValue({ coordinates: [] });
+  const runs = [outdoor(10, 15.2), outdoor(4, 5), outdoor(1, 5.1)];
+  await render({ recap: buildRecap(runs, 2026, new Date(2026, 11, 26))!, runs, sample: false, onClose: jest.fn() });
+  for (let i = 0; i < 7; i++) await tap(300);
+  expect(router.push).toHaveBeenCalledWith('/record-selection');
 });

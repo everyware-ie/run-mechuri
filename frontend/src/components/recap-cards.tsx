@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
@@ -5,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
 import { BigNumber, Bars, cardText, Chip, Circles, DISPLAY, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
+import { RecapNext } from '@/components/recap-next';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { RecapShare } from '@/components/recap-share';
 import type { RecapScene } from '@/components/recap-story';
@@ -33,11 +35,9 @@ type Props = {
   runs: RecapRun[];
   sample: boolean;
   onClose: () => void;
-  /** 마지막 카드에서 더 넘겼을 때(N1, 3d) */
-  onEnd?: () => void;
 };
 
-export function RecapCards({ recap, runs, sample, onClose, onEnd }: Props) {
+export function RecapCards({ recap, runs, sample, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const contentWidth = width - 48;
@@ -78,7 +78,16 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd }: Props) {
   const scene: RecapScene = { recap, sample, chosen, pick: pick.kind, single, points: route?.points, noRoute, showRoute };
   const onShare = () => setSharing(true);
 
-  const next = () => { if (index < cards.length - 1) { setIndex(index + 1); setMonth(null); } else onEnd?.(); };
+  // 카드 7 다음(N1): 고른 날의 경로가 있으면 경로 꾸미기 안내, 없으면(E3) 기록 선택으로 보낸다.
+  // 예시 리캡은 꾸밀 실제 기록이 없어 리캡을 닫는다
+  const [ended, setEnded] = useState(false);
+  const end = () => {
+    if (sample) onClose();
+    else if (loadingRoute) return;
+    else if (!chosen || noRoute) router.push('/record-selection');
+    else setEnded(true);
+  };
+  const next = () => { if (index < cards.length - 1) { setIndex(index + 1); setMonth(null); } else end(); };
   const prev = () => { if (index > 0) { setIndex(index - 1); setMonth(null); } };
 
   const routeArt = (w: number, h: number) => loadingRoute ? <View style={{ width: w, height: h }} />
@@ -292,6 +301,8 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd }: Props) {
     const r = runs.find(x => x.id === id);
     return r ? [monthDay(r.date), r.distanceMeters ? `${formatKm(r.distanceMeters)} km` : null, r.isIndoor ? '실내' : null].filter(Boolean).join(' · ') : '';
   };
+
+  if (ended && chosen && route?.points) return <RecapNext run={chosen} points={route.points} onClose={onClose} />;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>

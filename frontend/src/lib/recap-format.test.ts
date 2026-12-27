@@ -1,5 +1,5 @@
 import { buildRecap } from './recap';
-import { formatClock, formatDuration, formatKm, formatPace, metaphorLine, monthDay, RECAP_STORE_URL, runnerChips, runnerTitle, shareText, streakLine } from './recap-format';
+import { formatClock, formatHms, formatDuration, formatKm, formatPace, metaphorLine, monthDay, RECAP_STORE_URL, runnerChips, runnerTitle, shareText, streakLine } from './recap-format';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from './recap-sample';
 
 test('km: whole numbers from 100 km, otherwise one decimal without a trailing .0', () => {
@@ -47,6 +47,11 @@ test('§6 chips follow the modifier that was picked', () => {
   expect(runnerChips(far)).toEqual(['한 번에 21.3 km', '저녁 19시대']);
   const few = buildRecap([at(1, 4, 5)], 2026, new Date(2026, 11, 26))!;
   expect(runnerChips(few)).toEqual([]);
+});
+
+test('N1 time is h:mm:ss', () => {
+  expect(formatHms(5746)).toBe('1:35:46');
+  expect(formatHms(1950)).toBe('0:32:30');
 });
 
 test('story time is h:mm', () => {

@@ -58,7 +58,6 @@ export default function RecapScreen() {
   const range = `${RECAP_YEAR}.01.01 ~ ${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
 
   if (phase.name === 'ready') {
-    // 리캡 다음 화면(N1)은 3d에서 붙인다
     return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} onClose={goBackOrHome} />;
   }
 

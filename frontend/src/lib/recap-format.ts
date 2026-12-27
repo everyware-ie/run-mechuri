@@ -29,6 +29,12 @@ export function formatClock(seconds: number): string {
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** N1 미리보기의 운동 시간(시안 '1:35:46') */
+export function formatHms(seconds: number): string {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 3600)}:${String(Math.floor(total / 60) % 60).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export function formatPace(secPerKm: number): string {
   const total = Math.round(secPerKm);
   return `${Math.floor(total / 60)}′${String(total % 60).padStart(2, '0')}″/km`;
