@@ -32,3 +32,14 @@ export type Track = {
   metrics?: Pick<RunRecord, 'activeCalories' | 'averageCadence' | 'elevationAscendedMeters'>;
   coordinates: Coordinate[];
 };
+
+/** 리캡 FRD §1: 그해의 모든 달리기. 실내·실외, 경로 유무와 무관하다. */
+export type RecapRun = {
+  id: string;
+  /** 시작 시각 (ISO 8601). 이 날짜로 귀속한다. */
+  date: string;
+  /** §2: 없으면 null. 거리 합계에서만 뺀다. */
+  distanceMeters: number | null;
+  durationSeconds: number;
+  isIndoor: boolean;
+};

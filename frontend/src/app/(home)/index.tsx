@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StartupLoading } from '@/components/startup-loading';
 import { ArchiveTile } from '@/components/archive-tile';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
+import { RecapBanner } from '@/components/recap-banner';
 import { RenameDialog } from '@/components/rename-dialog';
 import { RunariesCard } from '@/components/runaries-card';
 import { BottomSheet, MenuRow } from '@/components/sheet';
@@ -40,7 +41,7 @@ import { TAB_BAR_HEIGHT, useHomeTabs } from '@/state/home-tabs';
 import { trackingEnabled } from '../../../modules/run-tracking/src/RunTracking';
 
 // 홈과 보관함 FRD §1, 합동 그리기 FRD §1 진입.
-// 위에서부터 러너리즈 카드(진행 중인 것) → 이어서 만들기(있을 때만) → 영상 만들기 → 내 영상과 지난 러너리즈의 달별 목록.
+// 위에서부터 리캡 배너 → 러너리즈 카드(진행 중인 것) → 이어서 만들기(있을 때만) → 영상 만들기 → 내 영상과 지난 러너리즈의 달별 목록.
 // 목록은 최신순 한 줄기이고 끝까지 내리면 이어서 받는다. 삭제는 확인 창 대신 5초 동안 되돌릴 수 있다.
 
 const TABS: { id: ArchiveTab; label: string }[] = [
@@ -358,6 +359,9 @@ export default function HomeScreen() {
                   <Text style={styles.archiveCount}>ARCHIVE · {results.length}</Text>
                 )}
               </View>
+
+              {/* 리캡 PRD: 로그인이 필수라 서버가 있는 빌드에서만 보인다 */}
+              {accountEnabled && <RecapBanner onPress={() => withLogin(() => router.push('/recap'))} />}
 
               {accountEnabled && (
                 <RunariesCard boards={loggedIn || savedToken === undefined ? (page ? ongoing : null) : NO_BOARDS} hasAny={ongoing.length > 0 || boards.length > 0}

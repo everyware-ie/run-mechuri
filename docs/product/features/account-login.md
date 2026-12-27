@@ -72,7 +72,7 @@ FRD 승인, FRD §10 함께 개정하는 문서, PRD의 서버 선정은 [#142](
 | 기록 백업 | `frontend/src/lib/backup.ts` (테스트 `backup.test.ts`) | |
 | 닉네임 규칙 | `frontend/src/lib/nickname.ts` (테스트 `nickname.test.ts`) | |
 
-- **계정 입구와 로그인 관문은 `EXPO_PUBLIC_API_URL`이 있는 빌드에서만 동작한다.** 서버를 배포하기 전에는 스토어·TestFlight 빌드에 이 값이 없어서 홈이 지금과 같다(ARCHIVE 라벨 유지, 로그인 묻지 않음)
+- **계정 입구와 로그인 관문은 `EXPO_PUBLIC_API_URL`이 있는 빌드에서만 동작한다.** 서버 배포 전에는 스토어·TestFlight 빌드에 이 값이 없어서 로그인을 묻지 않았다. 2026-12-15 서버를 배포한 뒤 production 빌드에 이 값이 들어갔다([배포 문서](../../../backend/CLOUD-RUN.md), [심사 메모](../../ops/app-store-review-notes.md))
 - **로그인 관문(FRD §2)**: 홈이 첫 실행 안내 확인 다음에 `checkSession()`을 부른다. 저장된 토큰이 없거나 서버가 거절하면 로그인 수단 선택으로 교체한다. 앱을 연 뒤 한 번만 서버에 묻고, 네트워크 오류면 저장된 토큰을 믿고 통과시킨다
   - 관문으로 연 로그인 화면은 스택에 홈이 없어 닫기 버튼이 없다(`router.canGoBack()`). 나중에 하기를 누르면 이번 실행만 관문을 건너뛴다(메모리 플래그)
   - `GET /me`가 새 토큰을 주고 앱이 바꿔 저장한다. 30일 안에 한 번만 열어도 로그인이 이어진다
@@ -88,7 +88,7 @@ FRD 승인, FRD §10 함께 개정하는 문서, PRD의 서버 선정은 [#142](
 
 ### 서버 (`backend/`)
 
-Spring Boot 4.2.0, Java 21, Gradle. 로컬 개발 전용이며 배포하지 않았다.
+Spring Boot 4.2.0, Java 21, Gradle. 2026-12-15부터 서울 Cloud Run(`runary-prod`)과 Neon에 배포돼 있다([배포 문서](../../../backend/CLOUD-RUN.md)).
 
 | API | 요청 | 응답 |
 |---|---|---|

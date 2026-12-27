@@ -9,6 +9,7 @@ import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts } from '@/constants/theme';
 import { forgetSession, getSavedToken, withdraw, type Me } from '@/lib/account';
 import { clearUploadedMarks, stopBackup } from '@/lib/backup';
+import { clearRecapMarks } from '@/lib/recap-sync';
 import { goToLogin } from '@/lib/navigation';
 import { leaveDeletes } from '@/lib/pending-delete';
 
@@ -29,6 +30,7 @@ export default function WithdrawScreen() {
       if (token && (await withdraw(token, provider)) === 'cancelled') return; // Apple 화면에서 취소: 이 화면에 머문다
       await stopBackup();
       await clearUploadedMarks();
+      await clearRecapMarks();
       await forgetSession();
       goToLogin();
     } catch (e) {

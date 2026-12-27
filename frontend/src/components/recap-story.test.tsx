@@ -1,0 +1,34 @@
+import { act, createElement } from 'react';
+import { Text } from 'react-native';
+import { create, type ReactTestRenderer } from 'react-test-renderer';
+
+import { buildRecap } from '@/lib/recap';
+import type { CardKey } from '@/lib/recap-format';
+import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
+
+import { StoryCard, type RecapScene } from './recap-story';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let renderer: ReactTestRenderer;
+afterEach(async () => { await act(async () => renderer?.unmount()); });
+const texts = () => renderer.root.findAllByType(Text).map(t => [t.props.children].flat(3).join('')).join('\n');
+const CARDS: CardKey[] = ['total', 'month', 'when', 'metaphor', 'route', 'type', 'summary'];
+const sample: RecapScene = { recap: SAMPLE_RECAP, sample: true, chosen: SAMPLE_RUNS[0], pick: 'longest', single: false, points: null, noRoute: false, showRoute: true };
+
+it.each(CARDS)('공유 이미지 %s 카드에는 앱 이름·리캡 이름·카드 번호·기준일이 남는다(PRD)', async card => {
+  await act(async () => { renderer = create(createElement(StoryCard, { scene: sample, card, index: CARDS.indexOf(card), total: 7, width: 270 })); });
+  const all = texts();
+  expect(all).toContain('Runary');
+  expect(all).toContain('예시 · 2026 러닝 리캡 · 러너리');
+  expect(all).toContain(`2026 RECAP · ${CARDS.indexOf(card) + 1}/7`);
+  expect(all).toContain('12.26 기준');
+});
+
+it('경로 없는 카드 5 공유 이미지는 달력과 실내 러닝 횟수(E3)', async () => {
+  const runs = [{ id: 'a', date: new Date(2026, 1, 3, 7).toISOString(), distanceMeters: 5000, durationSeconds: 1800, isIndoor: true }];
+  const recap = buildRecap([...runs, { ...runs[0], id: 'b', date: new Date(2026, 2, 3, 7).toISOString() }], 2026, new Date(2026, 11, 26))!;
+  const scene: RecapScene = { recap, sample: false, chosen: runs[0], pick: 'longest', single: false, points: [], noRoute: true, showRoute: true };
+  await act(async () => { renderer = create(createElement(StoryCard, { scene, card: 'route', index: 2, total: 5, width: 270 })); });
+  expect(texts()).toContain('올해 2일을 달렸어요.');
+  expect(texts()).toContain('2회');
+});

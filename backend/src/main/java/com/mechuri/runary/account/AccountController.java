@@ -25,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.mechuri.runary.drawing.DrawingCleanup;
 import com.mechuri.runary.push.PushDevices;
+import com.mechuri.runary.recap.RecapCleanup;
 import com.mechuri.runary.record.RunRecordRepository;
 
 /** 로그인 FRD §3 가입과 로그인, §4 닉네임. */
@@ -44,10 +45,11 @@ class AccountController {
     private final AppleTokenRevoker appleRevoker;
     private final DrawingCleanup drawing;
     private final PushDevices devices;
+    private final RecapCleanup recap;
 
     AccountController(AccountRepository accounts, AppleTokenVerifier apple, KakaoTokenVerifier kakao, JwtEncoder encoder,
                       RunRecordRepository records, AppleTokenRevoker appleRevoker, DrawingCleanup drawing,
-                      PushDevices devices) {
+                      PushDevices devices, RecapCleanup recap) {
         this.accounts = accounts;
         this.apple = apple;
         this.kakao = kakao;
@@ -56,6 +58,7 @@ class AccountController {
         this.appleRevoker = appleRevoker;
         this.drawing = drawing;
         this.devices = devices;
+        this.recap = recap;
     }
 
     record AppleLogin(String identityToken) {}
@@ -129,6 +132,7 @@ class AccountController {
         records.deleteByAccountId(account.getId());
         drawing.removeAccount(account.getId());
         devices.removeAccount(account.getId());
+        recap.removeAccount(account.getId());
         accounts.delete(account);
         return ResponseEntity.noContent().build();
     }
