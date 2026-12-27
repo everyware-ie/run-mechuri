@@ -11,8 +11,8 @@ export type MonthTotal = { distanceMeters: number; runs: number; durationSeconds
 export type Recap = {
   /** §1 집계 마지막 날짜 (YYYY-MM-DD) */
   asOfDate: string;
-  /** §2 카드 1. runsWithDistance로 "집계한 건수"를 표시한다 */
-  totals: { runs: number; days: number; distanceMeters: number; durationSeconds: number; runsWithDistance: number; paceSecPerKm: number | null };
+  /** §2 카드 1. runsWithDistance로 "집계한 건수"를 표시한다. indoorRuns는 실내 러닝만 있을 때(E3)의 카드 5에 쓴다 */
+  totals: { runs: number; days: number; distanceMeters: number; durationSeconds: number; runsWithDistance: number; paceSecPerKm: number | null; indoorRuns: number };
   /** §2 월별 그래프. 0이 1월 */
   monthly: MonthTotal[];
   /** §2 최장 연속 주. startDate는 그 기간의 첫 러닝 날짜 */
@@ -28,6 +28,9 @@ export type Recap = {
   /** §7 카드 5. 기록이 1건이면 첫 러닝만 */
   featured: { firstId: string; longestId: string | null };
 };
+
+/** 리캡 PRD: 2026 러닝 리캡. 홈 배너와 조회 연도가 함께 바뀐다 */
+export const RECAP_YEAR = 2026;
 
 const FULL = 42195;
 const HALF = 21097.5;
@@ -133,6 +136,7 @@ export function buildRecap(input: RecapRun[], year: number, asOf: Date): Recap |
       distanceMeters: total,
       durationSeconds: runs.reduce((s, r) => s + r.durationSeconds, 0),
       runsWithDistance: hasDistance.length,
+      indoorRuns: runs.filter(r => r.isIndoor).length,
       paceSecPerKm: pacedMeters > 0 ? paced.reduce((s, r) => s + r.durationSeconds, 0) / (pacedMeters / 1000) : null,
     },
     monthly,

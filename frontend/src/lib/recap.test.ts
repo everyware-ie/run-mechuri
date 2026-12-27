@@ -1,6 +1,7 @@
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 
 import { buildRecap } from './recap';
+import { SAMPLE_RECAP as s } from './recap-sample';
 
 // 기기 현지 시간 기준(FRD §1). 시간대와 무관하게 돌도록 현지 시각으로 만든다.
 let seq = 0;
@@ -26,7 +27,7 @@ describe('§2 totals', () => {
 
   test('a run with no distance counts as a run but not in distance or pace', () => {
     const r = build([run(1, 4, 10, { min: 60 }), run(1, 5, null, { min: 30, indoor: true })]);
-    expect(r.totals).toMatchObject({ runs: 2, distanceMeters: 10000, runsWithDistance: 1, durationSeconds: 90 * 60 });
+    expect(r.totals).toMatchObject({ runs: 2, distanceMeters: 10000, runsWithDistance: 1, durationSeconds: 90 * 60, indoorRuns: 1 });
     expect(r.totals.paceSecPerKm).toBe(360);
   });
 
@@ -166,4 +167,12 @@ describe('§7 featured run', () => {
     const r = build([first, run(2, 4, null, { indoor: true })]);
     expect(r.featured).toEqual({ firstId: first.id, longestId: null });
   });
+});
+
+test('the sample recap adds up (monthly, weekday and hour counts match the totals)', () => {
+  const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+  expect(sum(s.monthly.map(m => m.distanceMeters))).toBe(s.totals.distanceMeters);
+  expect(sum(s.monthly.map(m => m.runs))).toBe(s.totals.runs);
+  expect(sum(s.when!.weekdayCounts)).toBe(s.totals.runs);
+  expect(sum(s.when!.hourCounts)).toBe(s.totals.runs);
 });
