@@ -4,15 +4,16 @@
 
 합동 그리기를 로컬 서버로 시뮬레이터나 실기기에서 확인하는 방법은 [합동 그리기 로컬 테스트 방법](group-drawing-local-test.md)에 있다.
 
-> **⚠️ 배포 빌드 전에 읽기: Sign in with Apple과 프로파일 (2026-11-24, 12-12 고침)**
+> **⚠️ 배포 빌드 전에 읽기: 앱 권한과 프로파일 (2026-11-24, 12-27 고침)**
 >
-> App ID `com.mechuri.runmechuri`에 Sign in with Apple을 켜서 **기존 배포용 프로비저닝 프로파일이 무효가 됐다.** Apple 로그인 권한이 들어간 앱은 이 권한을 포함한 프로파일을 새로 만들어야 서명된다.
+> `aps-environment`나 `com.apple.developer.applesignin`처럼 앱에 새 권한을 넣으면 Apple의 App ID `com.mechuri.runmechuri`에도 같은 권한을 켜야 한다. 권한을 켜면 기존 배포용 프로비저닝 프로파일이 무효가 되고, 새로 만들어야 서명된다.
 >
-> - **서버 주소(`EXPO_PUBLIC_API_URL`)가 없는 빌드에는 Apple 로그인 권한이 들어가지 않는다(12/12).** 계정 입구가 나오지 않는 빌드라서 권한도 뺐다
-> - **앱 프로파일은 12/12에 새로 만들었다(`5DBYMA4Q88`).** Apple 로그인 권한을 포함하므로 서버 주소를 넣는 1.1.0도 이 프로파일로 서명된다. 다시 `--non-interactive --freeze-credentials`로 돌려도 된다
-> - 프로파일이 또 무효가 되면 `--freeze-credentials`만 빼고 `--non-interactive`로 돌린다. EAS가 저장된 팀 API 키로 새로 만든다. Apple 계정 로그인은 필요 없다
-> - 앱 버전도 올린다. 로그인 네이티브 패키지가 들어가서, 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
-> - 자세한 내용: 아래 2026-12-12 두 기록, 2026-11-24, 2026-11-21 기록
+> - **`--non-interactive` 빌드는 주 앱의 권한을 켜 주지 않는다(12/27 확인, eas-cli 28.5.0).** 워치와 잠금화면 확장만 맞추고 주 앱은 건너뛴다. 빌드 전에 Apple Developer의 Identifiers에서 직접 켠다
+> - 권한을 켠 뒤에는 `--freeze-credentials` 없이 `--non-interactive`로 돌린다. EAS가 저장된 팀 API 키로 프로파일을 새로 만든다. Apple 계정 로그인은 필요 없다
+> - **지금 앱 프로파일은 12/27에 만든 `ABLNU65CY9`다.** Apple 로그인과 푸시 알림 권한을 포함한다. 권한이 그대로면 `--freeze-credentials`를 붙여도 된다
+> - 서버 주소(`EXPO_PUBLIC_API_URL`)가 없는 빌드에는 Apple 로그인과 푸시 알림 권한이 들어가지 않는다. 계정 입구가 나오지 않는 빌드라서 권한도 뺐다
+> - 네이티브 패키지가 늘면 앱 버전도 올린다. 버전을 그대로 두고 OTA를 보내면 이전 바이너리가 꺼질 수 있다
+> - 자세한 내용: 아래 2026-12-27 기록, 2026-12-12 두 기록, 2026-11-24, 2026-11-21 기록
 
 ## 팀원이 다시 배포할 때
 
@@ -32,6 +33,23 @@ npx eas-cli submit:status --platform ios --profile production
 ```
 
 4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
+
+## 2026-12-27 러너리즈 내부 TestFlight 1.1.1(61)
+
+[러너리즈 고도화](../product/features/group-drawing.md)를 처음 담은 빌드다. [리뷰와 QA 수정 PR](https://github.com/everyware-ie/run-mechuri/pull/188)과 [1.1.1 준비 PR](https://github.com/everyware-ie/run-mechuri/pull/187)을 머지한 뒤 만들었다.
+
+- 소스: main `706a28d`. 깨끗한 체크아웃에서 `npm ci` 후 `internal-tracking` 프로필로 빌드했다.
+- EAS 빌드: [`76de46bc`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/76de46bc-5db0-4f7d-867b-66e6566d0832), `FINISHED`. 약 8분 26초.
+- EAS 제출: [`0b0fb558`](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/0b0fb558-683a-4b85-a46b-601c952fc544). 2026-12-27 12:24 KST에 내부 테스트 `in beta testing`을 확인했다
+- IPA SHA-256: `95b50878dd0c78509f8bd805f7f11768c4547f5cc6dab93e1ea8a39d94017e0c`.
+
+**60번은 서명에서 실패했다.** 1.1.1부터 앱에 푸시 알림 권한(`aps-environment`)이 들어가는데 App ID에는 Push Notifications가 꺼져 있었다. EAS가 자동으로 켤 것으로 봤지만, `--non-interactive` 빌드에서는 주 앱의 권한을 맞추는 단계를 건너뛴다. 저장된 팀 키로 로그인하는 시점이 그 단계보다 늦기 때문이다. 60번은 Apple에 올라가지 않았다.
+
+**App ID의 Push Notifications를 켰다.** EAS에 저장된 팀 키를 썼다. 먼저 바꾸지 않고 비교해 달라지는 것이 푸시 하나뿐임을 확인했고, Apple 로그인과 HealthKit은 그대로다. 앱 프로파일은 기존 배포 인증서로 `ABLNU65CY9`를 새로 만들었다. 워치와 잠금화면 확장은 바뀌지 않았다.
+
+**IPA에서 확인한 것.** 버전과 빌드 번호, 서명, `aps-environment: production`, Apple 로그인과 HealthKit 권한, 측정 플래그, OTA 버전 `1.1.1`, 운영 서버 주소. 로컬 주소와 시연용 코드는 없다.
+
+**아직 확인하지 못한 것.** 아이폰에서 볼 것은 [러너리즈 아이폰 확인 순서](runaries-iphone-check.md)에 모았다. 알림은 애플 알림 키를 넣어야 나간다([알림 켜기](../../backend/CLOUD-RUN.md#알림-켜기)). 출시 심사는 요청하지 않았다.
 
 ## 2026-12-15 로그인 내부 TestFlight 1.1.0(57)
 
