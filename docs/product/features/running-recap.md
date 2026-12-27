@@ -97,11 +97,11 @@
 지표는 관리자 화면 없이 SQL로 본다.
 
 ```sql
--- 리캡을 만든 사람 수와 그중 공유 창을 연 비율
-SELECT count(DISTINCT account_id) FILTER (WHERE kind = 'CREATED') AS creators,
-       round(100.0 * count(DISTINCT account_id) FILTER (WHERE kind = 'SHARE_OPENED')
-             / nullif(count(DISTINCT account_id) FILTER (WHERE kind = 'CREATED'), 0), 1) AS share_open_pct
-FROM recap_event;
+-- 리캡을 만든 사람 수와 그중 공유 창을 연 비율. 만든 기록이 없는 공유는 세지 않는다
+WITH c AS (SELECT DISTINCT account_id FROM recap_event WHERE kind = 'CREATED'),
+     s AS (SELECT DISTINCT account_id FROM recap_event WHERE kind = 'SHARE_OPENED')
+SELECT (SELECT count(*) FROM c) AS creators,
+       round(100.0 * (SELECT count(*) FROM s JOIN c USING (account_id)) / nullif((SELECT count(*) FROM c), 0), 1) AS share_open_pct;
 -- 많이 공유한 카드
 SELECT card, count(*) FROM recap_event WHERE kind = 'SHARE_OPENED' GROUP BY card ORDER BY 2 DESC;
 ```
@@ -110,6 +110,15 @@ SELECT card, count(*) FROM recap_event WHERE kind = 'SHARE_OPENED' GROUP BY card
 
 - [처리방침·App Store 답변 개정안](../../ops/recap-release-2027-01/privacy-draft.md)을 썼다. 노션 공개본과 App Store Connect 반영은 지민과 Claude가 함께 한다
 - R2 버튼 위에 "기록은 리캡을 다시 만들 수 있게 계정에 저장돼요"를 넣었다(2026-12-27 지민). 건강 기록을 서버에 올린다는 것을 처리방침에만 두지 않고 누르기 전에 알린다
+
+## PR #194 리뷰 반영
+
+CodeRabbit 리뷰 20건 중 12건을 고치고 세 가지를 정했다(2026-12-27 지민).
+
+- "올해"를 "2026년"으로 바꾼다. 1월에 리캡을 열면 "올해"는 2027년이다. 앱 문구, PRD, 처리방침 개정안을 함께 고친다
+- 서버 복원은 만들지 않는다. "다시 만들 수 있게 저장" 약속을 빼고 "기록은 계정에 저장돼요"로 고친다
+- 이벤트는 실패하면 버린다. FRD §8에 적는다
+- 고치지 않은 것: 올린 표시의 계정별 분리(기존 백업과 같은 설계), 경로 권한이 없을 때 빈 경로 저장, 탈퇴 직후 늦은 응답. 리캡 동작에 지장이 없다
 
 ## 확인 필요
 
