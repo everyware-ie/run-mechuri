@@ -38,6 +38,8 @@ npx eas-cli submit:status --platform ios --profile production
 
 [러너리즈 고도화](../product/features/group-drawing.md)를 처음 담은 빌드다. [리뷰와 QA 수정 PR](https://github.com/everyware-ie/run-mechuri/pull/188)과 [1.1.1 준비 PR](https://github.com/everyware-ie/run-mechuri/pull/187)을 머지한 뒤 만들었다.
 
+개선 기록(전후 화면): [보관함과 만들기, 초대](../changes/2026-12-26-runaries-archive.md), [내 러닝 올리기](../changes/2026-12-26-runaries-upload.md), [모인 화면과 응원](../changes/2026-12-26-runaries-board.md), [저장하고 공유하기](../changes/2026-12-26-runaries-save.md), [알림과 카카오톡 초대](../changes/2026-12-26-runaries-alerts.md), [TestFlight 전 수정](../changes/2026-12-26-runaries-review-fixes.md).
+
 - 소스: main `706a28d`. 깨끗한 체크아웃에서 `npm ci` 후 `internal-tracking` 프로필로 빌드했다.
 - EAS 빌드: [`76de46bc`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/76de46bc-5db0-4f7d-867b-66e6566d0832), `FINISHED`. 약 8분 26초.
 - EAS 제출: [`0b0fb558`](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/0b0fb558-683a-4b85-a46b-601c952fc544). 2026-12-27 12:24 KST에 내부 테스트 `in beta testing`을 확인했다
