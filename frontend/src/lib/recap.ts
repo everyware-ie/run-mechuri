@@ -13,6 +13,8 @@ export type Recap = {
   asOfDate: string;
   /** §2 카드 1. runsWithDistance로 "집계한 건수"를 표시한다. indoorRuns는 실내 러닝만 있을 때(E3)의 카드 5에 쓴다 */
   totals: { runs: number; days: number; distanceMeters: number; durationSeconds: number; runsWithDistance: number; paceSecPerKm: number | null; indoorRuns: number };
+  /** §2 뛴 날(YYYY-MM-DD, 오름차순). 경로가 없을 때(E3) 카드 5·7의 달력에 쓴다 */
+  runDays: string[];
   /** §2 월별 그래프. 0이 1월 */
   monthly: MonthTotal[];
   /** §2 최장 연속 주. startDate는 그 기간의 첫 러닝 날짜 */
@@ -25,6 +27,8 @@ export type Recap = {
   distanceMetaphor: { unit: 'full' | 'half' | '5k'; unitMeters: number; times: number; ratio: number };
   /** §6 카드 6. 3건 미만이면 period 없음 */
   runnerType: { modifier: Modifier; period: Period | null };
+  /** 한 번에 가장 멀리 달린 거리. §6 '멀리 가는'의 근거로 보여 준다 */
+  longestMeters: number;
   /** §7 카드 5. 기록이 1건이면 첫 러닝만 */
   featured: { firstId: string; longestId: string | null };
 };
@@ -139,12 +143,14 @@ export function buildRecap(input: RecapRun[], year: number, asOf: Date): Recap |
       indoorRuns: runs.filter(r => r.isIndoor).length,
       paceSecPerKm: pacedMeters > 0 ? paced.reduce((s, r) => s + r.durationSeconds, 0) / (pacedMeters / 1000) : null,
     },
+    runDays: [...days].sort(),
     monthly,
     streak,
     topMonth,
     when,
     distanceMetaphor: { unit, unitMeters, times: Math.floor(ratio), ratio },
     runnerType: { modifier, period: when?.period ?? null },
+    longestMeters: longest?.distanceMeters ?? 0,
     featured: { firstId: runs[0].id, longestId: runs.length > 1 ? longest?.id ?? null : null },
   };
 }

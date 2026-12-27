@@ -4,12 +4,14 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
+import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { Colors, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, RECAP_YEAR, type Recap } from '@/lib/recap';
-import { SAMPLE_RECAP } from '@/lib/recap-sample';
+import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
 
+import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridgeModule';
 
 // PRD: 2026 러닝 리캡 "들어오기까지", "기록이 적거나 읽히지 않을 때". 시안 R2 첫 실행, R3 모으는 중, E1 기록 없음.
@@ -20,9 +22,7 @@ type Phase =
   | { name: 'loading' }
   | { name: 'empty' }
   | { name: 'error' }
-  | { name: 'ready'; recap: Recap; sample: boolean };
-
-const dotted = (key: string) => key.replace(/-/g, '.');
+  | { name: 'ready'; recap: Recap; runs: RecapRun[]; sample: boolean };
 
 export default function RecapScreen() {
   const insets = useSafeAreaInsets();
@@ -36,8 +36,10 @@ export default function RecapScreen() {
     try {
       // 공통 규칙 §1-3: 아직 응답하지 않은 항목만 묻는다. 거절해도 조회는 하고, 0건이면 E1로 간다
       await HealthKitBridge.requestAuthorization();
-      const recap = buildRecap(await HealthKitBridge.getRecapRuns(RECAP_YEAR), RECAP_YEAR, new Date());
-      if (alive.current) setPhase(recap ? { name: 'ready', recap, sample: false } : { name: 'empty' });
+      const runs = await HealthKitBridge.getRecapRuns(RECAP_YEAR);
+      const recap = buildRecap(runs, RECAP_YEAR, new Date());
+      // 브릿지가 최신순으로 준다. 카드 5 직접 고르기 목록도 그 순서다
+      if (alive.current) setPhase(recap ? { name: 'ready', recap, runs, sample: false } : { name: 'empty' });
     } catch {
       if (alive.current) setPhase({ name: 'error' });
     }
@@ -50,6 +52,11 @@ export default function RecapScreen() {
 
   const today = new Date();
   const range = `${RECAP_YEAR}.01.01 ~ ${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+  if (phase.name === 'ready') {
+    // 공유(3c)와 리캡 다음 화면(3d)은 이어서 붙인다
+    return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} onClose={goBackOrHome} />;
+  }
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -103,23 +110,12 @@ export default function RecapScreen() {
               <SecondaryButton title="다시 시도" onPress={() => { void start(); }} />
             </>
           )}
-          <Pressable onPress={() => setPhase({ name: 'ready', recap: SAMPLE_RECAP, sample: true })} accessibilityRole="button" style={styles.linkBtn}>
+          <Pressable onPress={() => setPhase({ name: 'ready', recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true })} accessibilityRole="button" style={styles.linkBtn}>
             <Text style={styles.link}>예시 리캡 보기</Text>
           </Pressable>
         </View>
       )}
 
-      {phase.name === 'ready' && (
-        // ponytail: 카드 화면은 3b에서 이 자리를 바꾼다. 지금은 조회 결과를 확인할 수 있게 숫자만 보인다
-        <View style={[styles.body, styles.center, { gap: 8 }]}>
-          {phase.sample && <Text style={styles.mono}>예시</Text>}
-          <Text style={styles.title}>{(phase.recap.totals.distanceMeters / 1000).toFixed(1)} km</Text>
-          <Text style={styles.sub}>
-            {phase.recap.totals.runs}회 · {phase.recap.totals.days}일 · 실내 {phase.recap.totals.indoorRuns}회
-          </Text>
-          <Text style={styles.mono}>{dotted(phase.recap.asOfDate.slice(5))} 기준</Text>
-        </View>
-      )}
     </View>
   );
 }

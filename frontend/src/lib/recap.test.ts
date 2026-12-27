@@ -23,6 +23,7 @@ describe('§2 totals', () => {
   test('two runs on one day are 2 runs and 1 day', () => {
     const r = build([run(3, 2, 5, { h: 7 }), run(3, 2, 3, { h: 20 }), run(3, 4, 4)]);
     expect(r.totals).toMatchObject({ runs: 3, days: 2, distanceMeters: 12000 });
+    expect(r.runDays).toEqual(['2026-03-02', '2026-03-04']);
   });
 
   test('a run with no distance counts as a run but not in distance or pace', () => {
