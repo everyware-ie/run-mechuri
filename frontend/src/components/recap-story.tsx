@@ -1,0 +1,218 @@
+import { forwardRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Bars, Circles, DISPLAY, YearCalendar } from '@/components/recap-card-parts';
+import { RecapRouteMark } from '@/components/recap-route-mark';
+import { Colors, Fonts } from '@/constants/theme';
+import { RECAP_YEAR, type Recap } from '@/lib/recap';
+import {
+  formatClock, formatKm, formatPace, metaphorLine, monthDay, routeHeadline, runnerChips, runnerTitle, streakLine, WEEKDAYS,
+  type CardKey, type RecapPick,
+} from '@/lib/recap-format';
+import type { Point } from '@/lib/route-projection';
+
+import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
+
+// 시안 S2 카드별 공유 이미지(스토리 9:16). 밖으로 나가는 그림이라 앱 화면과 따로 그린다.
+// 모든 장에 앱 이름, '2026 러닝 리캡 · 러너리', 카드 번호, 집계 기준일을 남겨 본 사람이 찾아올 수 있게 한다(PRD).
+// 시안은 너비 270 기준이다. width를 주면 모든 값을 그 비율로 키운다(미리보기 204, 저장 360 → 3배 화면에서 1080×1920).
+
+/** 카드 화면과 공유 이미지가 함께 쓰는 지금 상태 */
+export type RecapScene = {
+  recap: Recap;
+  sample: boolean;
+  /** 카드 5에 남길 기록 */
+  chosen: RecapRun | undefined;
+  pick: RecapPick;
+  /** 기록이 1건이면 카드 5가 '올해의 첫 러닝'(E2) */
+  single: boolean;
+  /** undefined: 읽는 중, null: 예시라 장식 그림 */
+  points: Point[] | null | undefined;
+  /** 경로가 없으면 달력(E3) */
+  noRoute: boolean;
+  showRoute: boolean;
+};
+
+type Props = { scene: RecapScene; card: CardKey; index: number; total: number; width: number };
+
+export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, card, index, total, width }, ref) {
+  const s = width / 270;
+  const { recap } = scene;
+  const km = formatKm(recap.totals.distanceMeters);
+  const inner = 226 * s;
+  const t = (size: number, extra?: object) => ({ fontSize: size * s, ...extra });
+
+  const title = (text: string) => <Text style={[styles.title, t(16, { lineHeight: 23 * s, marginTop: 26 * s })]}>{text}</Text>;
+  const stat = (label: string, value: string) => (
+    <View style={{ flex: 1, gap: 6 * s }}>
+      <Text style={[styles.statKey, t(8)]}>{label}</Text>
+      <Text style={[styles.statValue, t(17)]}>{value}</Text>
+    </View>
+  );
+  const stats = (children: React.ReactNode, line = true) => (
+    <View style={[{ flexDirection: 'row', gap: 8 * s }, line && { borderTopWidth: 1, borderTopColor: 'rgba(237,241,245,0.12)', paddingTop: 10 * s }]}>{children}</View>
+  );
+  const art = (w: number, h: number) => scene.points === undefined ? null
+    : scene.noRoute ? <YearCalendar runDays={recap.runDays} cell={4 * s} gap={2 * s} />
+    : <RecapRouteMark size={w * s} height={h * s} glow={10} points={scene.points ?? undefined} />;
+  const dayKm = scene.chosen?.distanceMeters ? formatKm(scene.chosen.distanceMeters) : '—';
+
+  let body: React.ReactNode;
+  let foot: React.ReactNode = null;
+  switch (card) {
+    case 'total':
+      body = (
+        <>
+          {title(`${recap.totals.days}일 동안\n${km} km를 달렸어요.`)}
+          <View style={styles.middle}>
+            <Text style={[styles.big, t(60, { lineHeight: 60 * s, letterSpacing: -2.5 * s })]}>{km}<Text style={[styles.unit, t(18)]}> km</Text></Text>
+            <Text style={[styles.line, t(12, { marginTop: 14 * s })]}>{streakLine(recap.streak)}</Text>
+            <View style={{ marginTop: 18 * s }}>
+              <Bars values={recap.monthly.map(m => m.distanceMeters)} labels={recap.monthly.map(() => null)} width={inner} height={80 * s}
+                barWidth={14 * s} highlight={recap.topMonth ? recap.topMonth.month - 1 : null} />
+            </View>
+          </View>
+        </>
+      );
+      foot = stats(<>
+        {stat('RUNS', `${recap.totals.runs}회`)}
+        {stat('TIME', formatClock(recap.totals.durationSeconds))}
+        {stat('/KM', recap.totals.paceSecPerKm === null ? '—' : formatPace(recap.totals.paceSecPerKm).replace('/km', ''))}
+      </>, false);
+      break;
+    case 'month': {
+      const top = recap.topMonth!;
+      body = (
+        <>
+          {title(`${top.month}월에 가장 멀리 달렸어요.\n${formatKm(top.distanceMeters)} km.`)}
+          <View style={styles.middle}>
+            <Text style={[styles.big, styles.glow, t(72, { lineHeight: 72 * s, letterSpacing: -3 * s })]}>
+              {top.month}<Text style={[styles.title, t(22)]}>월</Text>
+            </Text>
+            <View style={{ marginTop: 20 * s }}>
+              <Bars values={recap.monthly.map(m => m.distanceMeters)} labels={recap.monthly.map((_, i) => String(i + 1))} width={inner} height={90 * s}
+                barWidth={14 * s} labelSize={7 * s} highlight={top.month - 1} />
+            </View>
+          </View>
+        </>
+      );
+      if (top.frequent) foot = <Text style={[styles.line, t(12)]}>가장 자주 뛴 달은 {top.frequent.month}월, {top.frequent.days}일</Text>;
+      break;
+    }
+    case 'when': {
+      const w = recap.when!;
+      body = (
+        <>
+          {title(`${WEEKDAYS[w.weekday]}요일에 가장 많이 뛰었어요.`)}
+          <View style={styles.middle}>
+            <Bars values={w.weekdayCounts} labels={WEEKDAYS} width={inner} height={90 * s} barWidth={16 * s} labelSize={8 * s} highlight={w.weekday} />
+            <Text style={[styles.line, t(13, { marginTop: 22 * s })]}>주로 {w.period} {w.hour}시대에 출발했어요.</Text>
+            <View style={{ marginTop: 10 * s }}>
+              <Bars values={w.hourCounts} labels={w.hourCounts.map(() => null)} width={inner} height={64 * s} barWidth={7 * s} highlight={w.hour} />
+            </View>
+          </View>
+        </>
+      );
+      break;
+    }
+    case 'metaphor': {
+      const line = metaphorLine(recap.totals.distanceMeters, recap.distanceMetaphor);
+      body = (
+        <>
+          {title(line.text.replace(', ', ',\n'))}
+          <View style={styles.middle}>
+            <Text style={[styles.big, styles.glow, t(78, { lineHeight: 78 * s, letterSpacing: -3 * s })]}>{line.big}</Text>
+            <View style={{ marginTop: 22 * s, maxWidth: inner }}><Circles ratio={recap.distanceMetaphor.ratio} size={22 * s} /></View>
+          </View>
+        </>
+      );
+      break;
+    }
+    case 'route':
+      if (scene.single) {
+        body = <>{title('올해의 첫 러닝')}<View style={[styles.middle, styles.center]}>{art(220, 212)}</View></>;
+        foot = stats(<>{stat('날짜', scene.chosen ? monthDay(scene.chosen.date) : '')}{stat('거리', `${dayKm} km`)}</>);
+      } else if (scene.noRoute) {
+        body = <>{title(`올해 ${recap.totals.days}일을 달렸어요.`)}<View style={[styles.middle, styles.center]}>{art(220, 212)}</View></>;
+        foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('실내 러닝', `${recap.totals.indoorRuns}회`)}</>);
+      } else {
+        body = (
+          <>
+            {title(`${scene.chosen ? monthDay(scene.chosen.date) : ''},\n${routeHeadline(scene.pick, dayKm)}`)}
+            <View style={[styles.middle, styles.center]}>
+              {scene.showRoute ? art(220, 212) : <Text style={[styles.big, t(64, { lineHeight: 64 * s, letterSpacing: -2.5 * s })]}>{dayKm}<Text style={[styles.unit, t(18)]}> km</Text></Text>}
+            </View>
+          </>
+        );
+        foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('이날 달린 거리', `${dayKm} km`)}</>);
+      }
+      break;
+    case 'type': {
+      const r = recap.runnerType;
+      body = (
+        <>
+          {title('나는 어떤 러너')}
+          <View style={styles.middle}>
+            <Text style={[styles.title, styles.glow, t(38, { lineHeight: 44 * s, letterSpacing: -1 * s })]} numberOfLines={2} adjustsFontSizeToFit>
+              {r.modifier}{'\n'}{[r.period, '러너'].filter(Boolean).join(' ')}
+            </Text>
+            <View style={{ marginTop: 20 * s, flexDirection: 'row', flexWrap: 'wrap', gap: 6 * s }}>
+              {runnerChips(recap).map(c => (
+                <View key={c} style={[styles.chip, { height: 28 * s, paddingHorizontal: 12 * s, borderRadius: 14 * s }]}>
+                  <Text style={[styles.chipText, t(12)]}>{c}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </>
+      );
+      break;
+    }
+    case 'summary':
+      body = (
+        <>
+          {title(`나의 ${RECAP_YEAR}`)}
+          <View style={styles.middle}>
+            <Text style={[styles.title, t(26, { lineHeight: 31 * s, letterSpacing: -0.6 * s })]}>{runnerTitle(recap.runnerType)}</Text>
+            <View style={[styles.center, { marginTop: 8 * s }]}>{(scene.showRoute || scene.noRoute) && art(170, 164)}</View>
+          </View>
+        </>
+      );
+      foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('뛴 날', `${recap.totals.days}일`)}</>);
+      break;
+  }
+
+  return (
+    <View ref={ref} collapsable={false} style={[styles.story, { width, height: width * (480 / 270), paddingTop: 24 * s, paddingHorizontal: 22 * s, paddingBottom: 20 * s }]}>
+      <View style={styles.header}>
+        <Text style={[styles.brand, t(17, { letterSpacing: -0.5 * s })]}>Runary</Text>
+        <Text style={[styles.mono, t(9)]}>{RECAP_YEAR} RECAP · {index + 1}/{total}</Text>
+      </View>
+      {body}
+      {foot}
+      <View style={[styles.header, { marginTop: 12 * s }]}>
+        <Text style={[styles.mono, t(8)]}>{scene.sample ? '예시 · ' : ''}{RECAP_YEAR} 러닝 리캡 · 러너리</Text>
+        <Text style={[styles.mono, t(8)]}>{recap.asOfDate.slice(5).replace('-', '.')} 기준</Text>
+      </View>
+    </View>
+  );
+});
+
+// 시안 .story와 그 안의 글자 값
+const styles = StyleSheet.create({
+  story: { backgroundColor: Colors.bg, overflow: 'hidden' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brand: { fontFamily: DISPLAY, color: Colors.text },
+  mono: { fontFamily: Fonts.mono, letterSpacing: 1, color: Colors.textMuted },
+  title: { fontFamily: Fonts.sansBold, color: Colors.text },
+  middle: { flex: 1, justifyContent: 'center', minHeight: 0 },
+  center: { alignItems: 'center' },
+  big: { fontFamily: DISPLAY, color: Colors.text },
+  unit: { fontFamily: DISPLAY, color: Colors.textMuted, letterSpacing: 0 },
+  line: { fontFamily: Fonts.sansBold, color: Colors.text },
+  glow: { textShadowColor: 'rgba(255,90,43,0.55)', textShadowRadius: 18, textShadowOffset: { width: 0, height: 0 } },
+  statKey: { fontFamily: Fonts.mono, letterSpacing: 0.8, color: Colors.textMuted },
+  statValue: { fontFamily: Fonts.sansBold, color: Colors.text },
+  chip: { backgroundColor: 'rgba(237,241,245,0.08)', justifyContent: 'center' },
+  chipText: { fontFamily: Fonts.sansBold, color: Colors.text },
+});

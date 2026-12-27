@@ -38,19 +38,19 @@ export function Bars({ values, labels, width, height, highlight, barWidth, label
 }
 
 /** 카드 4: 동그라미 하나가 비유 단위 한 번. 마지막은 남은 만큼만 채운다 */
-export function Circles({ ratio, max = 30 }: { ratio: number; max?: number }) {
+export function Circles({ ratio, max = 30, size = 40 }: { ratio: number; max?: number; size?: number }) {
   // ponytail: 너무 많이 뛴 사람은 max개에서 자른다. 줄 수가 넘치면 크기를 줄이는 방식으로 바꾼다
   const count = Math.min(max, Math.ceil(ratio));
-  const r = 17, len = 2 * Math.PI * r;
+  const r = size / 2 - 3, len = 2 * Math.PI * r, c = size / 2;
   return (
     <View style={styles.circles}>
       {Array.from({ length: count }, (_, i) => {
         const fill = Math.max(0, Math.min(1, ratio - i));
         return (
-          <Svg key={i} width={40} height={40} viewBox="0 0 40 40">
-            <Circle cx={20} cy={20} r={r} fill="none" stroke="rgba(237,241,245,0.12)" strokeWidth={2} />
-            <Circle cx={20} cy={20} r={r} fill="none" stroke={Colors.accent} strokeWidth={2}
-              strokeDasharray={`${len * fill} ${len}`} rotation={-90} origin="20, 20" />
+          <Svg key={i} width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+            <Circle cx={c} cy={c} r={r} fill="none" stroke="rgba(237,241,245,0.12)" strokeWidth={2} />
+            <Circle cx={c} cy={c} r={r} fill="none" stroke={Colors.accent} strokeWidth={2}
+              strokeDasharray={`${len * fill} ${len}`} rotation={-90} origin={`${c}, ${c}`} />
           </Svg>
         );
       })}
@@ -59,15 +59,15 @@ export function Circles({ ratio, max = 30 }: { ratio: number; max?: number }) {
 }
 
 /** 경로가 없을 때(E3) 경로 자리에 놓는 한 해 달력. 한 줄이 한 달이다 */
-export function YearCalendar({ runDays, cell = 7 }: { runDays: string[]; cell?: number }) {
+export function YearCalendar({ runDays, cell = 7, gap = 3 }: { runDays: string[]; cell?: number; gap?: number }) {
   const ran = new Set(runDays);
   return (
-    <View style={{ gap: 5 }} accessibilityRole="image" accessibilityLabel={`뛴 날 ${runDays.length}일을 표시한 ${RECAP_YEAR}년 달력`}>
+    <View style={{ gap: gap + 2 }} accessibilityRole="image" accessibilityLabel={`뛴 날 ${runDays.length}일을 표시한 ${RECAP_YEAR}년 달력`}>
       {Array.from({ length: 12 }, (_, m) => {
         const days = new Date(RECAP_YEAR, m + 1, 0).getDate();
         return (
-          <View key={m} style={styles.calendarRow}>
-            <Text style={[styles.mono, { width: 22, fontSize: 10 }]}>{m + 1}</Text>
+          <View key={m} style={[styles.calendarRow, { gap }]}>
+            <Text style={[styles.mono, { width: cell * 3.2, fontSize: Math.max(6, cell * 1.4) }]}>{m + 1}</Text>
             {Array.from({ length: days }, (_, d) => {
               const on = ran.has(`${RECAP_YEAR}-${String(m + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`);
               return <View key={d} style={[{ width: cell, height: cell, borderRadius: 2 }, on ? styles.dayOn : styles.dayOff]} />;
@@ -117,7 +117,7 @@ export const cardText = StyleSheet.create({
 const styles = StyleSheet.create({
   mono: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   circles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  calendarRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  calendarRow: { flexDirection: 'row', alignItems: 'center' },
   dayOff: { backgroundColor: 'rgba(237,241,245,0.1)' },
   dayOn: { backgroundColor: Colors.accent, shadowColor: Colors.accent, shadowOpacity: 0.7, shadowRadius: 3, shadowOffset: { width: 0, height: 0 } },
   statKey: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.1, color: Colors.textMuted },

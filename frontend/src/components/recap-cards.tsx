@@ -6,10 +6,12 @@ import { Path, Svg } from 'react-native-svg';
 
 import { BigNumber, Bars, cardText, Chip, Circles, DISPLAY, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
 import { RecapRouteMark } from '@/components/recap-route-mark';
+import { RecapShare } from '@/components/recap-share';
+import type { RecapScene } from '@/components/recap-story';
 import { BottomSheet } from '@/components/sheet';
 import { Colors, Fonts } from '@/constants/theme';
 import { RECAP_YEAR, type Recap } from '@/lib/recap';
-import { formatDuration, formatKm, formatPace, metaphorLine, monthDay, runnerChips, runnerTitle, streakLine, WEEKDAYS } from '@/lib/recap-format';
+import { formatDuration, formatKm, formatPace, metaphorLine, monthDay, routeHeadline, runnerChips, runnerTitle, shareText, streakLine, WEEKDAYS, type CardKey, type RecapPick } from '@/lib/recap-format';
 import type { Point } from '@/lib/route-projection';
 
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
@@ -18,8 +20,7 @@ import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridge
 // PRD: 2026 러닝 리캡 "카드 (1차)". 시안 C1~C7, E2(기록 1건), E3(경로 없음).
 // 화면 오른쪽을 누르면 다음, 왼쪽(30%)은 이전. 버튼·막대 위는 그 조각이 먼저 받아 넘기지 않는다. 자동 넘김 없음(2026-12-27).
 
-type CardKey = 'total' | 'month' | 'when' | 'metaphor' | 'route' | 'type' | 'summary';
-type Pick = 'longest' | 'first' | 'custom';
+type Pick = RecapPick;
 /** undefined: 아직 읽는 중, null: 예시라 장식 그림, []: 경로 없음 */
 type Route = { id: string; points: Point[] | null } | undefined;
 
@@ -34,11 +35,9 @@ type Props = {
   onClose: () => void;
   /** 마지막 카드에서 더 넘겼을 때(N1, 3d) */
   onEnd?: () => void;
-  /** 카드 한 장 공유(3c). 없으면 공유 버튼을 숨긴다 */
-  onShare?: (card: CardKey, index: number) => void;
 };
 
-export function RecapCards({ recap, runs, sample, onClose, onEnd, onShare }: Props) {
+export function RecapCards({ recap, runs, sample, onClose, onEnd }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const contentWidth = width - 48;
@@ -73,6 +72,11 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd, onShare }: Pro
   const route: Route = sample ? { id: pick.id, points: null } : loaded?.id === pick.id ? loaded : undefined;
   const loadingRoute = route === undefined;
   const noRoute = !!route && route.points !== null && route.points.length < 2;
+
+  // 카드마다 공유(PRD). 마지막 카드는 '한 장으로 공유'
+  const [sharing, setSharing] = useState(false);
+  const scene: RecapScene = { recap, sample, chosen, pick: pick.kind, single, points: route?.points, noRoute, showRoute };
+  const onShare = () => setSharing(true);
 
   const next = () => { if (index < cards.length - 1) { setIndex(index + 1); setMonth(null); } else onEnd?.(); };
   const prev = () => { if (index > 0) { setIndex(index - 1); setMonth(null); } };
@@ -221,7 +225,7 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd, onShare }: Pro
           );
         }
         const dayKm = chosen?.distanceMeters ? formatKm(chosen.distanceMeters) : '—';
-        const headline = pick.kind === 'longest' ? `올해 가장 멀리 달린 ${dayKm} km.` : pick.kind === 'first' ? `올해 첫 러닝 ${dayKm} km.` : `내가 고른 날 ${dayKm} km.`;
+        const headline = routeHeadline(pick.kind, dayKm);
         return (
           <>
             <Text style={cardText.title}>{chosen ? monthDay(chosen.date) : ''},{'\n'}{headline}</Text>
@@ -311,19 +315,15 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd, onShare }: Pro
 
       <View style={[styles.foot, { paddingBottom: insets.bottom + 18 }]}>
         {card === 'summary' ? (
-          onShare && (
-            <Pressable onPress={() => onShare(card, index)} accessibilityRole="button" style={styles.primary}>
-              <Text style={styles.primaryText}>한 장으로 공유</Text>
-            </Pressable>
-          )
+          <Pressable onPress={onShare} accessibilityRole="button" style={styles.primary}>
+            <Text style={styles.primaryText}>한 장으로 공유</Text>
+          </Pressable>
         ) : (
           <>
-            {onShare ? (
-              <Pressable onPress={() => onShare(card, index)} accessibilityRole="button" style={styles.share}>
-                <SymbolView name="square.and.arrow.up" size={16} tintColor={Colors.text} />
-                <Text style={styles.shareText}>이 카드 공유</Text>
-              </Pressable>
-            ) : <View style={{ flex: 1 }} />}
+            <Pressable onPress={onShare} accessibilityRole="button" style={styles.share}>
+              <SymbolView name="square.and.arrow.up" size={16} tintColor={Colors.text} />
+              <Text style={styles.shareText}>이 카드 공유</Text>
+            </Pressable>
             <Text style={styles.tap}>눌러서 다음 ›</Text>
           </>
         )}
@@ -354,6 +354,10 @@ export function RecapCards({ recap, runs, sample, onClose, onEnd, onShare }: Pro
           <Text style={styles.primaryText}>이 날로 남기기</Text>
         </Pressable>
       </BottomSheet>
+
+      {sharing && (
+        <RecapShare scene={scene} card={card} index={index} total={cards.length} text={shareText(recap, runs)} onClose={() => setSharing(false)} />
+      )}
 
       {/* 직접 고르기: 실내 기록까지 모두 보인다(PRD: 편집용 기록 선택 필터를 쓰면 실내 러너가 빠진다) */}
       <BottomSheet visible={sheet === 'list'} onClose={() => setSheet('pick')}>

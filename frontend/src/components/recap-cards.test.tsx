@@ -1,5 +1,5 @@
 import { act, createElement } from 'react';
-import { Text } from 'react-native';
+import { Share, Text } from 'react-native';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { buildRecap } from '@/lib/recap';
@@ -9,6 +9,11 @@ import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBrid
 import { RecapCards } from './recap-cards';
 
 const mockGetRoute = jest.fn();
+const mockShot = { encodeToBase64: () => 'BASE64' };
+jest.mock('@shopify/react-native-skia', () => ({ makeImageFromView: jest.fn(async () => mockShot) }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
+jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' } }));
+jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('../../modules/health-kit-bridge/src/HealthKitBridgeModule', () => ({ __esModule: true, default: { getRoute: (id: string) => mockGetRoute(id) } }));
@@ -59,4 +64,24 @@ it('경로가 없으면(E3) 카드 5가 뛴 날 달력과 실내 러닝 횟수�
   expect(texts()).toContain('올해 3일을 달렸어요.');
   expect(texts()).toContain('3회');
   expect(renderer.root.findAll(n => n.props.accessibilityLabel === '뛴 날 3일을 표시한 2026년 달력').length).toBeGreaterThan(0);
+});
+
+const press = (label: string) => act(async () => {
+  renderer.root.find(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => [t.props.children].flat().join('') === label)).props.onPress();
+});
+
+it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, 공유하기는 그림 파일을 넘긴다', async () => {
+  const shareSpy = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  const { setStringAsync } = jest.requireMock('expo-clipboard');
+  const { writeAsStringAsync } = jest.requireMock('expo-file-system/legacy');
+  await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, onClose: jest.fn() });
+  await press('이 카드 공유');
+  expect(texts()).toContain('카드 1 공유');
+  expect(texts()).toContain('올해 614 km. 제일 멀리 달린 날은 10월 18일 15.2 km 🏃');
+  expect(texts()).toContain('2026 러닝 리캡 · 러너리');
+  await press('본문 복사');
+  expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining('내 리캡 만들기 https://apps.apple.com/'));
+  await press('공유하기');
+  expect(writeAsStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\/recap-total-/), 'BASE64', { encoding: 'base64' });
+  expect(shareSpy).toHaveBeenCalledWith({ url: expect.stringMatching(/recap-total-.*\.png$/) });
 });

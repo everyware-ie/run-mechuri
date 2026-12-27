@@ -6,6 +6,7 @@ import { Path, Svg } from 'react-native-svg';
 
 import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
+import { StoryCard, type RecapScene } from '@/components/recap-story';
 import { Colors, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, RECAP_YEAR, type Recap } from '@/lib/recap';
@@ -23,6 +24,9 @@ type Phase =
   | { name: 'empty' }
   | { name: 'error' }
   | { name: 'ready'; recap: Recap; runs: RecapRun[]; sample: boolean };
+
+/** 첫 실행의 완성 예시: 예시 러너의 한 장 요약(카드 7). "예시" 표시는 카드 밖에 붙인다 */
+const EXAMPLE: RecapScene = { recap: SAMPLE_RECAP, sample: false, chosen: SAMPLE_RUNS[0], pick: 'longest', single: false, points: null, noRoute: false, showRoute: true };
 
 export default function RecapScreen() {
   const insets = useSafeAreaInsets();
@@ -54,7 +58,7 @@ export default function RecapScreen() {
   const range = `${RECAP_YEAR}.01.01 ~ ${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
 
   if (phase.name === 'ready') {
-    // 공유(3c)와 리캡 다음 화면(3d)은 이어서 붙인다
+    // 리캡 다음 화면(N1)은 3d에서 붙인다
     return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} onClose={goBackOrHome} />;
   }
 
@@ -68,13 +72,18 @@ export default function RecapScreen() {
 
       {phase.name === 'intro' && (
         <View style={[styles.body, { paddingBottom: insets.bottom + 34 }]}>
-          {/* ponytail: 완성 예시(한 장 요약 카드)는 카드 7을 만드는 3b에서 이 자리에 넣는다 */}
-          <View style={{ flex: 1 }} />
+          <View style={styles.example}>
+            <View style={styles.exampleFrame}>
+              <StoryCard scene={EXAMPLE} card="summary" index={6} total={7} width={210} />
+            </View>
+            <Text style={styles.exampleTag}>예시</Text>
+          </View>
           <View style={styles.introText}>
             <Text style={styles.mono}>{RECAP_YEAR} RUNNING RECAP</Text>
             <Text style={styles.title}>{RECAP_YEAR} 러닝 리캡</Text>
             <Text style={styles.sub}>올해 Apple 건강에 저장된 달리기로 만들어요</Text>
           </View>
+          <View style={{ flex: 1 }} />
           <PrimaryButton title="내 러닝 리캡 만들기" onPress={() => { void start(); }} />
         </View>
       )}
@@ -143,7 +152,13 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, paddingHorizontal: 24, paddingBottom: 34 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  introText: { gap: 8, marginBottom: 24 },
+  introText: { gap: 8, marginTop: 26 },
+  example: { alignSelf: 'center', marginTop: 6 },
+  exampleFrame: { borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },
+  exampleTag: {
+    position: 'absolute', top: 10, right: 10, fontFamily: Fonts.sansBold, fontSize: 11, color: Colors.text, overflow: 'hidden',
+    backgroundColor: 'rgba(11,13,16,0.85)', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 6, borderWidth: 1, borderColor: Colors.borderStrong,
+  },
   mono: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 15, letterSpacing: 1.3, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, fontSize: 26, lineHeight: 36, letterSpacing: -0.4, color: Colors.text },
   sub: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 24, color: Colors.textMuted },

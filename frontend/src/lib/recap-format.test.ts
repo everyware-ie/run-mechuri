@@ -1,6 +1,6 @@
 import { buildRecap } from './recap';
-import { formatDuration, formatKm, formatPace, metaphorLine, monthDay, runnerChips, runnerTitle, streakLine } from './recap-format';
-import { SAMPLE_RECAP } from './recap-sample';
+import { formatClock, formatDuration, formatKm, formatPace, metaphorLine, monthDay, RECAP_STORE_URL, runnerChips, runnerTitle, shareText, streakLine } from './recap-format';
+import { SAMPLE_RECAP, SAMPLE_RUNS } from './recap-sample';
 
 test('km: whole numbers from 100 km, otherwise one decimal without a trailing .0', () => {
   expect(formatKm(614000)).toBe('614');
@@ -47,4 +47,26 @@ test('§6 chips follow the modifier that was picked', () => {
   expect(runnerChips(far)).toEqual(['한 번에 21.3 km', '저녁 19시대']);
   const few = buildRecap([at(1, 4, 5)], 2026, new Date(2026, 11, 26))!;
   expect(runnerChips(few)).toEqual([]);
+});
+
+test('story time is h:mm', () => {
+  expect(formatClock(232080)).toBe('64:28');
+  expect(formatClock(1980)).toBe('0:33');
+});
+
+describe('share text (PRD: one text for every card, 2026-12-27)', () => {
+  test('total and the longest day, then the campaign link', () => {
+    expect(shareText(SAMPLE_RECAP, SAMPLE_RUNS)).toBe(`올해 614 km. 제일 멀리 달린 날은 10월 18일 15.2 km 🏃\n내 리캡 만들기 ${RECAP_STORE_URL}`);
+  });
+
+  test('without a longest run it uses the total distance, or days when there is no distance', () => {
+    const only = { ...SAMPLE_RECAP, featured: { firstId: 'sample-first', longestId: null } };
+    expect(shareText(only, SAMPLE_RUNS).split('\n')[0]).toBe('올해 614 km를 달렸어요 🏃');
+    const noDistance = { ...only, totals: { ...only.totals, distanceMeters: 0, days: 41 } };
+    expect(shareText(noDistance, SAMPLE_RUNS).split('\n')[0]).toBe('올해 41일을 달렸어요 🏃');
+  });
+
+  test('the link carries the campaign token', () => {
+    expect(RECAP_STORE_URL).toContain('ct=');
+  });
 });
