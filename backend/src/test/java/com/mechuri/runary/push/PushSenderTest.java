@@ -16,6 +16,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -64,6 +65,9 @@ class PushSenderTest {
     @MockitoBean KakaoTokenVerifier kakao;
     @TempDir Path dir;
 
+    private static final Duration WAIT = Duration.ofSeconds(10);
+
+    private volatile long slow;
     private final List<Got> got = new CopyOnWriteArrayList<>();
     private final Map<String, String> refuse = new ConcurrentHashMap<>();
     private HttpServer server;
@@ -93,6 +97,11 @@ class PushSenderTest {
     }
 
     private void answer(String name, HttpExchange e) throws IOException {
+        try {
+            Thread.sleep(slow);
+        } catch (InterruptedException x) {
+            Thread.currentThread().interrupt();
+        }
         String path = e.getRequestURI().getPath();
         String device = path.substring(path.lastIndexOf('/') + 1);
         Map<String, String> headers = new ConcurrentHashMap<>();
@@ -118,7 +127,7 @@ class PushSenderTest {
         devices.save(new PushDevice(device(1), 1L));
         devices.save(new PushDevice(device(2), 1L));
         devices.save(new PushDevice(device(3), 2L));
-        sender.send(List.of(push(1, false)));
+        sender.send(List.of(push(1, false)), WAIT);
         assertThat(got).extracting(Got::device).containsExactlyInAnyOrder(device(1), device(2));
         Got first = got.getFirst();
         assertThat(first.server()).isEqualTo("live");
@@ -136,7 +145,7 @@ class PushSenderTest {
     @Test
     void 조용한_알림에는_소리가_없다() {
         devices.save(new PushDevice(device(1), 1L));
-        sender.send(List.of(push(1, true)));
+        sender.send(List.of(push(1, true)), WAIT);
         assertThat(got.getFirst().body()).contains("\"passive\"").doesNotContain("sound");
         assertThat(got.getFirst().headers()).containsEntry("apns-priority", "5");
     }
@@ -150,7 +159,7 @@ class PushSenderTest {
         refuse.put("live:" + device(3), "BadDeviceToken");
         refuse.put("sandbox:" + device(3), "BadDeviceToken");
         refuse.put("live:" + device(4), "TooManyRequests");
-        sender.send(List.of(push(1, false)));
+        sender.send(List.of(push(1, false)), WAIT);
         assertThat(got).filteredOn(g -> g.server().equals("sandbox")).extracting(Got::device).containsExactlyInAnyOrder(device(2), device(3));
         assertThat(devices.findAll()).extracting(PushDevice::getToken).containsExactlyInAnyOrder(device(1), device(2), device(4));
     }
@@ -160,17 +169,17 @@ class PushSenderTest {
         for (int i = 1; i <= 45; i++) {
             devices.save(new PushDevice(device(i), (long) i));
         }
-        sender.send(java.util.stream.LongStream.rangeClosed(1, 45).mapToObj(i -> push(i, false)).toList());
+        sender.send(java.util.stream.LongStream.rangeClosed(1, 45).mapToObj(i -> push(i, false)).toList(), WAIT);
         assertThat(got).extracting(Got::device).doesNotHaveDuplicates().hasSize(45);
     }
 
     @Test
     void 키가_없거나_애플에_닿지_않아도_오류를_내지_않는다() {
         devices.save(new PushDevice(device(1), 1L));
-        new PushSender(devices, json, transactions, "b", "t", "", "", "http://127.0.0.1:1", "http://127.0.0.1:1").send(List.of(push(1, false)));
+        new PushSender(devices, json, transactions, "b", "t", "", "", "http://127.0.0.1:1", "http://127.0.0.1:1").send(List.of(push(1, false)), WAIT);
         assertThat(got).isEmpty();
         server.stop(0);
-        sender.send(List.of(push(1, false)));
+        sender.send(List.of(push(1, false)), WAIT);
         assertThat(devices.count()).isEqualTo(1);
     }
 
@@ -202,5 +211,20 @@ class PushSenderTest {
         given(apple.verify(user)).willReturn(user);
         return JsonPath.read(mvc.perform(post("/auth/apple").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"identityToken\":\"" + user + "\"}")).andReturn().getResponse().getContentAsString(), "$.token");
+    }
+
+    @Test
+    void 애플이_늦으면_정한_만큼만_기다리고_나머지는_뒤에서_보낸다() throws Exception {
+        for (int i = 1; i <= 3; i++) {
+            devices.save(new PushDevice(device(i), 1L));
+        }
+        slow = 700;
+        long started = System.nanoTime();
+        sender.send(List.of(push(1, false)), Duration.ofMillis(200));
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofMillis(650));
+        for (int i = 0; i < 60 && got.size() < 3; i++) {
+            Thread.sleep(50);
+        }
+        assertThat(got).extracting(Got::device).containsExactlyInAnyOrder(device(1), device(2), device(3));
     }
 }

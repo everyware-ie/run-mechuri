@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +29,8 @@ export function RunConnectionRow({ title, value, active, onPress }: { title: str
 }
 export function RunSheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+  const focused = useIsFocused(); // 초대 링크로 열린 화면을 가리지 않게 감춘다
+  return <Modal visible={visible && focused} transparent animationType="slide" onRequestClose={onClose}>
     <View style={measureUI.modal}><Pressable accessibilityRole="button" accessibilityLabel="시트 닫기" onPress={onClose} style={StyleSheet.absoluteFill} />
       <View accessibilityViewIsModal style={[measureUI.sheet, { paddingBottom: Math.max(insets.bottom, 20) }]}>
         <View style={measureUI.handle} /><View style={measureUI.sheetHeader}><Text accessibilityRole="header" style={measureUI.sheetTitle}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="닫기" onPress={onClose} style={measureUI.close}><SymbolView name="xmark" size={15} tintColor={Colors.textMuted} /></Pressable></View>

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -34,6 +35,11 @@ interface BoardRepository extends JpaRepository<Board, String> {
                           @Param("beforeDate") LocalDate beforeDate, @Param("beforeId") String beforeId, Limit limit);
 
     Optional<Board> findByPreviousBoardId(String previousBoardId);
+
+    /** 이것에서 한 번 더 시작한 것 가운데 내가 들어 있는 것. 늦게 만든 것이 앞이다(FRD §8). */
+    @Query("select b from Board b where (b.previousBoardId = :id or b.againOf = :id)"
+            + " and b.id in (select m.boardId from BoardMember m where m.accountId = :me) order by b.createdAt desc")
+    List<Board> findStartedFrom(@Param("id") String id, @Param("me") Long me, Limit limit);
 
     List<Board> findByEndDateAndDonePushedAtIsNull(LocalDate endDate);
     List<Board> findByEndDateAndClosingPushedAtIsNull(LocalDate endDate);
@@ -87,9 +93,27 @@ interface CellName {
     String getName();
 }
 
+/** 보관함의 작은 그림에 쓰는 칸. 경로 원본은 읽지 않는다. */
+interface CellThumb {
+    String getBoardId();
+    int getSlot();
+    Long getAccountId();
+    String getBackground();
+    Double getCropX();
+    Double getCropY();
+    String getPhotoFile();
+    String getRouteStyle();
+    String getThumb();
+}
+
 interface BoardCellRepository extends JpaRepository<BoardCell, Long> {
     @Query("select c.accountId as accountId, c.displayName as name from BoardCell c where c.boardId = :boardId")
     List<CellName> findNames(@Param("boardId") String boardId);
+
+    @Query("select c.boardId as boardId, c.slot as slot, c.accountId as accountId, c.background as background, c.cropX as cropX,"
+            + " c.cropY as cropY, c.photoFile as photoFile, c.routeStyle as routeStyle, c.thumb as thumb"
+            + " from BoardCell c where c.boardId in :boardIds order by c.slot")
+    List<CellThumb> findThumbs(@Param("boardIds") Collection<String> boardIds);
 
     List<BoardCell> findByBoardIdOrderBySlot(String boardId);
     List<BoardCell> findByBoardIdInOrderBySlot(Collection<String> boardIds);
@@ -97,8 +121,12 @@ interface BoardCellRepository extends JpaRepository<BoardCell, Long> {
     Optional<BoardCell> findByBoardIdAndAccountId(String boardId, Long accountId);
     List<BoardCell> findByAccountId(Long accountId);
 
-    @Query("select c from BoardCell c where c.shapeOnly is null or c.shapeOnly = false")
-    List<BoardCell> findWithRealRoute(Limit limit);
+    @Query("select c.photoFile from BoardCell c where c.photoFile is not null")
+    Set<String> findPhotoFiles();
+
+    /** 실제 좌표가 남아 있거나 작은 그림이 비어 있는 것. */
+    @Query("select c from BoardCell c where c.shapeOnly is null or c.shapeOnly = false or c.thumb is null")
+    List<BoardCell> findUnprepared(Limit limit);
     long countByBoardId(String boardId);
     void deleteByBoardId(String boardId);
 }

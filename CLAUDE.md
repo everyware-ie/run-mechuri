@@ -12,6 +12,7 @@
 | 브랜치를 만들거나 커밋·PR을 준비할 때 | [Git 컨벤션](.claude/conventions/git.md) |
 | 제품 용어를 쓰거나 새로 만들 때 | [용어집](.claude/domain/glossary.md) |
 | 화면·문구·동작이 바뀌는 작업을 할 때 | [개선 기록 컨벤션](.claude/conventions/change-history.md) |
+| 지민(`jminkkk`)의 작업을 돕거나 카카오, Apple Developer, 알림 설정을 만질 때 | [지민에게 부탁한 설정](docs/ops/jimin-setup-requests.md) |
 
 **무엇을 어떻게 할지 먼저 알리고 확인을 받은 뒤에 진행한다.** 임의로 앞서 나가지 않는다.
 

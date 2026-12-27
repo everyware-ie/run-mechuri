@@ -10,6 +10,7 @@ import { Colors, Fonts, Radius } from '@/constants/theme';
 import { fetchMe, forgetSession, getSavedToken, type Me } from '@/lib/account';
 import { stopBackup, useBackupState } from '@/lib/backup';
 import { goToLogin } from '@/lib/navigation';
+import { leaveDeletes } from '@/lib/pending-delete';
 import { forgetPush } from '@/lib/push';
 
 // 로그인 FRD §2-1 내 계정 화면. 시안 05b(로그인 후).
@@ -55,6 +56,7 @@ export default function AccountScreen() {
       { text: '취소', style: 'cancel' },
       { text: '로그아웃', style: 'destructive', onPress: () => { void (async () => {
         await stopBackup();
+        await leaveDeletes();
         // 합동 그리기 FRD §16. 로그아웃한 기기로는 알림을 보내지 않는다
         await forgetPush();
         await forgetSession();

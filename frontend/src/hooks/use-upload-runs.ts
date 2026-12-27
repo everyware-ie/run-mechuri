@@ -60,6 +60,15 @@ export function uploadRuns(records: RunRecord[], board: BoardView): UploadRun[] 
   }, ...runs];
 }
 
+/**
+ * 다시 읽었을 때 전에 고를 수 있던 것을 빼지 않는다. 화면을 잠갔다 켜면 건강 앱을 잠깐 못 읽어서,
+ * 그대로 바꾸면 꾸미던 러닝이 사라지고 적은 글까지 함께 없어진다.
+ */
+export function keepRuns(before: UploadRun[], fresh: UploadRun[]): UploadRun[] {
+  const missing = before.filter((b) => !fresh.some((f) => f.startedAt === b.startedAt));
+  return missing.length === 0 ? fresh : [...fresh, ...missing].sort((a, b) => b.startedAt - a.startedAt);
+}
+
 /** 이 러너리즈와 올릴 수 있는 러닝. 설정이나 러닝 탭에서 돌아오면 다시 읽는다. */
 export function useUploadRuns(id: string) {
   const [state, setState] = useState<{ board: BoardView; runs: UploadRun[] } | null>(null);
@@ -71,7 +80,7 @@ export function useUploadRuns(id: string) {
     try {
       const board = await loadCachedBoard(id) ?? await getBoard(id);
       const runs = uploadRuns(await periodRuns(board), board);
-      if (mine === request.current) setState({ board, runs });
+      if (mine === request.current) setState((now) => ({ board, runs: now?.board.id === board.id ? keepRuns(now.runs, runs) : runs }));
     } catch (e) {
       if (mine === request.current) setError(errorText(e));
     }

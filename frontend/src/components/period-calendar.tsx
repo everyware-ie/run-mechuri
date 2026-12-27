@@ -42,14 +42,14 @@ export function PeriodCalendar({ side, period, today, earliest, onPick }: {
   return (
     <View style={styles.box} accessibilityLabel={`${title} 고르기`}>
       <View style={styles.head}>
-        <Text style={styles.title}>{title}</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.title}>{title}</Text>
         <View style={styles.nav}>
           <Arrow name="chevron.left" label="이전 달" disabled={index === 0} onPress={() => go(index - 1)} />
-          <Text style={styles.month} accessibilityLiveRegion="polite">{monthText(months[index])}</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.month} accessibilityLiveRegion="polite">{monthText(months[index])}</Text>
           <Arrow name="chevron.right" label="다음 달" disabled={index === months.length - 1} onPress={() => go(index + 1)} />
         </View>
       </View>
-      <View style={styles.week}>{WEEK.map((w) => <Text key={w} style={styles.weekText}>{w}</Text>)}</View>
+      <View style={styles.week}>{WEEK.map((w) => <Text maxFontSizeMultiplier={1.2} key={w} style={styles.weekText}>{w}</Text>)}</View>
       <FlatList
         ref={list} data={months} keyExtractor={(m) => m} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
         initialScrollIndex={index} getItemLayout={(_, i) => ({ length: PAGE, offset: PAGE * i, index: i })}

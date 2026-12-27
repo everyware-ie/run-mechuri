@@ -5,6 +5,7 @@ import { Path } from 'react-native-svg';
 import { Tracking, type RunSummary } from '../../modules/run-tracking/src/RunTracking';
 import { RecordPeriodSheet, RunConnectionCard, RunRecordsSection } from './run-records';
 
+jest.mock('expo-router', () => ({ useIsFocused: () => true }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ trackingEnabled: true, Tracking: { detail: jest.fn(), routeShape: jest.fn().mockResolvedValue([]) } }));

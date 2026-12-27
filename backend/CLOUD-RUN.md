@@ -31,9 +31,9 @@ curl -sS -o /dev/null -w '%{http_code}\n' "$RUNARY_URL/boards/current"
 
 ## 알림 켜기
 
-합동 그리기의 iOS 알림([FRD §16 알림](../docs/specs/frd/group-drawing.md#16-알림-2026-12-19))은 아래를 모두 넣어야 나간다. 넣기 전에도 서버는 그대로 돌고 알림만 보내지 않는다.
+합동 그리기의 iOS 알림([FRD §16 알림](../docs/specs/frd/group-drawing.md#16-알림-2026-12-19))은 아래를 모두 넣어야 나간다. 넣기 전에도 서버는 그대로 돌고 알림만 보내지 않는다. 2026-12-27에 지민에게 부탁했다([부탁한 설정](../docs/ops/jimin-setup-requests.md)).
 
-1. Apple Developer 사이트에서 App ID(`com.mechuri.runmechuri`)의 Push Notifications를 켠다. Keys에서 Apple Push Notifications service를 켠 키를 만들고 `.p8`을 받는다. 한 번만 받을 수 있다. 키의 환경은 Sandbox와 Production을 모두 고른다
+1. App ID(`com.mechuri.runmechuri`)의 Push Notifications는 2026-12-27에 켰다. Apple Developer 사이트의 Keys에서 Apple Push Notifications service를 켠 키를 만들고 `.p8`을 받는다. 한 번만 받을 수 있다. 키의 환경은 Sandbox와 Production을 모두 고른다
 2. Secret Manager에 아래 세 가지를 넣고 런타임 서비스 계정에 Secret Accessor를 준다. `.p8`과 토큰은 Git이나 채팅에 올리지 않는다
 
 | 설정 | Secret Manager 이름 |

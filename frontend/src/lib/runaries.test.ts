@@ -1,6 +1,6 @@
 import {
   addMonths, agoText, archiveItems, archiveRows, boardStatus, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
-  koreaToday, leftText, mergeFirstPage, nameList, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
+  koreaToday, leftText, mergeFirstPage, nameList, periodOn, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
   type BoardSummary,
 } from './runaries';
 import type { SavedResult } from './results-store';
@@ -39,6 +39,12 @@ describe('기간 (FRD §2)', () => {
     expect(withStart(week, '2027-01-20')).toEqual({ startDate: '2027-01-20', endDate: '2027-01-26' });
     expect(withStart(week, '2026-10-01')).toEqual({ startDate: '2026-10-01', endDate: '2026-12-26' });
     expect(withStart(week, '2026-12-26')).toEqual({ startDate: '2026-12-26', endDate: '2026-12-26' });
+  });
+  it('만들기 창을 열어 둔 채 날이 바뀌면 이번 주와 이번 달은 새 것이 되고, 고른 날은 끝난 것만 바뀐다', () => {
+    expect(periodOn(thisWeek(TODAY), TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-27', endDate: '2027-01-02' });
+    expect(periodOn(thisMonth(TODAY), TODAY, '2027-01-01')).toEqual({ startDate: '2027-01-01', endDate: '2027-01-31' });
+    expect(periodOn({ startDate: '2026-12-10', endDate: TODAY }, TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-10', endDate: '2026-12-27' });
+    expect(periodOn({ startDate: '2026-12-10', endDate: '2027-01-05' }, TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-10', endDate: '2027-01-05' });
   });
   it('끝나는 날은 오늘과 시작하는 날 가운데 늦은 날부터다', () => {
     expect(earliestEnd({ startDate: '2026-12-01', endDate: '2026-12-31' }, TODAY)).toBe(TODAY);
@@ -203,6 +209,16 @@ describe('보관함 목록 (FRD §1)', () => {
     expect(mergeFirstPage(null, fresh)).toBe(fresh);
     // 뒤가 없다고 하면 받은 것이 전부다
     expect(mergeFirstPage(now, { ...fresh, next: null }).ended).toHaveLength(3);
+  });
+  it('그사이 긴 것이 끝났으면 받아 둔 뒤쪽을 버리고 첫 묶음 끝부터 다시 받는다', () => {
+    const long = board('long', { startDate: '2026-10-01' });
+    const [d, c, b] = ['2026-12-20', '2026-12-13', '2026-09-06'].map((startDate) => board(startDate, { startDate }));
+    const now = { ongoing: [long], ended: [d, c, b], next: null };
+    const fresh = { ongoing: [], ended: [d, c], next: 'c' };
+    expect(mergeFirstPage(now, fresh)).toBe(fresh);
+    // 첫 묶음 안으로 들어온 것은 이미 보이므로 뒤쪽을 그대로 둔다
+    expect(mergeFirstPage({ ...now, ongoing: [board('short', { startDate: '2026-12-21' })] }, fresh).ended).toHaveLength(3);
+    expect(mergeFirstPage(now, { ...fresh, ongoing: [long] }).ended).toHaveLength(3);
   });
   it('아침에 뛴 기록이 전날로 보이지 않게 기기 날짜로 본다', () => {
     const d = new Date(2026, 11, 26, 6, 30);

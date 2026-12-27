@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoardCell, HIDDEN_HEIGHT, Seat, cellHeight } from '@/components/board-cell';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
 import { InviteSheet } from '@/components/invite-sheet';
+import { Loading } from '@/components/loading';
 import { PushAskSheet } from '@/components/push-ask-sheet';
 import { RenameDialog } from '@/components/rename-dialog';
 import { HeaderMore, ScreenHeader } from '@/components/screen-header';
@@ -14,15 +15,16 @@ import { BottomToast, type ToastContent } from '@/components/toast';
 import { CONTACT_URL } from '@/constants/contact';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useBoard } from '@/hooks/use-board';
+import { useToday } from '@/hooks/use-on-show';
 import { onBoardChange, tellBoardChange } from '@/lib/board-changes';
 import {
-  canInvite, canShare, errorText, getBoard, leaveBoard, myCell, renameBoard, seeCheers, unhideCell, type BoardView, type CellView,
+  canInvite, canShare, errorText, getBoard, leaveBoard, myCell, renameBoard, seeCheers, unhideCell, type BoardView, type CellAt, type CellView,
 } from '@/lib/drawing';
 import { forgetCachedBoard } from '@/lib/drawing-cache';
 import { goHome } from '@/lib/navigation';
 import { requestDelete } from '@/lib/pending-delete';
 import { allowPush, claimPushAsk } from '@/lib/push';
-import { boardName, boardStatus, dayText, koreaToday, notStarted, revealed, seatText } from '@/lib/runaries';
+import { boardName, boardStatus, dayText, notStarted, revealed, seatText } from '@/lib/runaries';
 import { markSeen } from '@/lib/seen-boards';
 
 // FRD: docs/specs/frd/group-drawing.md §4 모인 화면, §7 이름 바꾸기와 나가기, §8 같은 친구들과 한 번 더, §10 숨기기, §16 알림
@@ -40,7 +42,7 @@ async function openBoard(id: string): Promise<BoardView> {
   return board;
 }
 
-type Open = 'menu' | 'rename' | 'leave' | 'invite' | 'again' | 'new' | 'push' | { hidden: number } | null;
+type Open = 'menu' | 'rename' | 'leave' | 'invite' | 'again' | 'new' | 'push' | { hidden: CellAt } | null;
 /** 만들고 들어왔을 때 알릴 것 */
 const ARRIVED: Partial<Record<CreatedNext, string>> = {
   copied: '초대를 복사했어요', again: '시작. 친구들에게도 알렸어요', already: '친구가 먼저 시작했어요',
@@ -56,7 +58,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
   const { width: screenWidth } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { board, token, error, reload } = useBoard(id, openBoard);
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
   const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
   const [footer, setFooter] = useState(0);
@@ -67,9 +69,9 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
   const [leaveError, setLeaveError] = useState('');
 
   const show = (content: Omit<ToastContent, 'key'>) => setToast({ ...content, key: ++toastKey.current });
-  const showAgain = async (slot: number) => {
+  const showAgain = async (cell: CellAt) => {
     setOpen(null);
-    try { await unhideCell(id, slot); void reload(); } catch (e) { show({ title: errorText(e), icon: 'alert' }); }
+    try { await unhideCell(id, cell); void reload(); } catch (e) { show({ title: errorText(e), icon: 'alert' }); }
   };
   const showAgainRef = useRef(showAgain);
   useEffect(() => { showAgainRef.current = showAgain; });
@@ -87,7 +89,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
     if (change.type !== 'hidden') return;
     setToast({
       key: ++toastKey.current, title: `${change.name}님의 러닝 숨김`, icon: 'none', actionLabel: '되돌리기',
-      onAction: () => { void showAgainRef.current(change.slot); },
+      onAction: () => { void showAgainRef.current(change); },
     });
   }), [id, reload]);
 
@@ -109,7 +111,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
         <ScreenHeader />
         <View style={styles.center}>
           {error ? <><Text style={styles.sub}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
-            : <ActivityIndicator color={Colors.text} accessibilityLabel="러너리즈 불러오는 중" />}
+            : <Loading label="러너리즈 불러오는 중" />}
         </View>
       </View>
     );
@@ -117,14 +119,12 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
 
   const mine = myCell(board);
   const future = notStarted(board, today);
-  const friends = [...board.cells.filter((c) => !c.mine && !c.hidden).map((c) => c.name), ...(board.waiting ?? []).map((w) => w.name)]
-    .filter((n): n is string => !!n);
 
   const upload = () => router.push({ pathname: '/drawing/pick', params: { id } });
   const onCell = (cell: CellView) => {
     if (cell.mine) router.push({ pathname: '/drawing/run', params: { id, slot: 'me' } });
-    else if (cell.hidden) setOpen({ hidden: cell.slot });
-    else router.push({ pathname: '/drawing/run', params: { id, slot: String(cell.slot) } });
+    else if (cell.hidden) setOpen({ hidden: cell });
+    else router.push({ pathname: '/drawing/run', params: { id, slot: String(cell.slot), ...(cell.key ? { cell: cell.key } : {}) } });
   };
   const created = (next: BoardView, how: CreatedNext) => {
     setOpen(null);
@@ -153,9 +153,11 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
   const save = canShare(board) && { title: '저장하고 공유하기', go: () => router.push({ pathname: '/drawing/result', params: { id } }) };
   const invite = canInvite(board) && { title: '친구 초대하기', go: () => setOpen('invite') };
   const main = future ? invite : board.closed ? save : !mine ? { title: '내 러닝 올리기', go: upload } : save || invite;
+  // 함께 들어갈 친구는 서버가 정한다. 기기에 둔 옛 모습이라 아직 모르면 버튼을 두지 않는다
   const next = !board.closed ? null
     : board.nextBoardId ? { title: '새로 시작한 러너리즈 열기', go: () => router.push(`/drawing/${board.nextBoardId}`) }
-    : friends.length > 0 ? { title: '같은 친구들과 한 번 더', go: () => setOpen('again') }
+    : !board.againWith ? null
+    : board.againWith.length > 0 ? { title: '같은 친구들과 한 번 더', go: () => setOpen('again') }
     : { title: '새로 시작', go: () => setOpen('new') };
 
   return (
@@ -166,7 +168,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
         onContentSizeChange={() => look({})}>
         <View style={styles.top}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={2} accessibilityRole="header" style={styles.title}>{boardName(board, today)}</Text>
+            <Text lineBreakStrategyIOS="hangul-word" numberOfLines={2} accessibilityRole="header" style={styles.title}>{boardName(board, today)}</Text>
             <Text style={styles.sub}>{boardStatus(board, today)}</Text>
           </View>
           {invite && (
@@ -232,7 +234,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
       )}
       <InviteSheet board={board} today={today} visible={open === 'invite'} onClose={() => setOpen(null)}
         onCopied={(ok) => show(ok ? { title: '초대를 복사했어요' } : { title: '초대를 복사하지 못했어요', icon: 'alert' })} />
-      <CreateSheet visible={open === 'again' || open === 'new'} again={open === 'again' ? { id, name: board.name, friends } : undefined}
+      <CreateSheet visible={open === 'again' || open === 'new'} again={open === 'again' ? { id, name: board.firstName ?? null, friends: board.againWith ?? [] } : undefined}
         onClose={() => setOpen(null)} onCreated={created} />
       <PushAskSheet visible={open === 'push'} onAnswer={(yes) => { setOpen(null); if (yes) void allowPush(); }} />
       <BottomToast toast={toast} onHide={(key) => setToast((now) => (now?.key === key ? null : now))} bottomOffset={footer - insets.bottom} />
