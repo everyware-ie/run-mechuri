@@ -79,16 +79,38 @@
 - 첫 실행(R2)의 완성 예시는 예시 러너의 카드 7 공유 이미지다
 - 공유 창을 연 시각과 카드를 서버에 남기는 것(FRD §8)은 4단계 서버에서 붙인다
 
-## 확인 필요
-
-- App Store 캠페인 링크의 공급자 토큰(`pt=`). App Store Connect → 앱 분석 → 캠페인 링크 만들기에서 받는다. 지금 링크(`RECAP_STORE_URL`)는 `ct=recap2026`만 있다
-- 화면 밖(`left: -10000`)에 그린 카드를 Skia가 찍을 수 있는지 실기기에서 확인한다. 안 되면 미리보기 크기 카드를 찍는 방식으로 바꾼다
-
 **3d 리캡 다음(N1)**
 
 - `recap-next.tsx`: 카드 7에서 더 넘기면 나온다. '경로 꾸미기'를 누르면 고른 날의 경로를 다시 읽어 `setSelectedRun`에 넘기고 `/background-selection`을 연다. 기록 선택 화면과 같은 방식이다
 - 고른 날에 경로가 없으면 N1 대신 `/record-selection`으로 보낸다. 예시 리캡은 리캡을 닫는다(시안에 없어 정한 것)
 - 시안에 없어 채운 문구: 경로를 읽지 못했을 때 "경로를 읽지 못했어요. 다시 눌러 주세요."
+
+## 4단계: 서버
+
+- `V9__recap.sql`: `recap_run`(리캡에 쓴 건강 기록, 계정 + 건강 기록 ID 유일)과 `recap_event`(`CREATED`·`SHARE_OPENED` + 카드). 탈퇴하면 둘 다 지운다(`RecapCleanup`)
+- `run_record`와 나눈 이유: `run_record`는 로그인 때 기기로 복원하는 Runary 기록 백업이다. 섞으면 복원이 건강 앱 기록까지 끌어온다
+- `PUT /me/recap/runs/{healthId}`: 한 건씩 올린다. 경로 좌표가 기록마다 수천 개라 한 번에 보내지 않는다. 같은 기록은 덮어쓴다
+- `POST /me/recap/events`: `{kind, card?}`. 모르는 카드는 거부한다
+- 앱(`lib/recap-sync.ts`): 리캡을 만들면 `CREATED`를 보내고 기록을 뒤에서 올린다. 올린 ID는 기기에 표시해 두고 못 올린 것은 다음에 리캡을 열 때 다시 올린다. FRD §8 서버에 저장하는 것의 "다음 실행 때 다시 시도"를 이렇게 바꾸고 FRD도 함께 고쳤다(2026-12-27 지민 확인)
+- 공유 창을 열면 `SHARE_OPENED`를 보낸다. 실패하면 버린다. 예시 리캡과 서버 주소가 없는 빌드는 아무것도 보내지 않는다
+
+지표는 관리자 화면 없이 SQL로 본다.
+
+```sql
+-- 리캡을 만든 사람 수와 그중 공유 창을 연 비율
+SELECT count(DISTINCT account_id) FILTER (WHERE kind = 'CREATED') AS creators,
+       round(100.0 * count(DISTINCT account_id) FILTER (WHERE kind = 'SHARE_OPENED')
+             / nullif(count(DISTINCT account_id) FILTER (WHERE kind = 'CREATED'), 0), 1) AS share_open_pct
+FROM recap_event;
+-- 많이 공유한 카드
+SELECT card, count(*) FROM recap_event WHERE kind = 'SHARE_OPENED' GROUP BY card ORDER BY 2 DESC;
+```
+
+## 확인 필요
+
+- App Store 캠페인 링크의 공급자 토큰(`pt=`). App Store Connect → 앱 분석 → 캠페인 링크 만들기에서 받는다. 지금 링크(`RECAP_STORE_URL`)는 `ct=recap2026`만 있다
+- `V9` 마이그레이션은 H2 테스트(`ddl-auto=update`)로만 돌았다. 운영 PostgreSQL의 Flyway·`validate`는 배포 때 처음 확인한다
+- 화면 밖(`left: -10000`)에 그린 카드를 Skia가 찍을 수 있는지 실기기에서 확인한다. 안 되면 미리보기 크기 카드를 찍는 방식으로 바꾼다
 
 ## 어긋남 기록
 

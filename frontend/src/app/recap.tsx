@@ -11,6 +11,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, RECAP_YEAR, type Recap } from '@/lib/recap';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
+import { recordRecapEvent, syncRecapRuns } from '@/lib/recap-sync';
 
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridgeModule';
@@ -43,6 +44,11 @@ export default function RecapScreen() {
       const runs = await HealthKitBridge.getRecapRuns(RECAP_YEAR);
       const recap = buildRecap(runs, RECAP_YEAR, new Date());
       // 브릿지가 최신순으로 준다. 카드 5 직접 고르기 목록도 그 순서다
+      if (recap) {
+        // FRD §8: 만든 때를 남기고 쓴 기록을 뒤에서 올린다. 화면은 기다리지 않는다
+        void recordRecapEvent('CREATED');
+        void syncRecapRuns(runs);
+      }
       if (alive.current) setPhase(recap ? { name: 'ready', recap, runs, sample: false } : { name: 'empty' });
     } catch {
       if (alive.current) setPhase({ name: 'error' });

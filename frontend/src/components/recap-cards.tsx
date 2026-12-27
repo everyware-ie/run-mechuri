@@ -14,6 +14,7 @@ import { BottomSheet } from '@/components/sheet';
 import { Colors, Fonts } from '@/constants/theme';
 import { RECAP_YEAR, type Recap } from '@/lib/recap';
 import { formatDuration, formatKm, formatPace, metaphorLine, monthDay, routeHeadline, runnerChips, runnerTitle, shareText, streakLine, WEEKDAYS, type CardKey, type RecapPick } from '@/lib/recap-format';
+import { recordRecapEvent } from '@/lib/recap-sync';
 import type { Point } from '@/lib/route-projection';
 
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
@@ -76,7 +77,10 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
   // 카드마다 공유(PRD). 마지막 카드는 '한 장으로 공유'
   const [sharing, setSharing] = useState(false);
   const scene: RecapScene = { recap, sample, chosen, pick: pick.kind, single, points: route?.points, noRoute, showRoute };
-  const onShare = () => setSharing(true);
+  const onShare = () => {
+    setSharing(true);
+    if (!sample) void recordRecapEvent('SHARE_OPENED', card);
+  };
 
   // 카드 7 다음(N1): 고른 날의 경로가 있으면 경로 꾸미기 안내, 없으면(E3) 기록 선택으로 보낸다.
   // 예시 리캡은 꾸밀 실제 기록이 없어 리캡을 닫는다

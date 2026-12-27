@@ -13,6 +13,7 @@ const mockShot = { encodeToBase64: () => 'BASE64' };
 jest.mock('@shopify/react-native-skia', () => ({ makeImageFromView: jest.fn(async () => mockShot) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' } }));
+jest.mock('@/lib/recap-sync', () => ({ recordRecapEvent: jest.fn() }));
 jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const mockSelect = jest.fn(async () => undefined);
