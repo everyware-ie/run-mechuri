@@ -89,6 +89,8 @@ export default function RecapScreen() {
             <Text style={styles.sub}>올해 Apple 건강에 저장된 달리기로 만들어요</Text>
           </View>
           <View style={{ flex: 1 }} />
+          {/* 건강 기록을 서버에 저장한다는 것을 누르기 전에 알린다(리캡 FRD §8, 2026-12-27 지민) */}
+          <Text style={styles.note}>기록은 리캡을 다시 만들 수 있게 계정에 저장돼요</Text>
           <PrimaryButton title="내 러닝 리캡 만들기" onPress={() => { void start(); }} />
         </View>
       )}
@@ -157,6 +159,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, paddingHorizontal: 24, paddingBottom: 34 },
   center: { alignItems: 'center', justifyContent: 'center' },
+  note: { fontFamily: Fonts.sans, fontSize: 13, lineHeight: 19, color: Colors.textMuted, textAlign: 'center', marginBottom: 12 },
   introText: { gap: 8, marginTop: 26 },
   example: { alignSelf: 'center', marginTop: 6 },
   exampleFrame: { borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },

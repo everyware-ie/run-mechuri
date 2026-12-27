@@ -91,7 +91,7 @@
 - `run_record`와 나눈 이유: `run_record`는 로그인 때 기기로 복원하는 Runary 기록 백업이다. 섞으면 복원이 건강 앱 기록까지 끌어온다
 - `PUT /me/recap/runs/{healthId}`: 한 건씩 올린다. 경로 좌표가 기록마다 수천 개라 한 번에 보내지 않는다. 같은 기록은 덮어쓴다
 - `POST /me/recap/events`: `{kind, card?}`. 모르는 카드는 거부한다
-- 앱(`lib/recap-sync.ts`): 리캡을 만들면 `CREATED`를 보내고 기록을 뒤에서 올린다. 올린 ID는 기기에 표시해 두고 못 올린 것은 다음에 리캡을 열 때 다시 올린다. FRD §8 서버에 저장하는 것의 "다음 실행 때 다시 시도"를 이렇게 바꾸고 FRD도 함께 고쳤다(2026-12-27 지민 확인)
+- 앱(`lib/recap-sync.ts`): 리캡을 만들면 `CREATED`를 보내고 기록을 뒤에서 올린다. 올린 ID는 기기에 표시해 두고 못 올린 것은 다음에 리캡을 열 때 다시 올린다. FRD §8 서버에 저장하는 항목의 "다음 실행 때 다시 시도"를 이렇게 바꾸고 FRD도 함께 고쳤다(2026-12-27 지민 확인)
 - 공유 창을 열면 `SHARE_OPENED`를 보낸다. 실패하면 버린다. 예시 리캡과 서버 주소가 없는 빌드는 아무것도 보내지 않는다
 
 지표는 관리자 화면 없이 SQL로 본다.
@@ -105,6 +105,11 @@ FROM recap_event;
 -- 많이 공유한 카드
 SELECT card, count(*) FROM recap_event WHERE kind = 'SHARE_OPENED' GROUP BY card ORDER BY 2 DESC;
 ```
+
+## 5단계: 처리방침
+
+- [처리방침·App Store 답변 개정안](../../ops/recap-release-2027-01/privacy-draft.md)을 썼다. 노션 공개본과 App Store Connect 반영은 지민과 Claude가 함께 한다
+- R2 버튼 위에 "기록은 리캡을 다시 만들 수 있게 계정에 저장돼요"를 넣었다(2026-12-27 지민). 건강 기록을 서버에 올린다는 것을 처리방침에만 두지 않고 누르기 전에 알린다
 
 ## 확인 필요
 

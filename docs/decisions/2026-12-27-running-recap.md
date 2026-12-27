@@ -30,7 +30,7 @@ tags: [recap, healthkit, server, release]
 ## 3. 바뀌는 것
 
 - [로그인 PRD](../specs/prd/account-login.md) §4 계정에 무엇이 남나: "건강 앱에서 불러온 기록은 올리지 않는다"는 규칙에 리캡 예외가 생긴다
-- 처리방침과 App Store 개인정보 항목에 건강·피트니스 데이터 수집을 추가해야 한다. 출시 전에 고친다
+- 처리방침과 App Store 개인정보 항목에 건강·피트니스 데이터 수집을 추가해야 한다. 출시 전에 고친다([개정안](../ops/recap-release-2027-01/privacy-draft.md))
 - 탈퇴하면 저장한 건강 기록도 함께 지운다
 - 건강 기록은 리캡을 만들고 다시 보여주는 데만 쓴다. 광고나 제3자 제공에 쓰지 않는다([App Review Guidelines 5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research))
 
