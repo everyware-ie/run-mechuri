@@ -90,7 +90,8 @@ export function buildRecap(input: RecapRun[], year: number, asOf: Date): Recap |
   const activeMonths = monthly.filter(m => m.runs > 0).length;
   const byDistance = argmax(monthly.map(m => m.distanceMeters));
   const byDays = argmax(monthDays.map(d => d.size));
-  const topMonth = activeMonths < 2 ? null : {
+  // 거리가 있는 달이 없으면 "가장 멀리 달린 달"을 정할 수 없어 카드 2를 건너뛴다
+  const topMonth = activeMonths < 2 || monthly[byDistance].distanceMeters === 0 ? null : {
     month: byDistance + 1,
     distanceMeters: monthly[byDistance].distanceMeters,
     ...(byDays !== byDistance && { frequent: { month: byDays + 1, days: monthDays[byDays].size } }),

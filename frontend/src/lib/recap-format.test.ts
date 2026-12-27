@@ -61,14 +61,14 @@ test('story time is h:mm', () => {
 
 describe('share text (PRD: one text for every card, 2026-12-27)', () => {
   test('total and the longest day, then the campaign link', () => {
-    expect(shareText(SAMPLE_RECAP, SAMPLE_RUNS)).toBe(`올해 614 km. 제일 멀리 달린 날은 10월 18일 15.2 km 🏃\n내 리캡 만들기 ${RECAP_STORE_URL}`);
+    expect(shareText(SAMPLE_RECAP, SAMPLE_RUNS)).toBe(`2026년 614 km. 제일 멀리 달린 날은 10월 18일 15.2 km 🏃\n내 리캡 만들기 ${RECAP_STORE_URL}`);
   });
 
   test('without a longest run it uses the total distance, or days when there is no distance', () => {
     const only = { ...SAMPLE_RECAP, featured: { firstId: 'sample-first', longestId: null } };
-    expect(shareText(only, SAMPLE_RUNS).split('\n')[0]).toBe('올해 614 km를 달렸어요 🏃');
+    expect(shareText(only, SAMPLE_RUNS).split('\n')[0]).toBe('2026년 614 km를 달렸어요 🏃');
     const noDistance = { ...only, totals: { ...only.totals, distanceMeters: 0, days: 41 } };
-    expect(shareText(noDistance, SAMPLE_RUNS).split('\n')[0]).toBe('올해 41일을 달렸어요 🏃');
+    expect(shareText(noDistance, SAMPLE_RUNS).split('\n')[0]).toBe('2026년에 41일을 달렸어요 🏃');
   });
 
   test('the link carries the campaign token', () => {

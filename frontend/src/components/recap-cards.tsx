@@ -27,7 +27,7 @@ type Pick = RecapPick;
 /** undefined: 아직 읽는 중, null: 예시라 장식 그림, []: 경로 없음 */
 type Route = { id: string; points: Point[] | null } | undefined;
 
-const PICK_LABEL: Record<Pick, string> = { longest: '올해 가장 멀리', first: '올해 첫 러닝', custom: '직접 고른 날' };
+const PICK_LABEL: Record<Pick, string> = { longest: '2026년 가장 멀리', first: '2026년 첫 러닝', custom: '직접 고른 날' };
 const UNIT_LABEL = { full: 'FULL MARATHON = 42.195 KM', half: 'HALF MARATHON = 21.0975 KM', '5k': '5 KM' } as const;
 
 type Props = {
@@ -35,10 +35,12 @@ type Props = {
   /** 최신순 */
   runs: RecapRun[];
   sample: boolean;
+  /** 리캡을 시작한 계정의 토큰. 공유 창을 연 기록을 이 계정에만 남긴다 */
+  token: string | null;
   onClose: () => void;
 };
 
-export function RecapCards({ recap, runs, sample, onClose }: Props) {
+export function RecapCards({ recap, runs, sample, token, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const contentWidth = width - 48;
@@ -60,18 +62,24 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
   const [showRoute, setShowRoute] = useState(true);
   const chosen = runs.find(r => r.id === pick.id);
 
-  // 고른 기록의 경로. 다른 기록의 것이 남아 있으면 아직 읽는 중이다. 예시는 장식 그림을 쓴다
-  const [loaded, setLoaded] = useState<{ id: string; points: Point[] } | null>(null);
+  // 고른 기록의 경로. 다른 기록의 것이 남아 있으면 아직 읽는 중이다. 예시는 장식 그림을 쓴다.
+  // 읽다 실패한 것(failed)은 경로 없음과 나눠 다시 시도를 둔다
+  const [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ id: string; attempt: number; points: Point[] | 'failed' } | null>(null);
   useEffect(() => {
     if (sample) return;
     let alive = true;
     HealthKitBridge.getRoute(pick.id)
-      .then(track => { if (alive) setLoaded({ id: pick.id, points: track.coordinates }); })
-      .catch(() => { if (alive) setLoaded({ id: pick.id, points: [] }); });
+      .then(track => { if (alive) setLoaded({ id: pick.id, attempt, points: track.coordinates }); })
+      .catch(() => { if (alive) setLoaded({ id: pick.id, attempt, points: 'failed' }); });
     return () => { alive = false; };
-  }, [pick.id, sample]);
-  const route: Route = sample ? { id: pick.id, points: null } : loaded?.id === pick.id ? loaded : undefined;
+  }, [pick.id, sample, attempt]);
+  const current = loaded?.id === pick.id && loaded.attempt === attempt ? loaded : null;
+  const routeFailed = current?.points === 'failed';
+  const route: Route = sample ? { id: pick.id, points: null }
+    : current && current.points !== 'failed' ? { id: current.id, points: current.points } : undefined;
   const loadingRoute = route === undefined;
+  const retryRoute = () => setAttempt(a => a + 1);
   const noRoute = !!route && route.points !== null && route.points.length < 2;
 
   // 카드마다 공유(PRD). 마지막 카드는 '한 장으로 공유'
@@ -79,7 +87,7 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
   const scene: RecapScene = { recap, sample, chosen, pick: pick.kind, single, points: route?.points, noRoute, showRoute };
   const onShare = () => {
     setSharing(true);
-    if (!sample) void recordRecapEvent('SHARE_OPENED', card);
+    if (!sample && token) void recordRecapEvent(token, 'SHARE_OPENED', card);
   };
 
   // 카드 7 다음(N1): 고른 날의 경로가 있으면 경로 꾸미기 안내, 없으면(E3) 기록 선택으로 보낸다.
@@ -87,6 +95,7 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
   const [ended, setEnded] = useState(false);
   const end = () => {
     if (sample) onClose();
+    else if (routeFailed) retryRoute();
     else if (loadingRoute) return;
     else if (!chosen || noRoute) router.push('/record-selection');
     else setEnded(true);
@@ -94,7 +103,12 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
   const next = () => { if (index < cards.length - 1) { setIndex(index + 1); setMonth(null); } else end(); };
   const prev = () => { if (index > 0) { setIndex(index - 1); setMonth(null); } };
 
-  const routeArt = (w: number, h: number) => loadingRoute ? <View style={{ width: w, height: h }} />
+  const routeArt = (w: number, h: number) => routeFailed ? (
+    <Pressable onPress={retryRoute} accessibilityRole="button" style={[styles.routeRetry, { width: w, height: h }]}>
+      <Text style={cardText.sub}>경로를 읽지 못했어요</Text>
+      <Text style={styles.routeRetryText}>다시 시도</Text>
+    </Pressable>
+  ) : loadingRoute ? <View style={{ width: w, height: h }} />
     : noRoute ? <YearCalendar runDays={recap.runDays} />
     : <RecapRouteMark size={w} height={h} points={route?.points ?? undefined} />;
 
@@ -195,12 +209,25 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
         );
       }
       case 'route': {
+        const toggle = !noRoute && (
+          <View style={styles.toggle}>
+            <Text style={styles.toggleText}>경로 그림</Text>
+            <Switch value={showRoute} onValueChange={setShowRoute} trackColor={{ true: Colors.accent }} accessibilityLabel="경로 그림" />
+          </View>
+        );
+        const dayKm = chosen?.distanceMeters ? formatKm(chosen.distanceMeters) : '—';
+        const hidden = (
+          <View style={[styles.centerFill, { alignItems: 'flex-start' }]}>
+            <BigNumber value={dayKm} unit="km" size={96} />
+            <Text style={[cardText.sub, { marginTop: 10 }]}>경로 그림 없이 숫자만 보여 줘요</Text>
+          </View>
+        );
         if (single && chosen) {
-          // E2: 기록이 1건이면 '올해의 첫 러닝' 한 장(FRD §7)
+          // E2: 기록이 1건이면 '올해의 첫 러닝' 한 장(FRD §7). 경로 숨기기는 여기에도 둔다(PRD)
           return (
             <>
-              <Text style={cardText.title}>올해의 첫 러닝</Text>
-              <View style={styles.centerFill}>{routeArt(260, 250)}</View>
+              <Text style={cardText.title}>2026년의 첫 러닝</Text>
+              {showRoute || noRoute ? <View style={styles.centerFill}>{routeArt(260, 250)}</View> : hidden}
               <StatRow>
                 <Stat label="날짜" value={monthDay(chosen.date)} size={24} />
                 <Stat label="거리" value={chosen.distanceMeters ? `${formatKm(chosen.distanceMeters)} km` : '—'} size={24} />
@@ -215,43 +242,30 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
               <SymbolView name="chevron.right" size={12} tintColor={Colors.textMuted} />
             </Pressable>
             <View style={{ flex: 1 }} />
-            {!noRoute && (
-              <View style={styles.toggle}>
-                <Text style={styles.toggleText}>경로 그림</Text>
-                <Switch value={showRoute} onValueChange={setShowRoute} trackColor={{ true: Colors.accent }} accessibilityLabel="경로 그림" />
-              </View>
-            )}
+            {toggle}
           </View>
         );
         if (noRoute) {
           // E3: 경로가 없으면 그 자리에 뛴 날 달력. GPS 접근을 묻지 않는다(PRD)
           return (
             <>
-              <Text style={cardText.title}>올해 {recap.totals.days}일을 달렸어요.</Text>
+              <Text style={cardText.title}>2026년에 {recap.totals.days}일을 달렸어요.</Text>
               <View style={styles.centerFill}>{routeArt(contentWidth, 270)}</View>
               <StatRow>
-                <Stat label="올해 달린 거리" value={`${totalKm} km`} size={24} />
+                <Stat label="2026년 달린 거리" value={`${totalKm} km`} size={24} />
                 <Stat label="실내 러닝" value={`${recap.totals.indoorRuns}회`} size={24} />
               </StatRow>
               {runs.length > 1 && chipRow}
             </>
           );
         }
-        const dayKm = chosen?.distanceMeters ? formatKm(chosen.distanceMeters) : '—';
         const headline = routeHeadline(pick.kind, dayKm);
         return (
           <>
             <Text style={cardText.title}>{chosen ? monthDay(chosen.date) : ''},{'\n'}{headline}</Text>
-            {showRoute ? (
-              <View style={styles.centerFill}>{routeArt(280, 270)}</View>
-            ) : (
-              <View style={[styles.centerFill, { alignItems: 'flex-start' }]}>
-                <BigNumber value={dayKm} unit="km" size={96} />
-                <Text style={[cardText.sub, { marginTop: 10 }]}>경로 그림 없이 숫자만 보여 줘요</Text>
-              </View>
-            )}
+            {showRoute ? <View style={styles.centerFill}>{routeArt(280, 270)}</View> : hidden}
             <StatRow>
-              <Stat label="올해 달린 거리" value={`${totalKm} km`} size={22} />
+              <Stat label="2026년 달린 거리" value={`${totalKm} km`} size={22} />
               <Stat label="이날 달린 거리" value={`${dayKm} km`} size={22} />
             </StatRow>
             {chipRow}
@@ -290,7 +304,7 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
             {/* 카드 5에서 경로 그림을 숨겼으면 여기서도 숨긴다 */}
             <View style={styles.centerFill}>{(showRoute || noRoute) && routeArt(250, 240)}</View>
             <StatRow>
-              <Stat label="올해 달린 거리" value={`${totalKm} km`} size={26} />
+              <Stat label="2026년 달린 거리" value={`${totalKm} km`} size={26} />
               <Stat label="뛴 날" value={`${recap.totals.days}일`} size={26} />
             </StatRow>
           </>
@@ -351,7 +365,7 @@ export function RecapCards({ recap, runs, sample, onClose }: Props) {
             <Pressable key={o.kind} onPress={() => setDraft(o)} accessibilityRole="radio" accessibilityState={{ selected: draft.kind === o.kind }} style={styles.option}>
               <View style={[styles.radio, draft.kind === o.kind && styles.radioOn]} />
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={styles.optionTitle}>{o.kind === 'longest' ? '올해 가장 멀리 달린 날' : '올해 첫 러닝'}</Text>
+                <Text style={styles.optionTitle}>{o.kind === 'longest' ? '2026년 가장 멀리 달린 날' : '2026년 첫 러닝'}</Text>
                 <Text style={styles.optionHint}>{runLabel(o.id)}</Text>
               </View>
             </Pressable>
@@ -413,6 +427,8 @@ const styles = StyleSheet.create({
   changeChip: { height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(237,241,245,0.08)', flexDirection: 'row', alignItems: 'center', gap: 6 },
   changeChipText: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+  routeRetry: { alignItems: 'center', justifyContent: 'center', gap: 8 },
+  routeRetryText: { fontFamily: Fonts.sansBold, fontSize: 15, color: Colors.text, minHeight: 44, textAlignVertical: 'center' },
   toggleText: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },
   badge: {
     width: 180, height: 180, borderRadius: 90, borderWidth: 2, borderColor: Colors.accent,

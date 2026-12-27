@@ -70,7 +70,7 @@ export function metaphorLine(totalMeters: number, m: Recap['distanceMetaphor']):
 
 /** 카드 5 제목의 둘째 줄. 시안은 가장 멀리 달린 날만 있어 나머지는 채운 문구다 */
 export function routeHeadline(kind: RecapPick, dayKm: string): string {
-  return kind === 'longest' ? `올해 가장 멀리 달린 ${dayKm} km.` : kind === 'first' ? `올해 첫 러닝 ${dayKm} km.` : `내가 고른 날 ${dayKm} km.`;
+  return kind === 'longest' ? `2026년 가장 멀리 달린 ${dayKm} km.` : kind === 'first' ? `2026년 첫 러닝 ${dayKm} km.` : `내가 고른 날 ${dayKm} km.`;
 }
 
 export function runnerTitle(type: Recap['runnerType']): string {
@@ -98,8 +98,8 @@ export const RECAP_STORE_URL = 'https://apps.apple.com/app/id6807295594?ct=recap
 export function shareText(recap: Recap, runs: RecapRun[]): string {
   const longest = runs.find(r => r.id === recap.featured.longestId);
   const total = formatKm(recap.totals.distanceMeters);
-  const line = longest?.distanceMeters ? `올해 ${total} km. 제일 멀리 달린 날은 ${monthDay(longest.date)} ${formatKm(longest.distanceMeters)} km 🏃`
-    : recap.totals.distanceMeters > 0 ? `올해 ${total} km를 달렸어요 🏃`
-    : `올해 ${recap.totals.days}일을 달렸어요 🏃`;
+  const line = longest?.distanceMeters ? `2026년 ${total} km. 제일 멀리 달린 날은 ${monthDay(longest.date)} ${formatKm(longest.distanceMeters)} km 🏃`
+    : recap.totals.distanceMeters > 0 ? `2026년 ${total} km를 달렸어요 🏃`
+    : `2026년에 ${recap.totals.days}일을 달렸어요 🏃`;
   return `${line}\n내 리캡 만들기 ${RECAP_STORE_URL}`;
 }

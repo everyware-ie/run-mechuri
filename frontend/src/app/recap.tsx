@@ -11,7 +11,7 @@ import { Colors, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, RECAP_YEAR, type Recap } from '@/lib/recap';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
-import { recordRecapEvent, syncRecapRuns } from '@/lib/recap-sync';
+import { recapToken, recordRecapEvent, syncRecapRuns } from '@/lib/recap-sync';
 
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridgeModule';
@@ -24,7 +24,7 @@ type Phase =
   | { name: 'loading' }
   | { name: 'empty' }
   | { name: 'error' }
-  | { name: 'ready'; recap: Recap; runs: RecapRun[]; sample: boolean };
+  | { name: 'ready'; recap: Recap; runs: RecapRun[]; sample: boolean; token: string | null };
 
 /** 첫 실행의 완성 예시: 예시 러너의 한 장 요약(카드 7). "예시" 표시는 카드 밖에 붙인다 */
 const EXAMPLE: RecapScene = { recap: SAMPLE_RECAP, sample: false, chosen: SAMPLE_RUNS[0], pick: 'longest', single: false, points: null, noRoute: false, showRoute: true };
@@ -40,16 +40,19 @@ export default function RecapScreen() {
     setPhase({ name: 'loading' });
     try {
       // 공통 규칙 §1-3: 아직 응답하지 않은 항목만 묻는다. 거절해도 조회는 하고, 0건이면 E1로 간다
+      const token = await recapToken();
       await HealthKitBridge.requestAuthorization();
       const runs = await HealthKitBridge.getRecapRuns(RECAP_YEAR);
       const recap = buildRecap(runs, RECAP_YEAR, new Date());
       // 브릿지가 최신순으로 준다. 카드 5 직접 고르기 목록도 그 순서다
-      if (recap) {
+      // 읽는 사이 화면을 닫았으면 아무것도 올리지 않는다
+      if (!alive.current) return;
+      if (recap && token) {
         // FRD §8: 만든 때를 남기고 쓴 기록을 뒤에서 올린다. 화면은 기다리지 않는다
-        void recordRecapEvent('CREATED');
-        void syncRecapRuns(runs);
+        void recordRecapEvent(token, 'CREATED');
+        void syncRecapRuns(token, runs);
       }
-      if (alive.current) setPhase(recap ? { name: 'ready', recap, runs, sample: false } : { name: 'empty' });
+      setPhase(recap ? { name: 'ready', recap, runs, sample: false, token } : { name: 'empty' });
     } catch {
       if (alive.current) setPhase({ name: 'error' });
     }
@@ -60,11 +63,13 @@ export default function RecapScreen() {
     void Linking.openSettings().catch(() => setSettingsError('설정을 열지 못했어요. 아이폰 설정 → 앱 → Runary에서 건강 데이터 접근을 확인해 주세요.'));
   };
 
-  const today = new Date();
+  // 1월에 열어도 집계는 12월 31일까지다(FRD §1)
+  const now = new Date();
+  const today = now.getFullYear() > RECAP_YEAR ? new Date(RECAP_YEAR, 11, 31) : now;
   const range = `${RECAP_YEAR}.01.01 ~ ${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
 
   if (phase.name === 'ready') {
-    return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} onClose={goBackOrHome} />;
+    return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} token={phase.token} onClose={goBackOrHome} />;
   }
 
   return (
@@ -86,11 +91,11 @@ export default function RecapScreen() {
           <View style={styles.introText}>
             <Text style={styles.mono}>{RECAP_YEAR} RUNNING RECAP</Text>
             <Text style={styles.title}>{RECAP_YEAR} 러닝 리캡</Text>
-            <Text style={styles.sub}>올해 Apple 건강에 저장된 달리기로 만들어요</Text>
+            <Text style={styles.sub}>2026년 Apple 건강에 저장된 달리기로 만들어요</Text>
           </View>
           <View style={{ flex: 1 }} />
           {/* 건강 기록을 서버에 저장한다는 것을 누르기 전에 알린다(리캡 FRD §8, 2026-12-27 지민) */}
-          <Text style={styles.note}>기록은 리캡을 다시 만들 수 있게 계정에 저장돼요</Text>
+          <Text style={styles.note}>기록은 계정에 저장돼요</Text>
           <PrimaryButton title="내 러닝 리캡 만들기" onPress={() => { void start(); }} />
         </View>
       )}
@@ -99,7 +104,7 @@ export default function RecapScreen() {
         <View style={[styles.body, styles.center, { gap: 28 }]}>
           <RecapRouteMark size={200} drawing />
           <View style={{ alignItems: 'center', gap: 8 }}>
-            <Text style={styles.loadingTitle}>올해 달린 날을 모으고 있어요</Text>
+            <Text style={styles.loadingTitle}>2026년 달린 날을 모으고 있어요</Text>
             <Text style={styles.mono}>{range}</Text>
           </View>
         </View>
@@ -112,11 +117,13 @@ export default function RecapScreen() {
           </Svg>
           {phase.name === 'empty' ? (
             <>
-              <Text style={styles.title}>올해 읽을 수 있는 러닝 기록이 없어요.</Text>
+              <Text style={styles.title}>2026년에 읽을 수 있는 러닝 기록이 없어요.</Text>
               <Text style={styles.sub}>건강 앱에 달리기 기록이 있는지, Runary가 운동 기록을 읽을 수 있게 허용했는지 확인해 주세요.</Text>
               <View style={{ height: 30 }} />
               <SecondaryButton title="건강 앱 접근 설정 확인" onPress={openSettings} />
               {!!settingsError && <Text style={styles.error}>{settingsError}</Text>}
+              {/* 설정에서 권한을 켜고 돌아와 다시 읽는다 */}
+              <SecondaryButton title="다시 불러오기" onPress={() => { void start(); }} />
             </>
           ) : (
             <>
@@ -126,7 +133,7 @@ export default function RecapScreen() {
               <SecondaryButton title="다시 시도" onPress={() => { void start(); }} />
             </>
           )}
-          <Pressable onPress={() => setPhase({ name: 'ready', recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true })} accessibilityRole="button" style={styles.linkBtn}>
+          <Pressable onPress={() => setPhase({ name: 'ready', recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, token: null })} accessibilityRole="button" style={styles.linkBtn}>
             <Text style={styles.link}>예시 리캡 보기</Text>
           </Pressable>
         </View>
