@@ -84,7 +84,7 @@ export function runnerChips(recap: Recap): string[] {
   if (modifier === '꾸준한') chips.push(`${recap.streak.weeks}주 연속`);
   if (modifier === '멀리 가는') chips.push(`한 번에 ${formatKm(recap.longestMeters)} km`);
   if (modifier === '부지런한') chips.push(`${recap.totals.days}일`);
-  if (recap.when && recap.runnerType.period) chips.push(`${recap.when.period} ${recap.when.hour}시대`);
+  if (recap.when && recap.runnerType.period) chips.push(`${recap.when.period} ${recap.when.hour}시`);
   return chips;
 }
 

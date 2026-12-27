@@ -3,16 +3,20 @@ import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
 import { StoryCard, type RecapScene } from '@/components/recap-story';
 import { BottomToast, type ToastContent } from '@/components/toast';
 import { Colors, Fonts } from '@/constants/theme';
 import { loadPhotoLibrary } from '@/hooks/use-save-to-photos';
 import type { CardKey } from '@/lib/recap-format';
 
+import InstagramStoryShare from '../../modules/instagram-story-share/src/InstagramStoryShareModule';
+
 // 시안 S1a 카드 한 장 공유 · 사진. 밖으로 나갈 이미지를 그대로 보여 주고(PRD), 본문과 링크는 따로 복사한다.
+// 버튼은 사진으로 저장과 Instagram 스토리 공유 두 개다(2026-12-28 지민).
 // 영상 공유(S1b)는 1차에서 뺐다(2026-12-27). 공유 창을 연 기록은 서버 단계(FRD §8)에서 붙인다.
 
 const PREVIEW = 204;
@@ -26,6 +30,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
   const file = useRef<Promise<string> | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastContent | null>(null);
+  const [missing, setMissing] = useState(false);
   const toastKey = useRef(0);
   const show = (content: Omit<ToastContent, 'key'>) => setToast({ ...content, key: ++toastKey.current });
 
@@ -66,9 +71,11 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
     }
   });
 
+  // 경로 꾸미기 결과물 공유와 같은 길: 인스타가 없으면 사진 저장을 권한다
   const share = () => run(async () => {
     try {
-      await Share.share({ url: await image() });
+      if (!(await Linking.canOpenURL('instagram-stories://share'))) { setMissing(true); return; }
+      await InstagramStoryShare.shareImageToStory(await image());
     } catch {
       show({ title: '공유하지 못했어요', icon: 'alert', actionLabel: '다시 시도', onAction: () => { void share(); } });
     }
@@ -113,7 +120,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
               <Text style={styles.secondaryText}>사진으로 저장</Text>
             </Pressable>
             <Pressable onPress={() => { void share(); }} disabled={busy} accessibilityRole="button" style={[styles.primary, busy && styles.off]}>
-              <Text style={styles.primaryText}>공유하기</Text>
+              <Text style={styles.primaryText}>Instagram 공유</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -122,6 +129,9 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
         <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <StoryCard ref={captureRef} scene={scene} card={card} index={index} total={total} width={CAPTURE} />
         </View>
+
+        <InstagramMissingSheet visible={missing} description="대신 사진을 기기에 저장해서 나중에 올려주세요." primaryLabel="사진 저장"
+          onPrimary={() => { setMissing(false); void save(); }} onClose={() => setMissing(false)} />
 
         <BottomToast toast={toast} onHide={key => setToast(now => (now?.key === key ? null : now))} bottomOffset={90} />
       </View>
