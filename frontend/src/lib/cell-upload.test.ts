@@ -75,6 +75,11 @@ test('사진을 보내다 끊기거나 취소하면 칸을 건드리지 않는�
   expect(mockApi.fillCell).not.toHaveBeenCalled();
 });
 
+test('먼저 보낸 사진이 그새 지워졌으면 연결 문제처럼 다시 올리게 한다', async () => {
+  mockApi.fillCell.mockRejectedValueOnce(new DrawingError('INVALID_PHOTO', 400));
+  await expect(uploadCell({ id: 'b', body: own, photo: 'file:///a.jpg' })).rejects.toMatchObject({ code: 'NETWORK', status: 0 });
+});
+
 test('올려 둔 사진이 그사이 없어졌으면 사진 없는 칸을 만들지 않고 다시 고르게 한다', async () => {
   mockApi.getBoard.mockResolvedValue(board(cell()));
   await expect(uploadCell({ id: 'b', body: own, photo: null })).rejects.toMatchObject({ code: 'PHOTO_GONE', status: 400 });

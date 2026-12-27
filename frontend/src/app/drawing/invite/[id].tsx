@@ -1,9 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
+import { Loading } from '@/components/loading';
 import { INVITE_SAMPLE, RUN_SAMPLE, SampleArt } from '@/components/runaries-art';
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton } from '@/components/sheet';
@@ -26,6 +27,8 @@ export default function InviteScreen() {
   const today = useToday();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState('');
+  /** 지워졌거나 잘못된 링크다. 다시 불러와도 같다 */
+  const [gone, setGone] = useState(false);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [artHeight, setArtHeight] = useState(0);
@@ -80,7 +83,7 @@ export default function InviteScreen() {
       resume.current = false;
       setBusy(false);
       if (p.member || (!p.closed && !p.full)) await enter(p);
-    })().catch((e) => { if (alive) { setBusy(false); setError(errorText(e)); } });
+    })().catch((e) => { if (alive) { setBusy(false); setError(errorText(e)); setGone(e instanceof DrawingError && e.code === 'NO_BOARD'); } });
     return () => { alive = false; };
   }, [id, enter]);
   useFocusEffect(load);
@@ -106,9 +109,9 @@ export default function InviteScreen() {
           {error ? (
             <>
               <Text style={styles.sub}>{error}</Text>
-              <View style={styles.wide}><BigButton title="다시 시도" tone="gray" onPress={() => { load(); }} /></View>
+              <View style={styles.wide}><BigButton title={gone ? '닫기' : '다시 시도'} tone="gray" onPress={() => { if (gone) later(); else load(); }} /></View>
             </>
-          ) : <ActivityIndicator color={Colors.text} accessibilityLabel="초대 불러오는 중" />}
+          ) : <Loading label="초대 불러오는 중" />}
         </View>
       ) : shut ? (
         <View style={styles.center}>
@@ -120,7 +123,7 @@ export default function InviteScreen() {
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.title}>{preview.inviter ? `${preview.inviter}님이 러너리즈에\n초대했어요` : '러너리즈 초대가 왔어요'}</Text>
+          <Text lineBreakStrategyIOS="hangul-word" style={styles.title}>{preview.inviter ? `${preview.inviter}님이 러너리즈에\n초대했어요` : '러너리즈 초대가 왔어요'}</Text>
           <Text style={styles.sub}>
             <Text style={styles.name}>{boardName(preview, today)}</Text>{periodBeside(preview, today)}
             {'\n'}{inviteStatus(preview, today)}

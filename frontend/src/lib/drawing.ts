@@ -129,9 +129,10 @@ export class DrawingError extends Error {
   }
 }
 
+export const CLOSED_TEXT = '끝난 러너리즈라 더 올릴 수 없어요';
 // FRD §14 안 될 때
 const ERROR_TEXT: Record<string, string> = {
-  CLOSED: '끝난 러너리즈라 더 올릴 수 없어요',
+  CLOSED: CLOSED_TEXT,
   FULL: '자리가 모두 찼어요. 최대 10명까지예요',
   SLOT_TAKEN: '친구와 동시에 올렸어요. 한 번 더 눌러 주세요',
   ALREADY_HAS_CELL: '이미 올렸어요',

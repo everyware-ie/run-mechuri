@@ -46,6 +46,8 @@ export async function uploadCell({ id, body, photo, signal, onProgress, onSaving
   try {
     return await put(id, before?.slot ?? 0, request);
   } catch (e) {
+    // 먼저 올린 사진이 그새 지워졌다. 취소한 사진이 늦게 도착하면 그렇다. 기기에 사진이 있어서 다시 올리면 된다
+    if (photo && e instanceof DrawingError && e.code === 'INVALID_PHOTO') throw new DrawingError('NETWORK', 0);
     if (e instanceof DrawingError && e.status >= 400 && e.status < 500) throw e;
     // 응답을 받지 못했다. 서버에는 저장됐을 수 있어서 한 번 확인한다
     const now = await getBoard(id).catch(() => null);

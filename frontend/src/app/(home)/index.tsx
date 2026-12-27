@@ -23,7 +23,7 @@ import { listResults, type SavedResult } from '@/lib/results-store';
 import { isSampleRun } from '@/lib/sample-run';
 import { useCreationFlow } from '@/state/creation-flow';
 import { useMyBoards } from '@/hooks/use-my-boards';
-import { accountEnabled, checkSession, getSavedToken, isLoggedIn } from '@/lib/account';
+import { accountEnabled, checkSession, getSavedToken, isLoggedIn, onSessionLost } from '@/lib/account';
 import { startBackup } from '@/lib/backup';
 import { onBoardChange, tellBoardChange } from '@/lib/board-changes';
 import { inviteIdFromText, renameBoard, type BoardView } from '@/lib/drawing';
@@ -110,6 +110,8 @@ export default function HomeScreen() {
       cancelled = true;
     };
   }, [checkedConnection]));
+  // 먼저 열어 둔 뒤에 서버가 로그인을 거절했다. 다시 확인해 로그인 화면으로 간다
+  useEffect(() => onSessionLost(() => setCheckedConnection(false)), []);
 
   useFocusEffect(
     useCallback(() => {
@@ -266,7 +268,8 @@ export default function HomeScreen() {
   const renderRow = ({ item: row }: { item: Row }) => {
     switch (row.type) {
       case 'tabs':
-        if (!resultsRead) return <View />;
+        // 지난 러너리즈를 아직 받지 못했으면 없다고 말하지 않는다
+        if (!resultsRead || savedToken === undefined || (items.length === 0 && loggedIn && !page)) return <View />;
         return items.length === 0 && !showTabs ? <View style={styles.empty}>
           <Text style={styles.emptyTitle}>아직 만든 결과물이 없어요</Text>
           <Text style={styles.emptySub}>러닝 기록을 가져오거나 샘플로 먼저 만들어 보세요.</Text>

@@ -11,7 +11,7 @@ import { koreaToday, addDays } from './runaries';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, canDismiss: () => true, dismissAll: jest.fn() };
 let mockParams: Record<string, string> = { id: 'b1' };
 jest.mock('expo-router', () => ({
-  get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
+  get router() { return mockRouter; }, useIsFocused: () => true, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
   useFocusEffect: (callback: () => void | (() => void)) => {
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(callback, [callback]);

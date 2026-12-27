@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BoardPoster, posterHeight } from '@/components/board-poster';
 import { ExportFormatToggle } from '@/components/export-format-toggle';
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
+import { Loading } from '@/components/loading';
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton } from '@/components/sheet';
 import { BottomToast, type ToastContent } from '@/components/toast';
@@ -160,7 +161,7 @@ export default function DrawingResultScreen() {
       <View style={styles.area} onLayout={(e) => { const { width: w, height: h } = e.nativeEvent.layout; setArea({ width: w, height: h }); }}>
         {!board ? (
           error ? <><Text style={styles.sub}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
-            : <ActivityIndicator color={Colors.text} accessibilityLabel="러너리즈 불러오는 중" />
+            : <Loading label="러너리즈 불러오는 중" />
         ) : width > 0 && (
           <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEnabled={posters.length > 1 && !busy}
             scrollEventThrottle={32} onScroll={(e) => setPage(e.nativeEvent.contentOffset.x > width / 2 ? 1 : 0)}

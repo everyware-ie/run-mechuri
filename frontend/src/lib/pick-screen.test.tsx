@@ -7,7 +7,7 @@ import PickScreen from '../app/drawing/pick';
 // FRD: group-drawing §5 칸 채우기, §7 다시 꾸미기
 const mockRouter = { dismissTo: jest.fn(), push: jest.fn() };
 let mockParams: { id: string; run?: string } = { id: 'b1' };
-jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null }, useFocusEffect: jest.fn() }));
+jest.mock('expo-router', () => ({ get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null }, useFocusEffect: jest.fn(), useIsFocused: () => true }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 const mockPick = jest.fn();
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: () => mockPick() }));
@@ -44,6 +44,7 @@ const mine = {
   routeStyle: 'neon', photoUrl: '/boards/b1/cells/2/photo?v=1', record: { startedAt: 20, distanceMeters: 3000, durationSeconds: 900, points: mockPoints },
 };
 const board = (cells: unknown[] = []) => ({ id: 'b1', startDate: '2026-12-20', endDate: '2026-12-26', cells });
+const now = jest.spyOn(Date, 'now');
 let renderer: ReactTestRenderer;
 const open = async () => { await act(async () => { renderer = create(<PickScreen />); }); };
 const props = (type: unknown) => renderer.root.findByType(type as never).props;
@@ -56,6 +57,7 @@ const press = async (label: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks(); mockParams = { id: 'b1' };
+  now.mockReturnValue(Date.parse('2026-12-26T03:00:00Z'));
   mockState = { board: board(), runs: [run('a', 30), run('b', 20)] };
   mockUpload.mockResolvedValue({ id: 'b1', done: true });
   mockPick.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///big.heic', width: 4000, height: 3000 }] });
@@ -142,7 +144,8 @@ it('칸을 바꾸기 시작하면 취소할 수 없다', async () => {
   await press('올리기');
   const cancel = () => renderer.root.findAll((n) => n.props.title === '올리기 취소')[0].props.disabled;
   expect(cancel()).toBeFalsy();
-  await act(async () => { mockUpload.mock.calls[0][0].onSaving(); });
+  // 사진을 올린 비율은 다 보낸 뒤에 늦게 오기도 한다
+  await act(async () => { mockUpload.mock.calls[0][0].onSaving(); mockUpload.mock.calls[0][0].onProgress(1); });
   expect(cancel()).toBe(true);
 });
 
@@ -161,6 +164,16 @@ it('올려 둔 사진이 없어졌으면 이유를 알리고 사진을 다시 �
   await press('올리기');
   expect(texts()).toContain('전에 올린 사진이 없어요. 사진을 다시 골라 주세요');
   expect(props(BackgroundRow).photo).toBeNull();
+});
+
+it('꾸미는 사이 자정이 지나 끝났으면 수정 가능하다고 하지 않는다', async () => {
+  now.mockReturnValue(Date.parse('2026-12-26T14:59:00Z'));
+  await open();
+  expect(texts()).toContain('오늘 밤 12시까지 수정 가능');
+  await act(async () => renderer.unmount());
+  now.mockReturnValue(Date.parse('2026-12-26T15:01:00Z'));
+  await open();
+  expect(texts()).toContain('끝난 러너리즈라 더 올릴 수 없어요');
 });
 
 it('이름을 비우면 올리지 않고 알린다', async () => {

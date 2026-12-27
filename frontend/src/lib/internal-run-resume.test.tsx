@@ -5,7 +5,7 @@ import InternalRunScreen from '../app/(home)/internal-run';
 import { RunAction } from '@/components/run-tracking-ui';
 import { Tracking, type TrackingState } from '../../modules/run-tracking/src/RunTracking';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Redirect: () => null,
+jest.mock('expo-router', () => ({ router: { push: jest.fn() }, Redirect: () => null, useIsFocused: () => true,
   useFocusEffect: (callback: () => void | (() => void)) => {
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(callback, [callback]);

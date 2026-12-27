@@ -2,13 +2,14 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { CellPhoto } from '@/components/cell-background';
 import { CellEditor, type Typing } from '@/components/cell-editor';
 import { BackgroundRow, FIRST_BACKGROUND, PresetRow, RunRow, StatRow } from '@/components/cell-options';
+import { Loading } from '@/components/loading';
 import { NoRuns } from '@/components/no-runs';
 import { ScreenHeader } from '@/components/screen-header';
 import { BigButton, CenterDialog, DialogText } from '@/components/sheet';
@@ -19,7 +20,7 @@ import { apiBase, fetchMe, getSavedToken } from '@/lib/account';
 import { uploadCell } from '@/lib/cell-upload';
 import { saveCachedBoard } from '@/lib/drawing-cache';
 import {
-  DEFAULT_STAT, DrawingError, MAX_CAPTION, MAX_NAME, PHOTO_BACKGROUND, errorText, myCell, presetOf, type BoardView, type CellPreset, type CellView,
+  CLOSED_TEXT, DEFAULT_STAT, DrawingError, MAX_CAPTION, MAX_NAME, PHOTO_BACKGROUND, errorText, myCell, presetOf, type BoardView, type CellPreset, type CellView,
 } from '@/lib/drawing';
 import { quailUnlocked } from '@/lib/quail-discovery';
 import { untilText } from '@/lib/runaries';
@@ -62,7 +63,7 @@ export default function PickScreen() {
         <ScreenHeader title={title} />
         <View style={styles.center}>
           {error ? <><Text style={styles.note}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => void reload()} /></>
-            : <ActivityIndicator color={Colors.text} />}
+            : <Loading label="러닝 불러오는 중" />}
         </View>
       </View>
     );
@@ -151,7 +152,7 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
     setUpload({ ratio: null });
     try {
       const done = await uploadCell({
-        id: board.id, photo: file, signal: abort.signal, onProgress: (ratio) => setUpload((u) => u && { ratio }),
+        id: board.id, photo: file, signal: abort.signal, onProgress: (ratio) => setUpload((u) => u && { ...u, ratio }),
         onSaving: () => setUpload((u) => u && { ...u, saving: true }),
         body: {
           name, caption: form.caption.trim(), background: form.background, ...(own ? { cropX: form.crop.x, cropY: form.crop.y } : {}),
@@ -211,6 +212,8 @@ function Decorate({ board, runs, firstRun, title, today }: { board: BoardView; r
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           {notice ? <Text accessibilityRole="alert" style={[styles.note, { color: Colors.accent }]}>{notice}</Text>
             : <Text style={styles.note}>{busy ? '다 올릴 때까지 닫지 말아 주세요'
+              // 꾸미는 사이 자정이 지났다
+              : board.endDate < today ? CLOSED_TEXT
               : form.background === PHOTO_BACKGROUND ? '사진은 Runary 서버에 저장되고 함께하는 친구에게 보여요'
               : `${untilText(board.endDate, today)} 수정 가능`}</Text>}
           {upload ? (

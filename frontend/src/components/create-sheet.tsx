@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
+import { useToday } from '@/hooks/use-on-show';
 import { SLOW_AFTER_MS, createBoard, errorText, startAgain, type BoardView } from '@/lib/drawing';
 import { shareInvite } from '@/lib/invite-share';
 import {
-  MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, koreaToday, nameList, quickOf, thisMonth, thisWeek, withStart, type Period,
+  MAX_BOARD_NAME, dayText, defaultName, earliestEnd, inviteMessage, nameList, periodOn, quickOf, thisMonth, thisWeek, withStart, type Period,
 } from '@/lib/runaries';
 import { CALENDAR_WIDTH, PeriodCalendar, type PeriodSide } from './period-calendar';
 import { BigButton, BottomSheet } from './sheet';
@@ -32,8 +33,11 @@ export function CreateSheet({ visible, ...props }: Props & { visible: boolean })
 const SIDES: PeriodSide[] = ['startDate', 'endDate'];
 
 function Sheet({ onClose, onCreated, again }: Props) {
-  const [today] = useState(() => koreaToday());
+  const today = useToday();
+  const [shown, setShown] = useState(today);
   const [period, setPeriod] = useState<Period>(() => thisWeek(today));
+  // 열어 둔 채 날이 바뀌면 끝난 기간으로 만들게 되므로 새 날짜로 옮긴다
+  if (shown !== today) { setShown(today); setPeriod(periodOn(period, shown, today)); }
   const [name, setName] = useState(again?.name ?? '');
   const [naming, setNaming] = useState(false);
   const [side, setSide] = useState<PeriodSide | null>(null);
@@ -102,15 +106,15 @@ function Sheet({ onClose, onCreated, again }: Props) {
           </View>
         </View>
       )}>
-      <Text style={styles.title}>{again ? '한 번 더 함께할까요?' : '누구와 함께할까요?'}</Text>
+      <Text lineBreakStrategyIOS="hangul-word" style={styles.title}>{again ? '한 번 더 함께할까요?' : '누구와 함께할까요?'}</Text>
       {again && (
         <View style={styles.row}>
-          <Text style={styles.label}>친구</Text>
+          <Text maxFontSizeMultiplier={1.2} style={styles.label}>친구</Text>
           <Text numberOfLines={1} style={styles.friends}>{nameList(again.friends)}</Text>
         </View>
       )}
       <View style={styles.row}>
-        <Text style={styles.label}>이름</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.label}>이름</Text>
         {naming ? (
           <TextInput value={name} onChangeText={setName} maxLength={MAX_BOARD_NAME} autoFocus returnKeyType="done"
             onBlur={() => setNaming(false)} onSubmitEditing={() => setNaming(false)} maxFontSizeMultiplier={1.2}
@@ -122,7 +126,7 @@ function Sheet({ onClose, onCreated, again }: Props) {
         )}
       </View>
       <View style={styles.row} onLayout={(e) => setPeriodTop(e.nativeEvent.layout.y)}>
-        <Text style={styles.label}>기간</Text>
+        <Text maxFontSizeMultiplier={1.2} style={styles.label}>기간</Text>
         <View style={styles.periodRight}>
           <Chip title="이번 주" on={quick === 'week'} onPress={() => setQuick(thisWeek(today))} />
           <Chip title="이번 달" on={quick === 'month'} onPress={() => setQuick(thisMonth(today))} />
@@ -155,11 +159,11 @@ function Chip({ title, on, onPress }: { title: string; on: boolean; onPress: () 
 function DateCells({ period, side, onPress }: { period: Period; side: PeriodSide | null; onPress: (side: PeriodSide) => void }) {
   return SIDES.map((s, i) => (
     <View key={s} style={styles.dateItem}>
-      {i === 1 && <Text style={styles.tilde}>~</Text>}
+      {i === 1 && <Text maxFontSizeMultiplier={1.2} style={styles.tilde}>~</Text>}
       <Pressable onPress={() => onPress(s)} accessibilityRole="button" accessibilityState={{ expanded: side === s }} hitSlop={{ top: 9, bottom: 9 }}
         accessibilityLabel={`${s === 'startDate' ? '시작하는' : '끝나는'} 날 ${dayText(period[s])}`}
         style={[styles.date, side === s && styles.dateOn]}>
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={[styles.dateText, side === s && { color: '#FF8A65' }]}>{dayText(period[s])}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={[styles.dateText, side === s && { color: '#FF8A65' }]}>{dayText(period[s])}</Text>
       </Pressable>
     </View>
   ));

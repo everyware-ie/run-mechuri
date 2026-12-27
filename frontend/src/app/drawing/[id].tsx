@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoardCell, HIDDEN_HEIGHT, Seat, cellHeight } from '@/components/board-cell';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
 import { InviteSheet } from '@/components/invite-sheet';
+import { Loading } from '@/components/loading';
 import { PushAskSheet } from '@/components/push-ask-sheet';
 import { RenameDialog } from '@/components/rename-dialog';
 import { HeaderMore, ScreenHeader } from '@/components/screen-header';
@@ -110,7 +111,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
         <ScreenHeader />
         <View style={styles.center}>
           {error ? <><Text style={styles.sub}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
-            : <ActivityIndicator color={Colors.text} accessibilityLabel="러너리즈 불러오는 중" />}
+            : <Loading label="러너리즈 불러오는 중" />}
         </View>
       </View>
     );
@@ -167,7 +168,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
         onContentSizeChange={() => look({})}>
         <View style={styles.top}>
           <View style={{ flex: 1 }}>
-            <Text numberOfLines={2} accessibilityRole="header" style={styles.title}>{boardName(board, today)}</Text>
+            <Text lineBreakStrategyIOS="hangul-word" numberOfLines={2} accessibilityRole="header" style={styles.title}>{boardName(board, today)}</Text>
             <Text style={styles.sub}>{boardStatus(board, today)}</Text>
           </View>
           {invite && (

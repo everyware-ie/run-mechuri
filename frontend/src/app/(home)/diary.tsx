@@ -266,7 +266,8 @@ export default function DiaryScreen() {
       </View>
     </ScrollView>
 
-    <Modal visible={draft !== null} transparent animationType="slide" onRequestClose={closeMarkerSheet} onDismiss={onSheetDismissed}>
+    {/* 창을 연 채 초대 링크로 다른 화면이 열리면 그 화면을 가리지 않게 감춘다 */}
+    <Modal visible={draft !== null && isFocused} transparent animationType="slide" onRequestClose={closeMarkerSheet} onDismiss={onSheetDismissed}>
       <Pressable style={styles.backdrop} onPress={closeMarkerSheet} accessibilityLabel="닫기" />
       <View style={styles.sheet}>
         <View style={styles.handle} />
@@ -300,7 +301,7 @@ export default function DiaryScreen() {
       <BottomToast toast={quail.toast} onHide={quail.hide} bottomOffset={DONE_HEIGHT} />
     </Modal>
 
-    <Modal visible={picked !== null} transparent animationType="slide" onRequestClose={closeRunSheet} onDismiss={onSheetDismissed}>
+    <Modal visible={picked !== null && isFocused} transparent animationType="slide" onRequestClose={closeRunSheet} onDismiss={onSheetDismissed}>
       <Pressable style={styles.backdrop} onPress={closeRunSheet} accessibilityLabel="닫기" />
       <View style={styles.sheet}>
         <View style={styles.handle} />

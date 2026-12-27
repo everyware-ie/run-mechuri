@@ -6,6 +6,8 @@ import { CreateSheet } from './create-sheet';
 
 // FRD: group-drawing §2 만들기, §8 같은 친구들과 한 번 더
 jest.mock('expo-clipboard', () => ({ setStringAsync: async () => true }));
+let mockToday = '2026-12-26';
+jest.mock('@/hooks/use-on-show', () => ({ useToday: () => mockToday }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('./sheet', () => ({ BottomSheet: ({ children }: { children: unknown }) => children, BigButton: () => null }));
 jest.mock('./period-calendar', () => ({ PeriodCalendar: () => null, CALENDAR_WIDTH: 300 }));
@@ -26,7 +28,7 @@ const press = (title: string) => act(async () => { renderer.root.findAllByType(B
 const tapOutside = () => act(async () => { renderer.root.findByType(BottomSheet).props.onClose(); });
 const texts = () => renderer.root.findAllByType(Text).map((n) => [n.props.children].flat().join(''));
 
-beforeEach(() => { jest.clearAllMocks(); jest.useFakeTimers(); });
+beforeEach(() => { mockToday = '2026-12-26'; jest.clearAllMocks(); jest.useFakeTimers(); });
 afterEach(async () => { await act(async () => renderer.unmount()); jest.useRealTimers(); });
 
 it('만드는 중에는 창 밖을 눌러도 닫히지 않고, 오래 걸리면 기다려 달라고 알린다', async () => {
@@ -43,6 +45,17 @@ it('만드는 중에는 창 밖을 눌러도 닫히지 않고, 오래 걸리면 
   await act(async () => { answer(made); });
   expect(onCreated).toHaveBeenCalledWith(made, 'copied');
   expect(mockApi.createBoard).toHaveBeenCalledTimes(1);
+});
+
+it('열어 둔 채 날이 바뀌면 새 주로 만든다', async () => {
+  mockApi.createBoard.mockResolvedValue({ id: 'n', name: null, startDate: '2026-12-27', endDate: '2027-01-02' });
+  await open();
+  expect(texts()).toEqual(expect.arrayContaining(['12월 20일', '12월 26일']));
+  mockToday = '2026-12-27';
+  await act(async () => { renderer.update(<CreateSheet visible onClose={onClose} onCreated={onCreated} />); });
+  expect(texts()).toEqual(expect.arrayContaining(['12월 27일', '1월 2일']));
+  await press('카카오톡으로 초대');
+  expect(mockApi.createBoard).toHaveBeenCalledWith({ name: '', startDate: '2026-12-27', endDate: '2027-01-02' });
 });
 
 it('실패하면 이유를 보이고 다시 닫을 수 있다', async () => {

@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RunFace } from '@/components/board-cell';
 import { CheerBubbles, CheerButtons } from '@/components/cheers';
+import { Loading } from '@/components/loading';
 import { HeaderMore, ScreenHeader } from '@/components/screen-header';
 import { BigButton, BottomSheet, CenterDialog, DialogText, MenuRow } from '@/components/sheet';
 import { BottomToast, type ToastContent } from '@/components/toast';
@@ -64,7 +65,7 @@ export default function RunScreen() {
         <View style={styles.center}>
           {board ? <Text style={styles.note}>지금은 볼 수 없는 러닝이에요</Text>
             : error ? <><Text style={styles.note}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
-            : <ActivityIndicator color={Colors.text} accessibilityLabel="러닝 불러오는 중" />}
+            : <Loading label="러닝 불러오는 중" />}
         </View>
       </View>
     );

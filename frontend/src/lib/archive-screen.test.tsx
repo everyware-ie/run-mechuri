@@ -9,7 +9,7 @@ import type { BoardSummary } from './runaries';
 // FRD: group-drawing §1 진입 (보관함 카드, 목록, 삭제와 되돌리기)
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 jest.mock('expo-router', () => ({
-  get router() { return mockRouter; },
+  get router() { return mockRouter; }, useIsFocused: () => true,
   useFocusEffect: (callback: () => void | (() => void)) => {
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(callback, [callback]);
@@ -40,7 +40,8 @@ jest.mock('@/state/home-tabs', () => ({ TAB_BAR_HEIGHT: 58, useHomeTabs: () => (
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ trackingEnabled: true }));
 let mockLoggedIn = true;
 let mockCheck = async () => true;
-jest.mock('@/lib/account', () => ({ accountEnabled: true, checkSession: () => mockCheck(), getSavedToken: async () => 'tok', isLoggedIn: () => mockLoggedIn }));
+let mockLost = () => {};
+jest.mock('@/lib/account', () => ({ accountEnabled: true, checkSession: () => mockCheck(), getSavedToken: async () => 'tok', isLoggedIn: () => mockLoggedIn, onSessionLost: (tell: () => void) => { mockLost = tell; return () => {}; } }));
 let mockInvite: { id: string } | null = null;
 jest.mock('@/lib/pending-invite', () => ({ getPendingInvite: async () => mockInvite }));
 let mockVideos: { id: string; runDate: string }[] = [];
@@ -99,6 +100,28 @@ it('방금 로그인하고 온 홈은 시작 화면을 다시 보이지 않는�
   act(() => { renderer = create(<HomeScreen />); });
   expect(renderer.root.findAllByType(StartupLoading)).toHaveLength(1);
   await act(async () => {});
+});
+
+it('지난 러너리즈를 받기 전에는 결과물이 없다고 하지 않는다', async () => {
+  const says = () => renderer.root.findAllByType(Text).some((n) => n.props.children === '아직 만든 결과물이 없어요');
+  mockVideos = [];
+  mockMine.page = null;
+  await open();
+  expect(says()).toBe(false);
+  await act(async () => renderer.unmount());
+  mockMine.page = { ongoing: [], ended: [], next: null };
+  await open();
+  expect(says()).toBe(true);
+});
+
+it('먼저 연 뒤에 서버가 로그인을 거절하면 로그인 화면으로 간다', async () => {
+  const { router } = jest.requireMock('expo-router');
+  await open();
+  expect(router.replace).not.toHaveBeenCalled();
+  mockLoggedIn = false;
+  mockCheck = async () => false;
+  await act(async () => { mockLost(); });
+  expect(router.replace).toHaveBeenCalledWith('/account/login');
 });
 
 it('앱을 새로 켜고 로그인을 확인하는 동안 읽은 것으로 소개를 보이지 않는다', async () => {

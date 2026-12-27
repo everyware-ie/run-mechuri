@@ -10,7 +10,7 @@ import type { BoardView, CellView, Cheer } from './drawing';
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 let mockParams: { id: string; slot: string; cell?: string } = { id: 'b1', slot: '1' };
 jest.mock('expo-router', () => ({
-  get router() { return mockRouter; }, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
+  get router() { return mockRouter; }, useIsFocused: () => true, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
   useFocusEffect: (callback: () => void | (() => void)) => {
     const React = jest.requireActual<typeof import('react')>('react');
     React.useEffect(callback, [callback]);

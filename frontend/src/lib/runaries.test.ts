@@ -1,6 +1,6 @@
 import {
   addMonths, agoText, archiveItems, archiveRows, boardStatus, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
-  koreaToday, leftText, mergeFirstPage, nameList, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
+  koreaToday, leftText, mergeFirstPage, nameList, periodOn, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
   type BoardSummary,
 } from './runaries';
 import type { SavedResult } from './results-store';
@@ -39,6 +39,12 @@ describe('기간 (FRD §2)', () => {
     expect(withStart(week, '2027-01-20')).toEqual({ startDate: '2027-01-20', endDate: '2027-01-26' });
     expect(withStart(week, '2026-10-01')).toEqual({ startDate: '2026-10-01', endDate: '2026-12-26' });
     expect(withStart(week, '2026-12-26')).toEqual({ startDate: '2026-12-26', endDate: '2026-12-26' });
+  });
+  it('만들기 창을 열어 둔 채 날이 바뀌면 이번 주와 이번 달은 새 것이 되고, 고른 날은 끝난 것만 바뀐다', () => {
+    expect(periodOn(thisWeek(TODAY), TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-27', endDate: '2027-01-02' });
+    expect(periodOn(thisMonth(TODAY), TODAY, '2027-01-01')).toEqual({ startDate: '2027-01-01', endDate: '2027-01-31' });
+    expect(periodOn({ startDate: '2026-12-10', endDate: TODAY }, TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-10', endDate: '2026-12-27' });
+    expect(periodOn({ startDate: '2026-12-10', endDate: '2027-01-05' }, TODAY, '2026-12-27')).toEqual({ startDate: '2026-12-10', endDate: '2027-01-05' });
   });
   it('끝나는 날은 오늘과 시작하는 날 가운데 늦은 날부터다', () => {
     expect(earliestEnd({ startDate: '2026-12-01', endDate: '2026-12-31' }, TODAY)).toBe(TODAY);
