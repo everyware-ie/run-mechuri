@@ -56,6 +56,7 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
     : scene.noRoute ? <YearCalendar runDays={recap.runDays} cell={4 * s} gap={2 * s} />
     : <RecapRouteMark size={w * s} height={h * s} glow={10} points={scene.points ?? undefined} />;
   const dayKm = scene.chosen?.distanceMeters ? formatKm(scene.chosen.distanceMeters) : '—';
+  const hiddenKm = <Text style={[styles.big, t(64, { lineHeight: 64 * s, letterSpacing: -2.5 * s })]}>{dayKm}<Text style={[styles.unit, t(18)]}> km</Text></Text>;
 
   let body: React.ReactNode;
   let foot: React.ReactNode = null;
@@ -66,6 +67,8 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
           {title(`${recap.totals.days}일 동안\n${km} km를 달렸어요.`)}
           <View style={styles.middle}>
             <Text style={[styles.big, t(60, { lineHeight: 60 * s, letterSpacing: -2.5 * s })]}>{km}<Text style={[styles.unit, t(18)]}> km</Text></Text>
+            {/* FRD §2: 거리가 빠진 기록이 있으면 집계한 건수를 남긴다 */}
+            {recap.totals.runsWithDistance < recap.totals.runs && <Text style={[styles.line, t(11, { marginTop: 8 * s })]}>거리는 {recap.totals.runsWithDistance}회 기준</Text>}
             <Text style={[styles.line, t(12, { marginTop: 14 * s })]}>{streakLine(recap.streak)}</Text>
             <View style={{ marginTop: 18 * s }}>
               <Bars values={recap.monthly.map(m => m.distanceMeters)} labels={recap.monthly.map(() => null)} width={inner} height={80 * s}
@@ -130,21 +133,21 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
     }
     case 'route':
       if (scene.single) {
-        body = <>{title('올해의 첫 러닝')}<View style={[styles.middle, styles.center]}>{art(220, 212)}</View></>;
+        body = <>{title('2026년의 첫 러닝')}<View style={[styles.middle, styles.center]}>{scene.showRoute || scene.noRoute ? art(220, 212) : hiddenKm}</View></>;
         foot = stats(<>{stat('날짜', scene.chosen ? monthDay(scene.chosen.date) : '')}{stat('거리', `${dayKm} km`)}</>);
       } else if (scene.noRoute) {
-        body = <>{title(`올해 ${recap.totals.days}일을 달렸어요.`)}<View style={[styles.middle, styles.center]}>{art(220, 212)}</View></>;
-        foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('실내 러닝', `${recap.totals.indoorRuns}회`)}</>);
+        body = <>{title(`2026년에 ${recap.totals.days}일을 달렸어요.`)}<View style={[styles.middle, styles.center]}>{art(220, 212)}</View></>;
+        foot = stats(<>{stat('2026년 달린 거리', `${km} km`)}{stat('실내 러닝', `${recap.totals.indoorRuns}회`)}</>);
       } else {
         body = (
           <>
             {title(`${scene.chosen ? monthDay(scene.chosen.date) : ''},\n${routeHeadline(scene.pick, dayKm)}`)}
             <View style={[styles.middle, styles.center]}>
-              {scene.showRoute ? art(220, 212) : <Text style={[styles.big, t(64, { lineHeight: 64 * s, letterSpacing: -2.5 * s })]}>{dayKm}<Text style={[styles.unit, t(18)]}> km</Text></Text>}
+              {scene.showRoute ? art(220, 212) : hiddenKm}
             </View>
           </>
         );
-        foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('이날 달린 거리', `${dayKm} km`)}</>);
+        foot = stats(<>{stat('2026년 달린 거리', `${km} km`)}{stat('이날 달린 거리', `${dayKm} km`)}</>);
       }
       break;
     case 'type': {
@@ -178,7 +181,7 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
           </View>
         </>
       );
-      foot = stats(<>{stat('올해 달린 거리', `${km} km`)}{stat('뛴 날', `${recap.totals.days}일`)}</>);
+      foot = stats(<>{stat('2026년 달린 거리', `${km} km`)}{stat('뛴 날', `${recap.totals.days}일`)}</>);
       break;
   }
 

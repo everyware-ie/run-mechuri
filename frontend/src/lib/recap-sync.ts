@@ -32,20 +32,23 @@ async function readUploaded(): Promise<Set<string>> {
   }
 }
 
+/** 리캡을 시작한 계정의 토큰. 서버가 없는 빌드면 null. 나중에 바뀐 계정으로 올리지 않게 시작할 때 잡아 둔다 */
+export const recapToken = async () => (accountEnabled ? getSavedToken() : null);
+
 let running: Promise<void> | null = null;
 
 /** 아직 올리지 않은 기록을 한 건씩 올린다. 이미 올리는 중이면 그 작업을 기다린다 */
-export function syncRecapRuns(runs: RecapRun[]): Promise<void> {
-  running ??= upload(runs).finally(() => { running = null; });
+export function syncRecapRuns(token: string, runs: RecapRun[]): Promise<void> {
+  running ??= upload(token, runs).finally(() => { running = null; });
   return running;
 }
 
-async function upload(runs: RecapRun[]) {
-  const token = accountEnabled ? await getSavedToken() : null;
-  if (!token) return;
+async function upload(token: string, runs: RecapRun[]) {
   const uploaded = await readUploaded();
   // ponytail: 한 건씩 차례로 올린다. 한 해 수백 건이면 몇 건씩 동시에 올리기
   for (const run of runs.filter(r => !uploaded.has(r.id))) {
+    // 로그아웃하거나 다른 계정으로 바뀌면 멈춘다
+    if ((await getSavedToken()) !== token) return;
     try {
       const coordinates = run.isIndoor ? [] : (await HealthKitBridge.getRoute(run.id)).coordinates;
       const res = await request(`/me/recap/runs/${encodeURIComponent(run.id)}`, { method: 'PUT', token, body: JSON.stringify(toRecapUpload(run, coordinates)) });
@@ -59,11 +62,10 @@ async function upload(runs: RecapRun[]) {
   }
 }
 
-/** 리캡을 만든 때(CREATED)와 공유 창을 연 카드(SHARE_OPENED). ponytail: 실패하면 버린다. 지표 몇 건 손실은 감수 */
-export async function recordRecapEvent(kind: 'CREATED' | 'SHARE_OPENED', card?: CardKey): Promise<void> {
+/** 리캡을 만든 때(CREATED)와 공유 창을 연 카드(SHARE_OPENED). 실패하면 버린다(FRD §8). ponytail: 지표 몇 건 손실은 감수 */
+export async function recordRecapEvent(token: string, kind: 'CREATED' | 'SHARE_OPENED', card?: CardKey): Promise<void> {
   try {
-    const token = accountEnabled ? await getSavedToken() : null;
-    if (token) await request('/me/recap/events', { method: 'POST', token, body: JSON.stringify({ kind, card }) });
+    await request('/me/recap/events', { method: 'POST', token, body: JSON.stringify({ kind, card }) });
   } catch (e) {
     console.warn('[recap] event failed', kind, e);
   }

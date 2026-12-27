@@ -29,6 +29,16 @@ it('경로 없는 카드 5 공유 이미지는 달력과 실내 러닝 횟수(E3
   const recap = buildRecap([...runs, { ...runs[0], id: 'b', date: new Date(2026, 2, 3, 7).toISOString() }], 2026, new Date(2026, 11, 26))!;
   const scene: RecapScene = { recap, sample: false, chosen: runs[0], pick: 'longest', single: false, points: [], noRoute: true, showRoute: true };
   await act(async () => { renderer = create(createElement(StoryCard, { scene, card: 'route', index: 2, total: 5, width: 270 })); });
-  expect(texts()).toContain('올해 2일을 달렸어요.');
+  expect(texts()).toContain('2026년에 2일을 달렸어요.');
   expect(texts()).toContain('2회');
+});
+
+it('거리가 빠진 기록이 있으면 공유 이미지에도 집계 건수를 남긴다(FRD §2)', async () => {
+  const runs = [
+    { id: 'a', date: new Date(2026, 1, 3, 7).toISOString(), distanceMeters: 5000, durationSeconds: 1800, isIndoor: false },
+    { id: 'b', date: new Date(2026, 2, 3, 7).toISOString(), distanceMeters: null, durationSeconds: 1800, isIndoor: true },
+  ];
+  const recap = buildRecap(runs, 2026, new Date(2026, 11, 26))!;
+  await act(async () => { renderer = create(createElement(StoryCard, { scene: { ...sample, recap, sample: false }, card: 'total', index: 0, total: 5, width: 270 })); });
+  expect(texts()).toContain('거리는 1회 기준');
 });

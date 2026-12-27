@@ -2,8 +2,8 @@ import { makeImageFromView } from '@shopify/react-native-skia';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
 import { SymbolView } from 'expo-symbols';
-import { useRef, useState } from 'react';
-import { Linking, Modal, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StoryCard, type RecapScene } from '@/components/recap-story';
@@ -28,6 +28,9 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
   const [toast, setToast] = useState<ToastContent | null>(null);
   const toastKey = useRef(0);
   const show = (content: Omit<ToastContent, 'key'>) => setToast({ ...content, key: ++toastKey.current });
+
+  // 경로가 늦게 오거나 바뀌면 미리보기와 같은 그림을 다시 찍는다
+  useEffect(() => { file.current = null; }, [scene.points, scene.showRoute, scene.chosen?.id]);
 
   // 화면 밖에 그려 둔 원본 크기 카드를 한 번만 그림 파일로 만든다. 실패하면 다음에 다시 만든다
   const image = () => {
@@ -89,7 +92,8 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
           <View style={styles.iconBtn} />
         </View>
 
-        <View style={[styles.body, { paddingBottom: insets.bottom + 34 }]}>
+        {/* 작은 화면(iPhone SE)과 큰 글씨에서도 버튼까지 닿게 스크롤한다 */}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 34 }]}>
           <View style={styles.preview} accessibilityRole="image" accessibilityLabel="밖으로 나갈 이미지">
             <StoryCard scene={scene} card={card} index={index} total={total} width={PREVIEW} />
           </View>
@@ -112,7 +116,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
               <Text style={styles.primaryText}>공유하기</Text>
             </Pressable>
           </View>
-        </View>
+        </ScrollView>
 
         {/* 저장·공유할 원본 크기 카드. 화면 밖에 그려 두고 그림으로 찍는다 */}
         <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -131,7 +135,7 @@ const styles = StyleSheet.create({
   nav: { height: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   navTitle: { flex: 1, textAlign: 'center', fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
-  body: { flex: 1, paddingHorizontal: 24, paddingTop: 4, gap: 12 },
+  body: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 4, gap: 12 },
   preview: { alignSelf: 'center', borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },
   textBox: { borderRadius: 16, backgroundColor: Colors.bgCard, paddingVertical: 12, paddingHorizontal: 16, gap: 6 },
   mono: { fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },

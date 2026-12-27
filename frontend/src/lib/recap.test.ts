@@ -177,3 +177,8 @@ test('the sample recap adds up (monthly, weekday and hour counts match the total
   expect(sum(s.when!.weekdayCounts)).toBe(s.totals.runs);
   expect(sum(s.when!.hourCounts)).toBe(s.totals.runs);
 });
+
+test('거리가 있는 기록이 없으면 가장 멀리 달린 달을 정하지 않는다', () => {
+  const runs = [3, 4].map(m => ({ id: `n${m}`, date: new Date(2026, m - 1, 5, 7).toISOString(), distanceMeters: null, durationSeconds: 1800, isIndoor: true }));
+  expect(buildRecap(runs, 2026, new Date(2026, 11, 26))!.topMonth).toBeNull();
+});

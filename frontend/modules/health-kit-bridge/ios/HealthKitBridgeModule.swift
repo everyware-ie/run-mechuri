@@ -140,7 +140,9 @@ public class HealthKitBridgeModule: Module {
     // 리캡 FRD §1: 기기 현지 시간으로 그해 1월 1일부터 다음 해 1월 1일 전까지 시작한 달리기.
     // 경로 유무·심박은 기록 수만큼 쿼리가 붙어서 넣지 않는다. 경로가 필요하면 getRoute를 쓴다.
     AsyncFunction("getRecapRuns") { (year: Int) async throws -> [RecapRunPayload] in
-      let calendar = Calendar.current
+      // 기기 달력이 일본력·불교력이어도 year는 서기로 읽는다. 시간대는 기기 그대로
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = .current
       guard let start = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
             let end = calendar.date(byAdding: .year, value: 1, to: start) else { return [] }
       let inYear = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)

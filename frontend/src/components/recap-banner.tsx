@@ -11,7 +11,7 @@ export function RecapBanner({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => [styles.banner, pressed && { opacity: 0.85 }]}>
       <View style={styles.text}>
         <Text style={styles.label}>{RECAP_YEAR} RECAP</Text>
-        <Text style={styles.title}>올해 달린 기록으로{'\n'}나만의 리캡을 만들어요</Text>
+        <Text style={styles.title}>2026년 달린 기록으로{'\n'}나만의 리캡을 만들어요</Text>
       </View>
       <RecapRouteMark size={84} glow={22} />
     </Pressable>
