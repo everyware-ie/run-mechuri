@@ -164,7 +164,7 @@ related: [../../decisions/2026-12-27-running-recap.md, ../../decisions/2026-11-2
 | 카드 안 | 앱 화면의 카드와 같다. 앱 이름은 아래 가운데, 집계 기준일은 넣지 않는다 |
 
 스토리 화면은 위 약 250px, 아래 250~340px를 진행 막대와 답장 칸이 덮는다. [CapCut 가이드](https://dreamina.capcut.com/resource/instagram-story-size) · [Shopify 가이드](https://www.shopify.com/blog/instagram-story-size)\
-Meta 문서는 배경과 스티커 이미지를 따로 넘길 수 있다고만 적고, 스티커가 처음 놓이는 크기와 위치는 정하지 않았다. 목표 크기는 실기기에서 확인해 맞춘다 `[확인 필요]` [Sharing to Stories](https://developers.facebook.com/docs/instagram-platform/sharing-to-stories)\
+Meta 문서는 배경과 스티커 이미지를 따로 넘길 수 있다고만 적고, 스티커가 처음 놓이는 크기와 위치는 정하지 않았다. 1.2.0(63) 실기기에서 지민이 이 크기로 문제없음을 확인했다(2026-12-28). [Sharing to Stories](https://developers.facebook.com/docs/instagram-platform/sharing-to-stories)\
 이미지 속 글자는 눌러지지 않는다. 링크는 사용자가 스토리 편집에서 링크 스티커로 직접 붙여야 한다.
 
 ## 아직 정하지 않은 것

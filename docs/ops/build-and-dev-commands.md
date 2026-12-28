@@ -54,7 +54,7 @@ cd frontend
 EXPO_NO_DOTENV=1 RUNARY_INTERNAL_TRACKING=1 npx eas-cli update --channel internal-tracking --platform ios --environment production --message "..." --non-interactive
 ```
 
-**아직 확인하지 못한 것.** 63의 Apple 처리 완료와 내부 테스트 공개, 실기기 확인(앱 고르기, 스티커 모서리 투명과 처음 크기, 러너 유형 그림). 출시 심사는 요청하지 않았다.\
+**실기기 확인.** 같은 날 지민이 63에서 앱 고르기, 스티커 공유(모서리 투명, 처음 크기), 러너 유형 그림, 카드 넘기기, 카드 5 경로, N1을 확인했다. 출시 심사는 요청하지 않았다.\
 1.1.0은 심사를 통과해 개발자 출시 대기 중이다(2026-12-28 기준).
 
 ## 2026-12-27 러너리즈 내부 TestFlight 1.1.1(61)
