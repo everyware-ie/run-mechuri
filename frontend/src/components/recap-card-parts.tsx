@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Circle, Rect, Svg, Text as SvgText } from 'react-native-svg';
+import { Circle, G, Path, Rect, Svg, Text as SvgText } from 'react-native-svg';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { RECAP_YEAR } from '@/lib/recap';
+import { RECAP_YEAR, type Period } from '@/lib/recap';
 
 // 리캡 카드의 조각들. 시안 recap-prototype의 .tl, .big, .stat, .chip과 막대·달력·동그라미 그림 값을 옮겼다.
 
@@ -116,6 +116,25 @@ export const cardText = StyleSheet.create({
   box: { borderRadius: 16, backgroundColor: Colors.bgCard, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
   boxText: { fontFamily: Fonts.sansBold, fontSize: 15, lineHeight: 22, color: Colors.text, flexShrink: 1 },
 });
+
+/** FRD §6: 러너 유형 동그라미 안 그림. 시안 C6+의 시간대별 그림 5종, 시간대가 없으면 경로 고리. 180 기준 좌표 */
+export function RunnerArt({ period, size }: { period: Period | null; size: number }) {
+  const line = '#FFB49A';
+  const hill = <Path d="M24 122c22 8 40-22 66-22s36 22 66 14" fill="none" stroke={line} strokeWidth={2.4} strokeLinecap="round" />;
+  const ink = { stroke: Colors.text, strokeWidth: 2.2, strokeLinecap: 'round' as const };
+  const art = {
+    새벽: <>{hill}<Path d="M66 100a24 24 0 0 1 48 0" fill="none" {...ink} /><Path d="M90 66v-10M62 78l-7-7M118 78l7-7" {...ink} /></>,
+    아침: <>{hill}<Circle cx={112} cy={66} r={15} fill="none" {...ink} /><Path d="M112 40v-8M112 92v8M86 66h-8M138 66h8M94 48l-6-6M130 48l6-6" {...ink} /></>,
+    낮: <>{hill}<Circle cx={90} cy={58} r={20} fill={Colors.text} opacity={0.92} /><Circle cx={90} cy={58} r={30} fill="none" stroke={Colors.text} strokeWidth={1.6} strokeDasharray="3 6" /></>,
+    저녁: <><Path d="M48 104a42 42 0 0 1 84 0" fill={Colors.accent} opacity={0.85} /><Path d="M30 104h120M44 116h92M58 128h64" stroke={line} strokeWidth={2.2} strokeLinecap="round" /></>,
+    밤: <>{hill}<Path d="M108 44a24 24 0 1 0 18 38a20 20 0 1 1-18-38z" fill="none" {...ink} /><G fill={Colors.text}><Circle cx={58} cy={52} r={2} /><Circle cx={72} cy={80} r={1.5} /><Circle cx={134} cy={100} r={1.5} /><Circle cx={50} cy={90} r={1.2} /></G></>,
+  };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 180 180">
+      {period ? art[period] : <Path d="M60 120c-10-24 4-52 30-58s46 14 42 38-34 34-52 30-16-4-20-10z" fill="none" stroke={line} strokeWidth={2.4} strokeLinecap="round" />}
+    </Svg>
+  );
+}
 
 const styles = StyleSheet.create({
   mono: { fontFamily: LABEL, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },

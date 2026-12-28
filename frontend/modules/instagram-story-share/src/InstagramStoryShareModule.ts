@@ -11,6 +11,8 @@ declare class InstagramStoryShareModule extends NativeModule<{}> {
   shareToStory(videoPath: string, backgroundImagePath?: string): Promise<void>;
   /** §3-3 (2026-12-05): 완성 장면 사진을 스토리 배경 이미지로 얹고 인스타그램을 연다. */
   shareImageToStory(imagePath: string): Promise<void>;
+  /** 리캡 (2026-12-28): 카드 PNG를 스티커로 얹고 배경 위·아래 색(#RRGGBB)을 넘긴다. 62번 빌드에는 없다 */
+  shareStickerToStory?(imagePath: string, topColor: string, bottomColor: string): Promise<void>;
 }
 
 export default requireNativeModule<InstagramStoryShareModule>('InstagramStoryShare');

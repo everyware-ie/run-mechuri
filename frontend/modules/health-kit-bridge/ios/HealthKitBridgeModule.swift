@@ -24,6 +24,9 @@ struct RecapRunPayload: Record {
   @Field var distanceMeters: Double?
   @Field var durationSeconds: Double = 0
   @Field var isIndoor: Bool = false
+  // FRD §1: 리캡에 쓸 앱을 고르려고 저장한 앱을 함께 준다
+  @Field var sourceId: String = ""
+  @Field var sourceName: String = ""
 }
 
 struct CoordinatePayload: Record {
@@ -155,6 +158,8 @@ public class HealthKitBridgeModule: Module {
         payload.distanceMeters = workout.totalDistance?.doubleValue(for: .meter())
         payload.durationSeconds = workout.duration
         payload.isIndoor = workout.metadata?[HKMetadataKeyIndoorWorkout] as? Bool ?? false
+        payload.sourceId = workout.sourceRevision.source.bundleIdentifier
+        payload.sourceName = workout.sourceRevision.source.name
         return payload
       }
     }

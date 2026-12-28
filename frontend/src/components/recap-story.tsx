@@ -2,7 +2,7 @@ import { forwardRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 
-import { Bars, BRAND, Circles, DISPLAY, LABEL, YearCalendar } from '@/components/recap-card-parts';
+import { Bars, BRAND, Circles, DISPLAY, LABEL, RunnerArt, YearCalendar } from '@/components/recap-card-parts';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { Colors, Fonts } from '@/constants/theme';
 import { RECAP_YEAR, type Recap } from '@/lib/recap';
@@ -157,6 +157,10 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
         <>
           {title('나는 어떤 러너')}
           <View style={styles.middle}>
+            {/* FRD §6: 카드 6과 같은 그림 */}
+            <View style={[styles.badge, { width: 96 * s, height: 96 * s, borderRadius: 48 * s, marginBottom: 18 * s }]}>
+              <RunnerArt period={r.period} size={94 * s} />
+            </View>
             <Text style={[styles.title, styles.glow, t(38, { lineHeight: 44 * s, letterSpacing: -1 * s })]} numberOfLines={2} adjustsFontSizeToFit>
               {r.modifier}{'\n'}{[r.period, '러너'].filter(Boolean).join(' ')}
             </Text>
@@ -223,6 +227,21 @@ export const StoryFrame = forwardRef<View, Props>(function StoryFrame({ width, .
   );
 });
 
+/**
+ * 인스타 스토리 스티커(PRD "인스타그램 스토리 스티커 크기", 2026-12-28). 카드가 그림 전체를 채우고
+ * 모서리 64px(1080 기준) 바깥은 투명, 2px 테두리로 같은 색 배경과 경계를 낸다. width 360 → 1080×1920.
+ */
+export const StorySticker = forwardRef<View, Props>(function StorySticker({ width, ...card }, ref) {
+  const px = width / 1080;
+  return (
+    <View ref={ref} collapsable={false} style={{ width, backgroundColor: 'transparent' }}>
+      <View style={{ borderRadius: 64 * px, overflow: 'hidden', borderWidth: 2 * px, borderColor: 'rgba(237,241,245,0.16)' }}>
+        <StoryCard {...card} width={width - 4 * px} />
+      </View>
+    </View>
+  );
+});
+
 // 시안 .story와 그 안의 글자 값
 const styles = StyleSheet.create({
   story: { backgroundColor: Colors.bg, overflow: 'hidden' },
@@ -231,6 +250,7 @@ const styles = StyleSheet.create({
   mono: { fontFamily: LABEL, letterSpacing: 1, color: Colors.textMuted },
   title: { fontFamily: Fonts.sansBold, color: Colors.text },
   middle: { flex: 1, justifyContent: 'center', minHeight: 0 },
+  badge: { borderWidth: 1.5, borderColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   center: { alignItems: 'center' },
   big: { fontFamily: DISPLAY, color: Colors.text },
   unit: { fontFamily: DISPLAY, color: Colors.textMuted, letterSpacing: 0 },

@@ -131,5 +131,34 @@ public class InstagramStoryShareModule: Module {
         UIApplication.shared.open(shareURL)
       }
     }
+
+    // 리캡 PRD "인스타그램 스토리 스티커 크기" (2026-12-28): 카드를 스티커로 얹고 배경은 위·아래 색만 넘긴다.
+    // 배경 이미지로 넘기면 위아래가 스토리 버튼에 가린다. 스티커는 사용자가 옮기고 키울 수 있다.
+    AsyncFunction("shareStickerToStory") { (imagePath: String, topColor: String, bottomColor: String) async throws -> Void in
+      guard let appID = facebookAppID else {
+        throw InstagramStoryShareError.notConfigured
+      }
+      guard let shareURL = URL(string: "instagram-stories://share?source_application=\(appID)"),
+        UIApplication.shared.canOpenURL(shareURL)
+      else {
+        throw InstagramStoryShareError.instagramNotInstalled
+      }
+      let imageURL = imagePath.contains("://") ? URL(string: imagePath) : URL(fileURLWithPath: imagePath)
+      guard let imageURL, let imageData = try? Data(contentsOf: imageURL) else {
+        throw InstagramStoryShareError.imageNotFound
+      }
+      UIPasteboard.general.setItems(
+        [[
+          "com.instagram.sharedSticker.stickerImage": imageData,
+          "com.instagram.sharedSticker.backgroundTopColor": topColor,
+          "com.instagram.sharedSticker.backgroundBottomColor": bottomColor,
+          "com.instagram.sharedSticker.appID": appID,
+        ]],
+        options: [.expirationDate: Date().addingTimeInterval(5 * 60)]
+      )
+      await MainActor.run {
+        UIApplication.shared.open(shareURL)
+      }
+    }
   }
 }

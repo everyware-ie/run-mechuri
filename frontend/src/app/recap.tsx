@@ -7,10 +7,11 @@ import { Path, Svg } from 'react-native-svg';
 import { LABEL } from '@/components/recap-card-parts';
 import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
+import { RecapSourcePick } from '@/components/recap-source-pick';
 import { StoryCard, type RecapScene } from '@/components/recap-story';
 import { Colors, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
-import { buildRecap, RECAP_YEAR, type Recap } from '@/lib/recap';
+import { buildRecap, groupBySource, RECAP_YEAR, type Recap, type RecapSource } from '@/lib/recap';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
 import { recapToken, recordRecapEvent, syncRecapRuns } from '@/lib/recap-sync';
 
@@ -25,6 +26,7 @@ type Phase =
   | { name: 'loading' }
   | { name: 'empty' }
   | { name: 'error' }
+  | { name: 'pick'; sources: RecapSource[]; token: string | null }
   | { name: 'ready'; recap: Recap; runs: RecapRun[]; sample: boolean; token: string | null };
 
 /** 첫 실행의 완성 예시: 예시 러너의 한 장 요약(카드 7). "예시" 표시는 카드 밖에 붙인다 */
@@ -37,6 +39,17 @@ export default function RecapScreen() {
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
+  // FRD §1·§8: 고른 앱의 기록으로만 리캡을 만들고 서버에 올린다
+  const finish = useCallback((runs: RecapRun[], token: string | null) => {
+    const recap = buildRecap(runs, RECAP_YEAR, new Date());
+    if (recap && token) {
+      // FRD §8: 만든 때를 남기고 쓴 기록을 뒤에서 올린다. 화면은 기다리지 않는다
+      void recordRecapEvent(token, 'CREATED');
+      void syncRecapRuns(token, runs);
+    }
+    setPhase(recap ? { name: 'ready', recap, runs, sample: false, token } : { name: 'empty' });
+  }, []);
+
   const start = useCallback(async () => {
     setPhase({ name: 'loading' });
     try {
@@ -44,20 +57,17 @@ export default function RecapScreen() {
       const token = await recapToken();
       await HealthKitBridge.requestAuthorization();
       const runs = await HealthKitBridge.getRecapRuns(RECAP_YEAR);
-      const recap = buildRecap(runs, RECAP_YEAR, new Date());
-      // 브릿지가 최신순으로 준다. 카드 5 직접 고르기 목록도 그 순서다
+      // 브릿지가 최신순으로 준다. 카드 5 직접 고르기 목록도 그 순서다(묶어도 순서는 그대로)
       // 읽는 사이 화면을 닫았으면 아무것도 올리지 않는다
       if (!alive.current) return;
-      if (recap && token) {
-        // FRD §8: 만든 때를 남기고 쓴 기록을 뒤에서 올린다. 화면은 기다리지 않는다
-        void recordRecapEvent(token, 'CREATED');
-        void syncRecapRuns(token, runs);
-      }
-      setPhase(recap ? { name: 'ready', recap, runs, sample: false, token } : { name: 'empty' });
+      const sources = groupBySource(runs);
+      // 시안 R3b: 저장한 앱이 둘 이상일 때만 고른다
+      if (sources.length > 1) setPhase({ name: 'pick', sources, token });
+      else finish(runs, token);
     } catch {
       if (alive.current) setPhase({ name: 'error' });
     }
-  }, []);
+  }, [finish]);
 
   const openSettings = () => {
     setSettingsError('');
@@ -68,6 +78,10 @@ export default function RecapScreen() {
   const now = new Date();
   const today = now.getFullYear() > RECAP_YEAR ? new Date(RECAP_YEAR, 11, 31) : now;
   const range = `${RECAP_YEAR}.01.01 ~ ${String(today.getMonth() + 1).padStart(2, '0')}.${String(today.getDate()).padStart(2, '0')}`;
+
+  if (phase.name === 'pick') {
+    return <RecapSourcePick sources={phase.sources} onPick={s => finish(s.runs, phase.token)} onClose={goBackOrHome} />;
+  }
 
   if (phase.name === 'ready') {
     return <RecapCards recap={phase.recap} runs={phase.runs} sample={phase.sample} token={phase.token} onClose={goBackOrHome} />;

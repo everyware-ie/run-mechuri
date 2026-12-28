@@ -42,4 +42,7 @@ export type RecapRun = {
   distanceMeters: number | null;
   durationSeconds: number;
   isIndoor: boolean;
+  /** FRD §1: 저장한 앱의 번들 ID와 이름. 62번 빌드에는 없다 */
+  sourceId?: string;
+  sourceName?: string;
 };

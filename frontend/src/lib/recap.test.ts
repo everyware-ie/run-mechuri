@@ -1,6 +1,6 @@
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
 
-import { buildRecap } from './recap';
+import { buildRecap, groupBySource } from './recap';
 import { SAMPLE_RECAP as s } from './recap-sample';
 
 // 기기 현지 시간 기준(FRD §1). 시간대와 무관하게 돌도록 현지 시각으로 만든다.
@@ -181,4 +181,27 @@ test('the sample recap adds up (monthly, weekday and hour counts match the total
 test('거리가 있는 기록이 없으면 가장 멀리 달린 달을 정하지 않는다', () => {
   const runs = [3, 4].map(m => ({ id: `n${m}`, date: new Date(2026, m - 1, 5, 7).toISOString(), distanceMeters: null, durationSeconds: 1800, isIndoor: true }));
   expect(buildRecap(runs, 2026, new Date(2026, 11, 26))!.topMonth).toBeNull();
+});
+
+describe('groupBySource (FRD §1 쓸 앱 고르기)', () => {
+  const src = (sourceId: string | undefined, km: number, sourceName = '') => ({ ...run(3, 1, km), sourceId, sourceName });
+
+  it('Apple 기기별 출처와 러너리 워치를 하나로 묶고, 기록이 많은 앱부터 준다', () => {
+    const groups = groupBySource([
+      src('com.apple.health.AAA', 5), src('com.apple.health.BBB', 10),
+      src('com.nike.nikeplus-gps', 7, 'Nike Run Club'),
+      src('com.mechuri.runmechuri', 3), src('com.mechuri.runmechuri.watch', 4), src('com.mechuri.runmechuri', 1),
+    ]);
+    expect(groups.map(g => [g.name, g.count, g.meters])).toEqual([
+      ['Runary', 3, 8000], ['Apple 피트니스', 2, 15000], ['Nike Run Club', 1, 7000],
+    ]);
+  });
+
+  it('횟수가 같으면 거리가 긴 앱이 먼저다', () => {
+    expect(groupBySource([src('a', 3, 'A'), src('b', 9, 'B')]).map(g => g.name)).toEqual(['B', 'A']);
+  });
+
+  it('출처가 없는 기록(62번 빌드)은 한 묶음이다', () => {
+    expect(groupBySource([src(undefined, 3), src(undefined, 4)])).toHaveLength(1);
+  });
 });
