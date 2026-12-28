@@ -15,7 +15,13 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }
 jest.mock('expo-file-system/legacy', () => ({ cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn(async () => undefined), EncodingType: { Base64: 'base64' } }));
 jest.mock('@/lib/recap-sync', () => ({ recordRecapEvent: jest.fn() }));
 const mockStory = jest.fn(async (_path: string) => undefined);
-jest.mock('../../modules/instagram-story-share/src/InstagramStoryShareModule', () => ({ __esModule: true, default: { shareImageToStory: (p: string) => mockStory(p) } }));
+const mockSticker = jest.fn(async (_path: string, _top: string, _bottom: string) => undefined);
+// import보다 먼저 불리는 factory 안에서 만든다. 62번 빌드 흉내는 shareStickerToStory를 지운다
+jest.mock('../../modules/instagram-story-share/src/InstagramStoryShareModule', () => ({ __esModule: true, default: {
+  shareImageToStory: (p: string) => mockStory(p),
+  shareStickerToStory: (p: string, t: string, b: string) => mockSticker(p, t, b),
+} }));
+const mockStoryModule = (): { shareStickerToStory?: unknown } => jest.requireMock('../../modules/instagram-story-share/src/InstagramStoryShareModule').default;
 jest.mock('@/hooks/use-save-to-photos', () => ({ loadPhotoLibrary: jest.fn() }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const mockSelect = jest.fn(async () => undefined);
@@ -77,7 +83,7 @@ const press = (label: string) => act(async () => {
   renderer.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => [t.props.children].flat().join('') === label)).at(-1)!.props.onPress();
 });
 
-it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, Instagram 공유는 그림 파일을 스토리로 넘긴다', async () => {
+it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, Instagram 공유는 카드를 스티커로 넘긴다', async () => {
   jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
   const { setStringAsync } = jest.requireMock('expo-clipboard');
   const { writeAsStringAsync } = jest.requireMock('expo-file-system/legacy');
@@ -89,8 +95,23 @@ it('이 카드 공유를 누르면 나갈 이미지와 본문을 보여 주고, 
   await press('본문 복사');
   expect(setStringAsync).toHaveBeenCalledWith(expect.stringContaining('내 리캡 만들기 https://apps.apple.com/'));
   await press('Instagram 공유');
-  expect(writeAsStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\/recap-total-/), 'BASE64', { encoding: 'base64' });
-  expect(mockStory).toHaveBeenCalledWith(expect.stringMatching(/recap-total-.*\.png$/));
+  expect(writeAsStringAsync).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\/recap-sticker-total-/), 'BASE64', { encoding: 'base64' });
+  expect(mockSticker).toHaveBeenCalledWith(expect.stringMatching(/recap-sticker-total-.*\.png$/), '#0B0D10', '#0B0D10');
+  expect(mockStory).not.toHaveBeenCalled();
+});
+
+it('스티커 함수가 없는 빌드(62)는 액자 그림을 스토리 배경으로 넘긴다', async () => {
+  jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+  const sticker = mockStoryModule().shareStickerToStory;
+  delete mockStoryModule().shareStickerToStory;
+  try {
+    await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, token: null, onClose: jest.fn() });
+    await press('이 카드 공유');
+    await press('Instagram 공유');
+    expect(mockStory).toHaveBeenCalledWith(expect.stringMatching(/recap-frame-total-.*\.png$/));
+  } finally {
+    mockStoryModule().shareStickerToStory = sticker;
+  }
 });
 
 const ROUTE = [{ latitude: 37.5, longitude: 127, timestamp: '' }, { latitude: 37.51, longitude: 127.01, timestamp: '' }];

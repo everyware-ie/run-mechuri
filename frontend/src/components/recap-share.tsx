@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
 import { LABEL } from '@/components/recap-card-parts';
-import { StoryFrame, type RecapScene } from '@/components/recap-story';
+import { StoryFrame, StorySticker, type RecapScene } from '@/components/recap-story';
 import { BottomToast, type ToastContent } from '@/components/toast';
 import { Colors, Fonts } from '@/constants/theme';
 import { loadPhotoLibrary } from '@/hooks/use-save-to-photos';
@@ -28,7 +28,8 @@ type Props = { scene: RecapScene; card: CardKey; index: number; total: number; t
 export function RecapShare({ scene, card, index, total, text, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const captureRef = useRef<View>(null);
-  const file = useRef<Promise<string> | null>(null);
+  const stickerRef = useRef<View>(null);
+  const files = useRef<Partial<Record<'frame' | 'sticker', Promise<string>>>>({});
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<ToastContent | null>(null);
   const [missing, setMissing] = useState(false);
@@ -36,19 +37,21 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
   const show = (content: Omit<ToastContent, 'key'>) => setToast({ ...content, key: ++toastKey.current });
 
   // 경로가 늦게 오거나 바뀌면 미리보기와 같은 그림을 다시 찍는다
-  useEffect(() => { file.current = null; }, [scene.points, scene.showRoute, scene.chosen?.id]);
+  useEffect(() => { files.current = {}; }, [scene.points, scene.showRoute, scene.chosen?.id]);
 
-  // 화면 밖에 그려 둔 원본 크기 카드를 한 번만 그림 파일로 만든다. 실패하면 다음에 다시 만든다
-  const image = () => {
-    file.current ??= (async () => {
-      const shot = await makeImageFromView(captureRef);
+  // 화면 밖에 그려 둔 원본 크기 카드를 한 번만 그림 파일로 만든다. 실패하면 다음에 다시 만든다.
+  // frame은 사진 저장용 액자 그림, sticker는 인스타 스티커용 투명 모서리 카드다
+  const image = (kind: 'frame' | 'sticker' = 'frame') => {
+    const made = files.current[kind] ?? (async () => {
+      const shot = await makeImageFromView(kind === 'frame' ? captureRef : stickerRef);
       if (!shot) throw new Error('카드를 그림으로 만들지 못했습니다');
-      const path = `${FileSystem.cacheDirectory}recap-${card}-${Date.now()}.png`;
+      const path = `${FileSystem.cacheDirectory}recap-${kind}-${card}-${Date.now()}.png`;
       await FileSystem.writeAsStringAsync(path, shot.encodeToBase64(), { encoding: FileSystem.EncodingType.Base64 });
       return path;
     })();
-    file.current.catch(() => { file.current = null; });
-    return file.current;
+    files.current[kind] = made;
+    made.catch(() => { if (files.current[kind] === made) delete files.current[kind]; });
+    return made;
   };
 
   const run = async (work: () => Promise<void>) => {
@@ -76,7 +79,9 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
   const share = () => run(async () => {
     try {
       if (!(await Linking.canOpenURL('instagram-stories://share'))) { setMissing(true); return; }
-      await InstagramStoryShare.shareImageToStory(await image());
+      // 카드를 스티커로, 배경은 카드 바탕색으로 넘긴다. 함수가 없는 62번 빌드는 액자 그림을 배경으로 넘긴다
+      if (InstagramStoryShare.shareStickerToStory) await InstagramStoryShare.shareStickerToStory(await image('sticker'), Colors.bg, Colors.bg);
+      else await InstagramStoryShare.shareImageToStory(await image());
     } catch {
       show({ title: '공유하지 못했어요', icon: 'alert', actionLabel: '다시 시도', onAction: () => { void share(); } });
     }
@@ -129,6 +134,7 @@ export function RecapShare({ scene, card, index, total, text, onClose }: Props) 
         {/* 저장·공유할 원본 크기 카드. 화면 밖에 그려 두고 그림으로 찍는다 */}
         <View style={styles.offscreen} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <StoryFrame ref={captureRef} scene={scene} card={card} index={index} total={total} width={CAPTURE} />
+          <StorySticker ref={stickerRef} scene={scene} card={card} index={index} total={total} width={CAPTURE} />
         </View>
 
         <InstagramMissingSheet visible={missing} description="대신 사진을 기기에 저장해서 나중에 올려주세요." primaryLabel="사진 저장"

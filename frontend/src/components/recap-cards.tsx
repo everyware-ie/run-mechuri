@@ -3,9 +3,8 @@ import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Path, Svg } from 'react-native-svg';
 
-import { Bars, BigNumber, cardText, Chip, Circles, DISPLAY, LABEL, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
+import { Bars, BigNumber, cardText, Chip, Circles, DISPLAY, LABEL, RunnerArt, Stat, StatRow, YearCalendar } from '@/components/recap-card-parts';
 import { RecapNext } from '@/components/recap-next';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { RecapShare } from '@/components/recap-share';
@@ -279,11 +278,7 @@ export function RecapCards({ recap, runs, sample, token, onClose }: Props) {
             <Text style={styles.mono}>나는 어떤 러너</Text>
             <View style={[styles.centerFill, { alignItems: 'flex-start', gap: 26 }]}>
               <View style={styles.badge}>
-                <Svg width={180} height={180} viewBox="0 0 180 180">
-                  <Path d="M30 120c20 6 34-30 60-30s30 26 60 18" fill="none" stroke="#FFB49A" strokeWidth={2.4} strokeLinecap="round" />
-                  <Path d="M128 45a13 13 0 1 0 0.01 0z" fill="none" stroke={Colors.text} strokeWidth={2} />
-                  <Path d="M110 58h-14M142 44l8-8M128 40v-10" stroke={Colors.text} strokeWidth={2} strokeLinecap="round" />
-                </Svg>
+                <RunnerArt period={t.period} size={176} />
               </View>
               {/* 가장 긴 수식어('나만의 속도로 달리는')도 두 줄 안에 들도록 글자를 줄인다 */}
               <Text style={[styles.typeTitle, cardText.glow]} numberOfLines={2} adjustsFontSizeToFit>

@@ -128,6 +128,14 @@ CodeRabbit 리뷰 20건 중 12건을 고치고 세 가지를 정했다(2026-12-2
 - 밖으로 나가는 그림은 `StoryFrame`이다. 카드를 88% 크기로 가운데 두고 모서리를 둥글게, 둘레는 N1과 같은 남색 그라데이션으로 채운다. 인스타 스토리 배경으로 넘겨도 카드가 떠 보이고, 사진 저장과 미리보기도 같은 그림이다
 - 리캡의 숫자와 라벨도 Pretendard로 바꿨다(앞은 Space Grotesk·JetBrains Mono). "Runary" 글자 로고만 Space Grotesk로 남긴다
 
+## 디자인 세션 결정 반영 (2026-12-28, 63번 빌드)
+
+근거: FRD §1 집계 범위, §6 나는 어떤 러너, §8 서버에 저장하는 항목, PRD "인스타그램 스토리 스티커 크기"
+
+- **쓸 앱 고르기(R3b)**: `getRecapRuns`가 기록마다 저장한 앱(`sourceId`, `sourceName`)을 같이 준다. Apple 운동 기록은 기기마다 `com.apple.health.<기기 ID>`로 갈라져서 `com.apple.health`로 묶고 "Apple 피트니스"라고 부른다. 앱이 둘 이상이면 `RecapSourcePick` 화면을 띄우고, 고른 앱의 기록으로만 `buildRecap`과 서버 업로드를 한다. 62번 빌드처럼 `sourceId`가 없으면 한 앱으로 보고 건너뛴다
+- **스토리 스티커**: 네이티브 `shareStickerToStory`가 카드 PNG를 `stickerImage`로, 배경 위·아래 색을 #0B0D10으로 넘긴다. 카드는 `StorySticker`(모서리 64px 바깥 투명, 테두리 2px 16%)로 1080×1920을 찍는다. 사진 저장과 미리보기는 `StoryFrame` 그대로다. 함수가 없는 62번 빌드에서는 예전처럼 액자 그림을 배경으로 넘긴다
+- **러너 유형 그림**: 시안 C6+의 시간대별 그림 5종과 시간대 없는 경로 고리를 `RunnerArt`로 그려 카드 6과 공유 이미지에 쓴다
+
 ## 확인 필요
 
 - App Store 캠페인 링크의 공급자 토큰(`pt=`). App Store Connect → 앱 분석 → 캠페인 링크 만들기에서 받는다. 지금 링크(`RECAP_STORE_URL`)는 `ct=recap2026`만 있다

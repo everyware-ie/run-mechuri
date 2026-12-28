@@ -155,3 +155,29 @@ export function buildRecap(input: RecapRun[], year: number, asOf: Date): Recap |
     featured: { firstId: runs[0].id, longestId: runs.length > 1 ? longest?.id ?? null : null },
   };
 }
+
+export type RecapSource = { id: string; name: string; runs: RecapRun[]; count: number; meters: number };
+
+const APPLE = 'com.apple.health';
+const RUNARY = 'com.mechuri.runmechuri';
+
+/**
+ * FRD §1 집계 범위: 기록을 저장한 앱별로 묶는다. 기록이 많은 앱부터, 동률이면 거리가 긴 앱부터.
+ * Apple 운동 기록은 기기마다 'com.apple.health.<기기 ID>'로 갈라져 하나로 묶는다.
+ * sourceId가 없는 빌드(62)의 기록은 한 묶음이 된다.
+ */
+export function groupBySource(runs: RecapRun[]): RecapSource[] {
+  const groups = new Map<string, RecapSource>();
+  for (const r of runs) {
+    const raw = r.sourceId ?? '';
+    // 러너리 워치 앱('.watch')도 러너리로 본다
+    const id = raw.startsWith(APPLE) ? APPLE : raw.startsWith(RUNARY) ? RUNARY : raw;
+    const name = id === APPLE ? 'Apple 피트니스' : id === RUNARY ? 'Runary' : (r.sourceName || '알 수 없는 앱');
+    const g = groups.get(id) ?? { id, name, runs: [], count: 0, meters: 0 };
+    g.runs.push(r);
+    g.count += 1;
+    g.meters += r.distanceMeters ?? 0;
+    groups.set(id, g);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || b.meters - a.meters);
+}
