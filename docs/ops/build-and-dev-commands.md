@@ -34,6 +34,29 @@ npx eas-cli submit:status --platform ios --profile production
 
 4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
 
+## 2026-12-28 리캡 내부 TestFlight 1.2.0(62·63)과 OTA
+
+[2026 러닝 리캡](../product/features/running-recap.md)을 담은 빌드다. 둘 다 `internal-tracking` 프로필이고 OTA 채널도 `internal-tracking`, 런타임은 `1.2.0`이다.
+
+| 빌드·업데이트 | 소스 | 담긴 것 | 결과 |
+|---|---|---|---|
+| 빌드 62 | main `0ef3df6` (PR #194, #195) | 리캡 1차 전체 | [`81da3406`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/81da3406-9803-4d84-b2ab-35f74831bb7b) `FINISHED`, 내부 테스트 `in beta testing` |
+| OTA `cfd9a864` | main `ccbd8aa` (PR #196) | 공유 버튼 두 개(사진 저장, Instagram), 로고 아래 가운데, 'N시' | 62에 배포 |
+| OTA `b731ab4c` | main `95a3b30` (PR #197) | 액자 그림 공유, 리캡 글자 Pretendard | 62에 배포 |
+| 빌드 63 | main `c566fe2` (PR #199) | 쓸 앱 고르기, 인스타 스토리 스티커, 러너 유형 그림 | [`3a38f138`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/3a38f138-c3d0-4bc5-8eba-39bb603076d8) `FINISHED`, App Store Connect 업로드 완료 |
+
+**63은 네이티브가 바뀌어 OTA로 낼 수 없었다.** 건강 기록마다 저장한 앱을 읽고(`getRecapRuns`), 인스타에 스티커로 넘기는(`shareStickerToStory`) 함수를 더했다. 62와 런타임이 같아서 이후 OTA가 62에도 가므로, JS는 두 함수가 없으면 앱 고르기를 건너뛰고 액자 그림 공유로 돌아간다.
+
+**OTA는 측정 플래그를 켜고 보낸다.** `RUNARY_INTERNAL_TRACKING=1` 없이 보내면 62·63에서 `extra.internalTracking`이 꺼진다. `npx expo config`로 켜진 것을 확인하고 보냈다.
+
+```bash
+cd frontend
+EXPO_NO_DOTENV=1 RUNARY_INTERNAL_TRACKING=1 npx eas-cli update --channel internal-tracking --platform ios --environment production --message "..." --non-interactive
+```
+
+**아직 확인하지 못한 것.** 63의 Apple 처리 완료와 내부 테스트 공개, 실기기 확인(앱 고르기, 스티커 모서리 투명과 처음 크기, 러너 유형 그림). 출시 심사는 요청하지 않았다.\
+1.1.0은 심사를 통과해 개발자 출시 대기 중이다(2026-12-28 기준).
+
 ## 2026-12-27 러너리즈 내부 TestFlight 1.1.1(61)
 
 [러너리즈 고도화](../product/features/group-drawing.md)를 처음 담은 빌드다. [리뷰와 QA 수정 PR](https://github.com/everyware-ie/run-mechuri/pull/188)과 [1.1.1 준비 PR](https://github.com/everyware-ie/run-mechuri/pull/187)을 머지한 뒤 만들었다.
