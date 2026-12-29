@@ -42,6 +42,7 @@ npx eas-cli submit:status --platform ios --profile production
 - EAS 빌드: [`c0d5ab4e`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/c0d5ab4e-cf43-4894-a103-ce180d5de213), `FINISHED`. 약 8분 40초
 - EAS 제출: [`9527e3ed`](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/9527e3ed-1a7f-40e1-9e99-7ec876b2d5a2). 2026-12-29 22:29 KST에 내부 테스트 `in beta testing`을 확인했다
 - App Store Connect 1.2.0에 66번을 연결하고 설명, 새로운 기능, 심사 메모를 넣었다. 출시는 수동이다
+- **2026-12-29 22:43 KST에 App Store 심사를 제출했다.** 상태는 심사 대기 중이다
 - IPA SHA-256: `54da363b9e6b9302f5d25f0171589a5ae6c1fd522ee95d8aeda8855e7e810e98`
 
 **64번과 65번은 올리지 않았다.** 64번에는 저장 동의가 없다. 65번은 동의 화면을 아래 창으로 바꾸기로 하면서 빌드를 취소했다.
@@ -52,7 +53,7 @@ npx eas-cli submit:status --platform ios --profile production
 
 **남은 것**
 
-- App Store 심사 제출: 심사용 러너리즈 초대 링크를 받으면 [심사 메모](app-store-review-notes.md)와 함께 넣고 제출한다
+- 심사 통과를 기다린다. 통과하면 출시 버튼을 직접 누르고, 같은 날 [공지와 공개 문서](recap-release-2027-01/notice-draft.md)를 고친다
 - 아이폰에서 저장에 동의한 뒤 리캡을 만들어 건강 앱 달리기가 올라가는지 확인한다 `[확인 필요]`
 - 알림은 서버에 애플 알림 키를 넣어야 나간다([알림 켜기](../../backend/CLOUD-RUN.md#알림-켜기)). 앱을 다시 빌드할 필요는 없다
 
