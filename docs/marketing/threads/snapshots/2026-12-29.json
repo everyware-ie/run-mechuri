@@ -1,0 +1,567 @@
+{
+  "fetched_at": "2026-12-29T19:52+09:00",
+  "username": "team.mechuri",
+  "followers": 33,
+  "account": {
+    "last_7_days": {
+      "views": 11754,
+      "likes": 102,
+      "replies": 104,
+      "reposts": 1,
+      "quotes": 0,
+      "clicks": 2
+    },
+    "last_30_days": {
+      "views": 17696,
+      "likes": 134,
+      "replies": 138,
+      "reposts": 2,
+      "quotes": 0,
+      "clicks": 4
+    },
+    "daily_views": [
+      {
+        "date": "2026-11-28",
+        "views": 7
+      },
+      {
+        "date": "2026-11-29",
+        "views": 357
+      },
+      {
+        "date": "2026-11-30",
+        "views": 1580
+      },
+      {
+        "date": "2026-12-01",
+        "views": 999
+      },
+      {
+        "date": "2026-12-02",
+        "views": 423
+      },
+      {
+        "date": "2026-12-03",
+        "views": 7
+      },
+      {
+        "date": "2026-12-04",
+        "views": 5
+      },
+      {
+        "date": "2026-12-05",
+        "views": 1110
+      },
+      {
+        "date": "2026-12-06",
+        "views": 46
+      },
+      {
+        "date": "2026-12-07",
+        "views": 1
+      },
+      {
+        "date": "2026-12-08",
+        "views": 0
+      },
+      {
+        "date": "2026-12-09",
+        "views": 1
+      },
+      {
+        "date": "2026-12-10",
+        "views": 5
+      },
+      {
+        "date": "2026-12-11",
+        "views": 0
+      },
+      {
+        "date": "2026-12-12",
+        "views": 0
+      },
+      {
+        "date": "2026-12-13",
+        "views": 1
+      },
+      {
+        "date": "2026-12-14",
+        "views": 1
+      },
+      {
+        "date": "2026-12-15",
+        "views": 0
+      },
+      {
+        "date": "2026-12-16",
+        "views": 390
+      },
+      {
+        "date": "2026-12-17",
+        "views": 889
+      },
+      {
+        "date": "2026-12-18",
+        "views": 117
+      },
+      {
+        "date": "2026-12-19",
+        "views": 3
+      },
+      {
+        "date": "2026-12-20",
+        "views": 0
+      },
+      {
+        "date": "2026-12-21",
+        "views": 0
+      },
+      {
+        "date": "2026-12-22",
+        "views": 2
+      },
+      {
+        "date": "2026-12-23",
+        "views": 0
+      },
+      {
+        "date": "2026-12-24",
+        "views": 149
+      },
+      {
+        "date": "2026-12-25",
+        "views": 26
+      },
+      {
+        "date": "2026-12-26",
+        "views": 9073
+      },
+      {
+        "date": "2026-12-27",
+        "views": 2481
+      },
+      {
+        "date": "2026-12-28",
+        "views": 23
+      }
+    ]
+  },
+  "posts": [
+    {
+      "id": "18047628140836990",
+      "timestamp": "2026-12-28T08:03:50+0000",
+      "media_type": "CAROUSEL_ALBUM",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhfB6KlHVCB",
+      "text": "러닝 연말결산을 만들고 있어 🔥🔥🔥\n\n피드백 해줄 사람!!\n\n어떤 화면 있으면 좋겠다 or 디자인이 별로다 등등 다 환영해▓",
+      "views": 77,
+      "likes": 0,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18669407278025434",
+      "timestamp": "2026-12-28T07:14:03+0000",
+      "media_type": "CAROUSEL_ALBUM",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dhe8NkGnRhg",
+      "text": "올해 러닝 기록 🏃‍♀️🏃‍♀️\n내년엔 더 꾸준히 뛰어봐야겠어",
+      "views": 46,
+      "likes": 0,
+      "replies": 1,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18124477658148763",
+      "timestamp": "2026-12-28T05:47:02+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DheyQKOmJuB",
+      "text": "내년엔 러닝 목표 뭐로 잡았어?\n10km 완주? 풀코스? 아니면 그냥 주 3회…?\n나는 일단 \"꾸준히\"가 목표인데 이게 제일 어렵더라 🥲",
+      "views": 867,
+      "likes": 0,
+      "replies": 25,
+      "reposts": 1,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18481155376141001",
+      "timestamp": "2026-12-28T05:46:04+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DheyJIQGBS5",
+      "text": "올해 러닝 몇 km 뛰었어?\n나는 기록 안 봐서 감도 안 온다…\n1년 합쳐서 보면 뿌듯할 것 같은데 👀\n다들 올해 목표 채웠는지 궁금해!",
+      "views": 2059,
+      "likes": 1,
+      "replies": 19,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18083478665763342",
+      "timestamp": "2026-12-27T14:45:35+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhdLFxlHWDF",
+      "text": "나랑 맞팔할 러너들 있나!!! 🏃‍♀️🏃‍♀️🏃‍♀️",
+      "views": 1428,
+      "likes": 1,
+      "replies": 20,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18032161181946357",
+      "timestamp": "2026-12-27T12:43:40+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dhc9IywnV74",
+      "text": "러닝 헤어 밴드나 비니 살까 고민 중인데 추천해주라!\n\n적당히 예뻤으면 좋겠고 가성비 좋은 걸로 🙏",
+      "views": 989,
+      "likes": 0,
+      "replies": 1,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17998298982110349",
+      "timestamp": "2026-12-27T12:06:48+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dhc460sHYqT",
+      "text": "러닝 초보인데 보통 러닝할 때 어떤 지표를 많이보나요??\n\n페이스는 알고… 케이던스도 많이 보는 것 같던데 왜 중요해??",
+      "views": 4075,
+      "likes": 0,
+      "replies": 31,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18113417365957066",
+      "timestamp": "2026-12-26T03:08:48+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhZWjg4GMvO",
+      "text": "오늘(토요일) 러닝 날씨 브리핑. \n오늘 서울은 한파주의보가 걸려 있고, 오전 9시 기준 -12°C에 체감 -17°C\n낮에도 최고 -6°C, 체감은 -12~-15°C라 오전 러닝은 가능한 미루기\n\n오늘 꼭 뛰신다면 바람이 조금 잦아드는 오후 4~6시가 그나마 나음\n내일은 최고 -2°C로 한결 풀리지만 오후에 눈 소식이 있긴 함",
+      "views": 226,
+      "likes": 0,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17913204507329311",
+      "timestamp": "2026-12-19T10:01:11+0000",
+      "media_type": "IMAGE",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhIELs_HboD",
+      "text": "우리랑 함께 러너리 채워갈 사람?!",
+      "views": 115,
+      "likes": 0,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17964302577270069",
+      "timestamp": "2026-12-18T06:49:12+0000",
+      "media_type": "VIDEO",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhFJWGaDY07",
+      "text": "겨울이라 페이스가 떨어져ㅠ",
+      "views": 88,
+      "likes": 0,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18237167788330998",
+      "timestamp": "2026-12-18T06:37:43+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DhFIGtUnQ20",
+      "text": "날이 추워서 잘 안 뛰게 된다…\n러닝 인증이라도 하면 좀 동기부여가 되려나?",
+      "views": 1274,
+      "likes": 0,
+      "replies": 7,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17935577451443597",
+      "timestamp": "2026-12-06T14:14:39+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DgnC23rGPFn",
+      "text": "가민 쓸 때 어떤 데이터를 제일 많이 봐?? 👀👀",
+      "views": 1150,
+      "likes": 1,
+      "replies": 1,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17991571292881522",
+      "timestamp": "2026-12-03T01:26:50+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dgd8mmJnXUt",
+      "text": "요즘 손 시려서 장갑 사려는데\n다들 러닝할 때 어떤 장갑 껴??\n\n터치되는 거면 좋겠고\n너무 두꺼우면 땀 찰까봐 고민이야 🧤\n\n추천 좀 해줘!",
+      "views": 1438,
+      "likes": 10,
+      "replies": 13,
+      "reposts": 1,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18133847083831053",
+      "timestamp": "2026-12-01T07:04:08+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DgZZnOPnW03",
+      "text": "다들 가민 많이 사용하는 것 같던데,\n가민만의 장점이 뭐야?? 궁금해 👀\n\n가민 워치도 별도로 사더라구 이것도 좋은지 궁금!",
+      "views": 1956,
+      "likes": 5,
+      "replies": 11,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18155169019558108",
+      "timestamp": "2026-11-29T01:21:07+0000",
+      "media_type": "IMAGE",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DgToxM6HanS",
+      "text": "런태기 온 기획자의 러너리…",
+      "views": 39,
+      "likes": 1,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18398983183164694",
+      "timestamp": "2026-11-12T12:04:32+0000",
+      "media_type": "CAROUSEL_ALBUM",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DfpA4xJnWsc",
+      "text": "오늘 왜케 더움?\n\n간만에 뛰는 러닝이라\n추울까봐 되게 긴장하고 나갔는데",
+      "views": 415,
+      "likes": 8,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17877641319582718",
+      "timestamp": "2026-11-03T12:14:19+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DfR22oHHYiL",
+      "text": "드디어 3달 동안 열심히 만든 러닝 앱을 출시했어!\n뿌듯하다 야호\n\nhttps://apps.apple.com/app/apple-store/id6807295594?pt=129347866&ct=threads&mt=8",
+      "views": 488,
+      "likes": 3,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18104576924528831",
+      "timestamp": "2026-10-29T11:53:25+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DfE8fKjmcNC",
+      "text": "러닝 생각 많을 때 뛰면 어떤 거 같아??\n잘 뛰어진다 vs 더 느려진다",
+      "views": 2208,
+      "likes": 13,
+      "replies": 7,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17916015381496905",
+      "timestamp": "2026-10-29T11:14:00+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DfE3-dcGUjQ",
+      "text": "다들 런태기 어떻게 극복해??",
+      "views": 2579,
+      "likes": 21,
+      "replies": 26,
+      "reposts": 1,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17926877976428083",
+      "timestamp": "2026-10-27T14:05:00+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DfAB9HqGSXr",
+      "text": "러닝하는 데 얼굴 너무 건조하다\n다들 피부관리는 어떻게 해??",
+      "views": 1929,
+      "likes": 4,
+      "replies": 8,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18023631320865958",
+      "timestamp": "2026-10-18T05:08:30+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Den5Zzmmf3G",
+      "text": "러닝 뛰고 싶은데 무릎이 은근하게 아파\n이럴 때 다들 어떻게 해?\n\n기다렸다가 아예 괜찮아지면 뛴다 vs 그냥 뛴다",
+      "views": 8149,
+      "likes": 25,
+      "replies": 49,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 2
+    },
+    {
+      "id": "18157404361525484",
+      "timestamp": "2026-10-17T12:37:29+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DemH_aGmTOD",
+      "text": "러닝 시작한지 3달째\n슬슬 날이 추워지는데 다들 겨울엔 러닝 어떻게 해?\n겨울은 아직 안 겪어봐서 걱정이랄까",
+      "views": 25382,
+      "likes": 37,
+      "replies": 23,
+      "reposts": 1,
+      "quotes": 0,
+      "shares": 2
+    },
+    {
+      "id": "17908075440327203",
+      "timestamp": "2026-10-15T11:44:52+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Deg4YTMGW_u",
+      "text": "요즘같은 날씨 의상을 어떻게 입어야 좋을까?\n\n감기 걸릴까봐 무서워",
+      "views": 503,
+      "likes": 0,
+      "replies": 2,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17940384579367874",
+      "timestamp": "2026-10-14T14:03:36+0000",
+      "media_type": "CAROUSEL_ALBUM",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeejdewnXXX",
+      "text": "세계 최초 핫도그런🌭\n\n러닝 동기부여 강화 프로젝트\n재밌게 그림 그리며 뛰기🏃\n\n색다른 그림(경로) 아이디어 추천 좀!",
+      "views": 408,
+      "likes": 0,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 2,
+      "shares": 0
+    },
+    {
+      "id": "18072380408489349",
+      "timestamp": "2026-10-14T13:07:58+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeedGEAHUEX",
+      "text": "러닝 앱 홍보하려면 내가 먼저 뛰어야 하는데 \n뛰기 싫다 어떡하냐ㅠ",
+      "views": 534,
+      "likes": 5,
+      "replies": 2,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17957549970249064",
+      "timestamp": "2026-10-14T08:16:44+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Ded7w_nneF9",
+      "text": "러닝하기 귀찮아질 때 어떻게 함?\n동기부여되는 방법 추천좀",
+      "views": 3188,
+      "likes": 15,
+      "replies": 44,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18059566496637175",
+      "timestamp": "2026-10-04T12:57:29+0000",
+      "media_type": "VIDEO",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeEr5ZXDLv1",
+      "text": "나의 러닝 경로 ㅋㅋ 스마일 코스야",
+      "views": 62,
+      "likes": 2,
+      "replies": 1,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18016536554947426",
+      "timestamp": "2026-10-04T12:45:08+0000",
+      "media_type": "VIDEO",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeEqfIsnIcB",
+      "text": "지방 사람이 서울 못 떠나는 이유: 러닝 뛰려고\n\n야경이 미친 한강런 이래서 서울이 좋다👟",
+      "views": 28,
+      "likes": 4,
+      "replies": 0,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18151037200537297",
+      "timestamp": "2026-10-04T12:43:07+0000",
+      "media_type": "VIDEO",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeEqQBWieSd",
+      "text": "내 러닝코스 어때 ㅋㅋ\n올라프로 어제의 경로 그려봤어 ㅋㅋ",
+      "views": 480,
+      "likes": 10,
+      "replies": 2,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 1
+    },
+    {
+      "id": "17910829491521532",
+      "timestamp": "2026-10-04T12:28:32+0000",
+      "media_type": "VIDEO",
+      "permalink": "https://www.threads.com/@team.mechuri/post/DeEolBTja7X",
+      "text": "모닝 런닝 완료!\n오늘의 코스는 🦅독수리🦅\n\n어때, 좀 독수리 같아보여?ㅋㅋ",
+      "views": 70,
+      "likes": 5,
+      "replies": 0,
+      "reposts": 1,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "17954904702243566",
+      "timestamp": "2026-09-02T09:48:32+0000",
+      "media_type": "CAROUSEL_ALBUM",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dcx84lGHT0V",
+      "text": "팀 메추리의 러닝 기록 공유 \n\n- 기획자: 5km \n- 개발자1: 5km\n- 개발자2: 4.3km\n\n러닝 경험을 더 재미있게.",
+      "views": 219,
+      "likes": 4,
+      "replies": 2,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    },
+    {
+      "id": "18104828591593746",
+      "timestamp": "2026-08-28T13:01:11+0000",
+      "media_type": "TEXT_POST",
+      "permalink": "https://www.threads.com/@team.mechuri/post/Dcla9QjHaTz",
+      "text": "혹시 내가 뛴 러닝 기록(경로)이 예쁘게 그려진다면 어떨 것 같나요?",
+      "views": 839,
+      "likes": 1,
+      "replies": 2,
+      "reposts": 0,
+      "quotes": 0,
+      "shares": 0
+    }
+  ]
+}

@@ -1,0 +1,141 @@
+{
+  "collected_at": "2026-12-29 KST",
+  "source": "App Store Connect 분석 탭 (Claude in Chrome으로 읽음)",
+  "period": {
+    "start": "2026-12-14",
+    "end": "2026-12-27",
+    "timezone": "UTC"
+  },
+  "totals": {
+    "impressions": 81,
+    "product_page_views": 30,
+    "first_time_downloads": 1,
+    "redownloads": 1,
+    "updates": 0
+  },
+  "cumulative_since_launch": {
+    "period": {
+      "start": "2026-11-03",
+      "end": "2026-12-27"
+    },
+    "impressions": 713,
+    "product_page_views": 195,
+    "first_time_downloads": 24,
+    "redownloads": 5,
+    "updates": 16,
+    "conversion_rate_daily_avg_pct": 6.2
+  },
+  "daily": [
+    {
+      "date": "2026-12-14",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-15",
+      "impressions": 12,
+      "product_page_views": 10,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-16",
+      "impressions": 5,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-17",
+      "impressions": 13,
+      "product_page_views": 1,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-18",
+      "impressions": 7,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-19",
+      "impressions": 17,
+      "product_page_views": 13,
+      "first_time_downloads": 1
+    },
+    {
+      "date": "2026-12-20",
+      "impressions": 4,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-21",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-22",
+      "impressions": 4,
+      "product_page_views": 1,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-23",
+      "impressions": 2,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-24",
+      "impressions": 3,
+      "product_page_views": 1,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-25",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-26",
+      "impressions": 2,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-27",
+      "impressions": 9,
+      "product_page_views": 4,
+      "first_time_downloads": 0
+    }
+  ],
+  "by_source": {
+    "app_store_search": {
+      "impressions": 67,
+      "product_page_views": 18,
+      "first_time_downloads": 1
+    },
+    "app_store_browse": {
+      "impressions": 7,
+      "product_page_views": 5,
+      "first_time_downloads": 0
+    },
+    "app_referrer": {
+      "impressions": 7,
+      "product_page_views": 7,
+      "first_time_downloads": 0
+    },
+    "web_referrer": {
+      "impressions": 0,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    }
+  },
+  "notes": [
+    "재다운로드와 업데이트는 개요 화면의 누적(5, 16)에서 12/15 수집분(4, 16)을 뺀 값",
+    "평점은 App Store 조회로 3개, 5.0",
+    "12/28은 아직 잡히지 않음"
+  ]
+}
