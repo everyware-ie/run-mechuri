@@ -1,0 +1,125 @@
+{
+  "collected_at": "2026-12-15 KST",
+  "source": "App Store Connect 분석 탭 (Claude in Chrome으로 읽음)",
+  "period": {
+    "start": "2026-12-03",
+    "end": "2026-12-13",
+    "timezone": "UTC"
+  },
+  "totals": {
+    "impressions": 30,
+    "product_page_views": 4,
+    "first_time_downloads": 0,
+    "redownloads": 2,
+    "updates": 15
+  },
+  "cumulative_since_launch": {
+    "period": {
+      "start": "2026-11-03",
+      "end": "2026-12-13"
+    },
+    "impressions": 632,
+    "product_page_views": 165,
+    "first_time_downloads": 23,
+    "redownloads": 4,
+    "updates": 16,
+    "conversion_rate_daily_avg_pct": 6.38
+  },
+  "daily": [
+    {
+      "date": "2026-12-03",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-04",
+      "impressions": 8,
+      "product_page_views": 3,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-05",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-06",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-07",
+      "impressions": 3,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-08",
+      "impressions": 0,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-09",
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-10",
+      "impressions": 2,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-11",
+      "impressions": 0,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-12",
+      "impressions": 8,
+      "product_page_views": 1,
+      "first_time_downloads": 0
+    },
+    {
+      "date": "2026-12-13",
+      "impressions": 5,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    }
+  ],
+  "by_source": {
+    "app_store_search": {
+      "impressions": 29,
+      "product_page_views": 4,
+      "first_time_downloads": 0
+    },
+    "app_store_browse": {
+      "impressions": 1,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    "app_referrer": {
+      "impressions": 0,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    },
+    "web_referrer": {
+      "impressions": 0,
+      "product_page_views": 0,
+      "first_time_downloads": 0
+    }
+  },
+  "notes": [
+    "12/3 ~ 12/13 최초 다운로드는 매일 0",
+    "업데이트 15는 12/12 3, 12/13 12. 1.0.2가 12/13 03:59 KST(12/12 UTC)에 출시됨",
+    "재다운로드 2는 12/4, 12/12 하루씩",
+    "세션, 유지율, 충돌은 데이터 부족",
+    "12/14는 아직 잡히지 않음"
+  ]
+}
