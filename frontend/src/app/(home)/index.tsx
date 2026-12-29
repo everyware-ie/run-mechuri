@@ -25,7 +25,7 @@ import { isSampleRun } from '@/lib/sample-run';
 import { useCreationFlow } from '@/state/creation-flow';
 import { useMyBoards } from '@/hooks/use-my-boards';
 import { accountEnabled, checkSession, getSavedToken, isLoggedIn, onSessionLost } from '@/lib/account';
-import { startBackup } from '@/lib/backup';
+import { startBackup, useBackupState } from '@/lib/backup';
 import { onBoardChange, tellBoardChange } from '@/lib/board-changes';
 import { inviteIdFromText, renameBoard, type BoardView } from '@/lib/drawing';
 import {
@@ -137,6 +137,14 @@ export default function HomeScreen() {
     getPendingInvite().then((invite) => { if (alive && invite) router.push(`/drawing/invite/${invite.id}`); });
     return () => { alive = false; };
   }, [checkedConnection]));
+  // 로그인 FRD §5-0: 올릴 러닝 기록이 있으면 저장해도 되는지 한 번 묻는다. 초대를 받고 온 길이면 초대가 먼저다
+  const { needsConsent } = useBackupState();
+  useFocusEffect(useCallback(() => {
+    if (!checkedConnection || !needsConsent) return;
+    let alive = true;
+    getPendingInvite().then((invite) => { if (alive && !invite) router.push('/account/health-consent?kind=records&ask=1'); });
+    return () => { alive = false; };
+  }, [checkedConnection, needsConsent]));
   // 되돌릴 시간이 남은 채 앱을 벗어나면 그때 지운다. 꺼져서 못 지운 것은 열 때 마저 지운다
   useEffect(() => {
     if (!checkedConnection) return;

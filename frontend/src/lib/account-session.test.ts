@@ -1,5 +1,6 @@
 // 로그인 FRD §2 로그인 입구: 앱을 열 때 저장된 로그인 확인
 const mockStore: { token: string | null } = { token: null };
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-secure-store', () => ({
   getItemAsync: async () => mockStore.token,
   setItemAsync: async (_key: string, value: string) => { mockStore.token = value; },

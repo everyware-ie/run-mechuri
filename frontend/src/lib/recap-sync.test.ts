@@ -14,6 +14,7 @@ const ROUTE = [{ latitude: 37.5, longitude: 127, timestamp: '2026-10-18T06:00:01
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  await AsyncStorage.setItem('healthConsent.recap', 'yes');
   mockRequest.mockReset().mockResolvedValue({ ok: true });
   mockGetRoute.mockReset().mockResolvedValue({ coordinates: ROUTE });
 });
@@ -50,5 +51,13 @@ test('이벤트를 보내다 실패해도 던지지 않는다', async () => {
 
 test('로그아웃하거나 계정이 바뀌면 남은 기록을 올리지 않는다', async () => {
   await syncRecapRuns('old-token', [run('a'), run('b')]);
+  expect(mockRequest).not.toHaveBeenCalled();
+});
+
+test.each([null, 'no'])('저장 동의가 %s이면 건강 앱 달리기를 올리지 않는다', async (answer) => {
+  if (answer) await AsyncStorage.setItem('healthConsent.recap', answer);
+  else await AsyncStorage.removeItem('healthConsent.recap');
+  await syncRecapRuns('tok', [run('a')]);
+  expect(mockGetRoute).not.toHaveBeenCalled();
   expect(mockRequest).not.toHaveBeenCalled();
 });

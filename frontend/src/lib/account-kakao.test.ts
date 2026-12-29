@@ -1,4 +1,5 @@
 const mockLogin = jest.fn();
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@react-native-kakao/core', () => ({ initializeKakaoSDK: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@react-native-kakao/user', () => ({ login: mockLogin, me: async () => ({ id: 42 }) }));
 

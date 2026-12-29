@@ -1,4 +1,5 @@
 // 로그인 FRD §7-2 탈퇴: Apple은 취소하면 멈추고, 카카오 연결 끊기가 실패해도 우리 계정은 지운다
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-secure-store', () => ({ getItemAsync: jest.fn(), setItemAsync: jest.fn(), deleteItemAsync: jest.fn() }));
 const mockSignInAsync = jest.fn();
 jest.mock('expo-apple-authentication', () => ({ signInAsync: mockSignInAsync }));

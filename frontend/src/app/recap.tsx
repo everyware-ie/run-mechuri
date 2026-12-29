@@ -5,11 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
 import { LABEL } from '@/components/recap-card-parts';
+import { HealthConsent } from '@/components/health-consent';
 import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { RecapSourcePick } from '@/components/recap-source-pick';
 import { StoryCard, type RecapScene } from '@/components/recap-story';
 import { Colors, Fonts } from '@/constants/theme';
+import { getHealthConsent, setHealthConsent } from '@/lib/health-consent';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, groupBySource, RECAP_YEAR, type Recap, type RecapSource } from '@/lib/recap';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
@@ -23,6 +25,7 @@ import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridge
 
 type Phase =
   | { name: 'intro' }
+  | { name: 'consent' }
   | { name: 'loading' }
   | { name: 'empty' }
   | { name: 'error' }
@@ -69,6 +72,14 @@ export default function RecapScreen() {
     }
   }, [finish]);
 
+  // 로그인 FRD §5-0: 건강 앱 기록을 저장해도 되는지 아직 묻지 않았으면 먼저 묻는다. 올릴 계정이 없으면 묻지 않는다
+  const begin = async () => {
+    const ask = !!(await recapToken()) && (await getHealthConsent('recap')) === null;
+    if (!alive.current) return;
+    if (ask) setPhase({ name: 'consent' });
+    else void start();
+  };
+
   const openSettings = () => {
     setSettingsError('');
     void Linking.openSettings().catch(() => setSettingsError('설정을 열지 못했어요. 아이폰 설정 → 앱 → Runary에서 건강 데이터 접근을 확인해 주세요.'));
@@ -109,9 +120,13 @@ export default function RecapScreen() {
             <Text style={styles.sub}>2026년 Apple 건강에 저장된 달리기로 만들어요</Text>
           </View>
           <View style={{ flex: 1 }} />
-          {/* 건강 기록을 서버에 저장한다는 것을 누르기 전에 알린다(리캡 FRD §8, 2026-12-27 지민) */}
-          <Text style={styles.note}>기록은 계정에 저장돼요</Text>
-          <PrimaryButton title="내 러닝 리캡 만들기" onPress={() => { void start(); }} />
+          <PrimaryButton title="내 러닝 리캡 만들기" onPress={() => { void begin(); }} />
+        </View>
+      )}
+
+      {phase.name === 'consent' && (
+        <View style={{ flex: 1, paddingBottom: insets.bottom }}>
+          <HealthConsent kind="recap" onAnswer={async (yes) => { await setHealthConsent('recap', yes ? 'yes' : 'no'); void start(); }} />
         </View>
       )}
 
@@ -181,7 +196,6 @@ const styles = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, paddingHorizontal: 24, paddingBottom: 34 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  note: { fontFamily: Fonts.sans, fontSize: 13, lineHeight: 19, color: Colors.textMuted, textAlign: 'center', marginBottom: 12 },
   introText: { gap: 8, marginTop: 26 },
   example: { alignSelf: 'center', marginTop: 6 },
   exampleFrame: { borderRadius: 15, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(237,241,245,0.1)' },

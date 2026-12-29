@@ -31,7 +31,8 @@ jest.mock('@/components/archive-tile', () => ({ ArchiveTile: () => null }));
 jest.mock('@/components/toast', () => ({ BottomToast: () => null }));
 jest.mock('@/lib/connection-store', () => ({ hasConnectedOnce: async () => true, markConnectedOnce: async () => {} }));
 jest.mock('@/lib/draft-store', () => ({ getDraft: async () => null }));
-jest.mock('@/lib/backup', () => ({ startBackup: async () => {} }));
+let mockNeedsConsent = false;
+jest.mock('@/lib/backup', () => ({ startBackup: async () => {}, useBackupState: () => ({ needsConsent: mockNeedsConsent }) }));
 jest.mock('@/lib/sample-run', () => ({ isSampleRun: () => false }));
 jest.mock('@/lib/seen-boards', () => ({ seenBoards: async () => new Set(), isFresh: () => false }));
 jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ loadDraft: jest.fn() }) }));
@@ -77,7 +78,7 @@ const pick = async (id: string) => {
 };
 
 beforeEach(() => {
-  jest.clearAllMocks(); mockClip = ''; mockInvite = null; mockLoggedIn = true; mockCheck = async () => true;
+  jest.clearAllMocks(); mockClip = ''; mockInvite = null; mockLoggedIn = true; mockCheck = async () => true; mockNeedsConsent = false;
   mockVideos = [{ id: 'v1', runDate: '2026-12-10' }, { id: 'v2', runDate: '2026-12-01' }];
   Object.assign(mockMine, { page: { ongoing: [], ended: [ended('b1', '2026-12-05')], next: null }, error: '', moreFailed: false });
 });
@@ -211,4 +212,14 @@ it('로그인하기 전에 누른 초대가 있으면 이어서 연다', async (
   mockInvite = { id: 'b9' };
   await open();
   expect(mockRouter.push).toHaveBeenCalledWith('/drawing/invite/b9');
+});
+
+it('올릴 러닝 기록이 있으면 저장해도 되는지 묻고, 초대를 받고 온 길이면 초대가 먼저다', async () => {
+  mockNeedsConsent = true;
+  await open();
+  expect(mockRouter.push).toHaveBeenCalledWith('/account/health-consent?kind=records&ask=1');
+  act(() => renderer.unmount());
+  mockRouter.push.mockClear(); mockInvite = { id: 'b9' };
+  await open();
+  expect(mockRouter.push.mock.calls).toEqual([['/drawing/invite/b9']]);
 });

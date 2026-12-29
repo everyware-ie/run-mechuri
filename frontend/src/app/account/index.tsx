@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenHeader } from '@/components/screen-header';
@@ -9,6 +9,7 @@ import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { fetchMe, forgetSession, getSavedToken, type Me } from '@/lib/account';
 import { stopBackup, useBackupState } from '@/lib/backup';
+import { getHealthConsent, type HealthConsentAnswer, type HealthConsentKind } from '@/lib/health-consent';
 import { goToLogin } from '@/lib/navigation';
 import { leaveDeletes } from '@/lib/pending-delete';
 import { forgetPush } from '@/lib/push';
@@ -21,6 +22,13 @@ type State = { kind: 'loading' } | { kind: 'loggedIn'; me: Me } | { kind: 'error
 
 const PROVIDER_LABEL = { APPLE: 'Apple', KAKAO: '카카오' } as const;
 
+/** FRD §5-0 저장 동의. 누르면 내용을 다시 보고 바꾼다 */
+const CONSENTS: { kind: HealthConsentKind; label: string }[] = [
+  { kind: 'records', label: '측정한 러닝' },
+  { kind: 'recap', label: '리캡에 쓴 달리기' },
+];
+const CONSENT_LABEL = { yes: '동의함', no: '동의 안 함' } as const;
+
 /** FRD §2-1 백업 시각 형식 `11월 23일 14시 03분` */
 const formatBackupTime = (ms: number) => {
   const d = new Date(ms);
@@ -30,6 +38,7 @@ const formatBackupTime = (ms: number) => {
 export default function AccountScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const backup = useBackupState();
+  const [consents, setConsents] = useState<Partial<Record<HealthConsentKind, HealthConsentAnswer | null>>>({});
 
   const load = useCallback(async (isActive: () => boolean) => {
     try {
@@ -68,13 +77,15 @@ export default function AccountScreen() {
   useFocusEffect(useCallback(() => {
     let active = true;
     void load(() => active);
+    void Promise.all([getHealthConsent('records'), getHealthConsent('recap')])
+      .then(([records, recap]) => { if (active) setConsents({ records, recap }); });
     return () => { active = false; };
   }, [load]));
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScreenHeader title="내 계정" />
-      <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.body}>
         {state.kind === 'loading' && <ActivityIndicator color={Colors.textMuted} style={{ marginTop: 40 }} />}
 
         {state.kind === 'loggedIn' && (
@@ -128,6 +139,27 @@ export default function AccountScreen() {
                 )}
               </View>
             )}
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>건강 기록 저장</Text>
+              <View style={styles.card}>
+                {CONSENTS.map(({ kind, label }, i) => {
+                  const answer = consents[kind];
+                  const value = answer ? CONSENT_LABEL[answer] : '선택 안 함';
+                  return (
+                    <Pressable key={kind} onPress={() => router.push(`/account/health-consent?kind=${kind}`)}
+                      accessibilityRole="button" accessibilityLabel={`${label} 저장 ${value}, 변경`}
+                      style={({ pressed }) => [styles.row, i === 0 && styles.rowDivider, pressed && styles.pressed]}>
+                      <Text style={styles.rowKey}>{label}</Text>
+                      <View style={styles.rowValueWrap}>
+                        <Text style={styles.rowValue}>{value}</Text>
+                        <SymbolView name="chevron.right" size={13} tintColor={Colors.textMuted} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text lineBreakStrategyIOS="hangul-word" style={styles.hint}>동의를 취소하면 더 저장하지 않아요. 이미 저장된 기록은 탈퇴하면 지워져요.</Text>
+            </View>
             <View style={{ flex: 1 }} />
             <View style={styles.footer}>
               <ThemedButton title="로그아웃" variant="outline" onPress={confirmLogout} />
@@ -147,20 +179,21 @@ export default function AccountScreen() {
             <ThemedButton title="다시 시도" variant="outline" onPress={() => { setState({ kind: 'loading' }); void load(() => true); }} />
           </View>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
-  body: { flex: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 22 },
+  body: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 22 },
   footer: { gap: 6, alignItems: 'stretch' },
   withdraw: { height: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   withdrawText: { fontFamily: Fonts.sans, fontSize: 14, color: Colors.textMuted },
   promo: { borderRadius: Radius.card, backgroundColor: Colors.bgCard, paddingVertical: 24, paddingHorizontal: 22, gap: 20 },
   promoText: { fontFamily: Fonts.sansBold, fontSize: 17, lineHeight: 27, color: Colors.text },
   section: { gap: 10 },
+  sectionTitle: { paddingLeft: 4, fontFamily: Fonts.sans, fontSize: 13, color: Colors.textMuted },
   mono: { paddingLeft: 4, fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
   card: { borderRadius: Radius.card, backgroundColor: Colors.bgCard, paddingHorizontal: 18, paddingVertical: 4 },
   row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },

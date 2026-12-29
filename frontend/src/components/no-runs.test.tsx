@@ -5,6 +5,7 @@ import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { NoRuns } from './no-runs';
 
 // FRD: group-drawing §5 올릴 기록이 없을 때
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
 jest.mock('@/lib/navigation', () => ({ goBackOrHome: jest.fn() }));
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ trackingEnabled: true }));
