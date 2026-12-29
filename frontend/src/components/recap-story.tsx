@@ -43,7 +43,9 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
   const inner = 226 * s;
   const t = (size: number, extra?: object) => ({ fontSize: size * s, ...extra });
 
-  const title = (text: string) => <Text style={[styles.title, t(16, { lineHeight: 23 * s, marginTop: 26 * s })]}>{text}</Text>;
+  const title = (text: string, words = false) => (
+    <Text lineBreakStrategyIOS={words ? 'hangul-word' : undefined} style={[styles.title, t(16, { lineHeight: 23 * s, marginTop: 26 * s })]}>{text}</Text>
+  );
   const stat = (label: string, value: string) => (
     <View style={{ flex: 1, gap: 6 * s }}>
       <Text style={[styles.statKey, t(8)]}>{label}</Text>
@@ -123,9 +125,10 @@ export const StoryCard = forwardRef<View, Props>(function StoryCard({ scene, car
       const line = metaphorLine(recap.totals.distanceMeters, recap.distanceMetaphor);
       body = (
         <>
-          {title(line.text.replace(', ', ',\n'))}
+          {title(line.text.replace(', ', ',\n'), true)}
           <View style={styles.middle}>
-            <Text style={[styles.big, styles.glow, t(78, { lineHeight: 78 * s, letterSpacing: -3 * s })]}>{line.big}</Text>
+            {/* 빛번짐이 글자 칸에서 잘리지 않게 둘레에 여백을 두고 같은 만큼 바깥 여백을 뺀다 */}
+            <Text style={[styles.big, styles.glow, t(78, { lineHeight: 78 * s, letterSpacing: -3 * s, padding: 32 * s, margin: -32 * s })]}>{line.big}</Text>
             <View style={{ marginTop: 22 * s, maxWidth: inner }}><Circles ratio={recap.distanceMetaphor.ratio} size={22 * s} /></View>
           </View>
         </>

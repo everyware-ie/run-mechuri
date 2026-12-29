@@ -198,9 +198,10 @@ export function RecapCards({ recap, runs, sample, token, onClose }: Props) {
         const line = metaphorLine(recap.totals.distanceMeters, recap.distanceMetaphor);
         return (
           <>
-            <Text style={cardText.title}>{line.text}</Text>
+            <Text lineBreakStrategyIOS="hangul-word" style={cardText.title}>{line.text}</Text>
             <View style={styles.centerFill}>
-              <Text style={[styles.hugeNumber, { fontSize: 120, lineHeight: 120, letterSpacing: -5 }, cardText.glow]}>{line.big}</Text>
+              {/* 글자 그림자(빛번짐)가 글자 칸에서 잘리지 않게 칸 둘레에 여백을 두고, 같은 만큼 바깥 여백을 빼서 자리는 그대로 둔다 */}
+              <Text style={[styles.hugeNumber, { fontSize: 120, lineHeight: 120, letterSpacing: -5, padding: 32, margin: -32 }, cardText.glow]}>{line.big}</Text>
               <View style={{ marginTop: 22 }}><Circles ratio={recap.distanceMetaphor.ratio} /></View>
               <Text style={[styles.mono, { marginTop: 14 }]}>{UNIT_LABEL[recap.distanceMetaphor.unit]}</Text>
             </View>
@@ -348,7 +349,10 @@ export function RecapCards({ recap, runs, sample, token, onClose }: Props) {
               <SymbolView name="square.and.arrow.up" size={16} tintColor={Colors.text} />
               <Text style={styles.shareText}>이 카드 공유</Text>
             </Pressable>
-            <Text style={styles.tap}>눌러서 다음 ›</Text>
+            {/* 버튼처럼 보이지 않는 안내 글. 눌러도 카드 오른쪽을 누른 것과 같이 다음으로 넘어간다 */}
+            <Pressable onPress={next} accessibilityLabel="다음 카드" style={styles.tapArea}>
+              <Text style={styles.tap}>눌러서 다음</Text>
+            </Pressable>
           </>
         )}
       </View>
@@ -433,6 +437,8 @@ const styles = StyleSheet.create({
   share: { flex: 1, height: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(237,241,245,0.28)', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   shareText: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text },
   tap: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
+  // 글자보다 조금 넓게 눌리게 하되, 공유 버튼의 폭은 그대로 둔다
+  tapArea: { height: 52, paddingLeft: 12, justifyContent: 'center' },
   primary: { flex: 1, height: 56, borderRadius: 28, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' },
   primaryText: { fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.accentText },
   sheetTitle: { fontFamily: Fonts.sansBold, fontSize: 20, color: Colors.text, marginBottom: 22 },
