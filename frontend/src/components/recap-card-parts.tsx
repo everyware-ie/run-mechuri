@@ -29,8 +29,17 @@ export function Bars({ values, labels, width, height, highlight, barWidth, label
         const on = i === highlight;
         return (
           <Rect key={`b${i}`} x={x} y={plot - h} width={barWidth} height={h} rx={Math.min(4, barWidth / 3)}
-            fill={on ? Colors.accent : MUTED_BAR} onPress={onPressBar ? () => onPressBar(i) : undefined} />
+            fill={on ? Colors.accent : MUTED_BAR} />
         );
+      })}
+      {/* 막대 사이를 눌러도 가까운 막대가 골라지게, 막대마다 칸 전체 폭의 투명한 터치 영역을 위에 덮는다.
+          카드 넘김으로 새어 나가지 않는다(2026-12-29 피드백) */}
+      {onPressBar && values.map((_, i) => {
+        const center = i * step + barWidth / 2;
+        const half = values.length > 1 ? step / 2 : width / 2;
+        const left = Math.max(0, center - half);
+        const right = Math.min(width, center + half);
+        return <Rect key={`t${i}`} x={left} y={0} width={right - left} height={height} fill="transparent" onPress={() => onPressBar(i)} />;
       })}
       {labels.map((label, i) => label && (
         <SvgText key={`l${i}`} x={i * step + barWidth / 2} y={height - 5} textAnchor="middle" fontSize={labelSize}
