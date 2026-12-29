@@ -54,7 +54,7 @@ related: [../../decisions/2026-12-27-running-recap.md, ../../decisions/2026-11-2
 지금까지 서버 백업 대상은 Runary로 측정한 기록뿐이었다([로그인 PRD](account-login.md) §4 계정에 무엇이 남나). Apple 건강에서 읽은 기록을 서버에 두는 것은 리캡이 처음이다.\
 그래서 출시 전에 아래를 함께 처리한다.
 
-- 처리방침과 App Store 개인정보 항목에 건강·피트니스 데이터 수집을 추가한다([개정안](../../ops/recap-release-2027-01/privacy-draft.md)). `내 러닝 리캡 만들기`를 처음 누르면 저장해도 되는지 따로 묻는다([로그인 FRD](../frd/account-login.md) §5-0 저장 동의)
+- 처리방침과 App Store 개인정보 항목에 건강·피트니스 데이터 수집을 추가한다([개정안](../../ops/recap-release-2027-01/privacy-draft.md)). 아직 답하지 않은 사람이 `내 러닝 리캡 만들기`를 누르면 저장해도 되는지 먼저 묻는다([로그인 FRD](../frd/account-login.md) §5-0 저장 동의)
 - 탈퇴하면 저장한 건강 기록도 함께 지운다
 - 건강 기록은 리캡을 만들고 다시 보여주는 데만 쓴다. 광고나 제3자 제공에 쓰지 않는다([App Review Guidelines 5.1.3](https://developer.apple.com/app-store/review/guidelines/#health-and-health-research))
 
