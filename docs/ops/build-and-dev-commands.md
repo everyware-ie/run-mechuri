@@ -34,6 +34,28 @@ npx eas-cli submit:status --platform ios --profile production
 
 4. 제출한 버전과 빌드 번호가 VALID, IN_BETA_TESTING, 미만료인지 확인하고 이 문서에 소스, 빌드, 제출 결과를 남긴다. 실기기에서는 미백업 기록이 로그인한 계정으로 올라가므로 테스트용 기기와 계정을 쓴다.
 
+## 2026-12-29 정식 제출용 1.2.0(66)
+
+리캡, 러너리즈, 저장 동의가 들어간 정식 제출용 빌드다. 63번 뒤로 [리캡 피드백 반영 PR](https://github.com/everyware-ie/run-mechuri/pull/203)과 [저장 동의 PR](https://github.com/everyware-ie/run-mechuri/pull/205)이 더해졌다.
+
+- 소스: main `b3bf820`. 깨끗한 체크아웃에서 `internal-tracking` 프로필로 빌드했다
+- EAS 빌드: [`c0d5ab4e`](https://expo.dev/accounts/team-mechuri/projects/mechuri/builds/c0d5ab4e-cf43-4894-a103-ce180d5de213), `FINISHED`. 약 8분 40초
+- EAS 제출: [`9527e3ed`](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/9527e3ed-1a7f-40e1-9e99-7ec876b2d5a2). 2026-12-29 22:29 KST에 내부 테스트 `in beta testing`을 확인했다
+- App Store Connect 1.2.0에 66번을 연결하고 설명, 새로운 기능, 심사 메모를 넣었다. 출시는 수동이다
+- IPA SHA-256: `54da363b9e6b9302f5d25f0171589a5ae6c1fd522ee95d8aeda8855e7e810e98`
+
+**64번과 65번은 올리지 않았다.** 64번에는 저장 동의가 없다. 65번은 동의 화면을 아래 창으로 바꾸기로 하면서 빌드를 취소했다.
+
+**IPA에서 확인한 것.** 버전과 빌드 번호(앱, 워치, 잠금화면 확장), 서명, `aps-environment: production`, Apple 로그인과 HealthKit 권한, 측정 플래그, OTA 채널과 버전 `1.2.0`, `ko.lproj` 하나, 운영 서버 주소, 저장 동의 문구. 로컬 주소와 시연용 코드는 없다.
+
+**같은 날 1.1.0(59)을 App Store에 출시했다.** 12월에 심사를 통과해 출시 대기 중이던 빌드다.
+
+**남은 것**
+
+- App Store 심사 제출: 심사용 러너리즈 초대 링크를 받으면 [심사 메모](app-store-review-notes.md)와 함께 넣고 제출한다
+- 아이폰에서 저장에 동의한 뒤 리캡을 만들어 건강 앱 달리기가 올라가는지 확인한다 `[확인 필요]`
+- 알림은 서버에 애플 알림 키를 넣어야 나간다([알림 켜기](../../backend/CLOUD-RUN.md#알림-켜기)). 앱을 다시 빌드할 필요는 없다
+
 ## 2026-12-28 리캡 내부 TestFlight 1.2.0(62·63)과 OTA
 
 [2026 러닝 리캡](../product/features/running-recap.md)을 담은 빌드다. 둘 다 `internal-tracking` 프로필이고 OTA 채널도 `internal-tracking`, 런타임은 `1.2.0`이다.
