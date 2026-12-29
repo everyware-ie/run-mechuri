@@ -28,7 +28,7 @@ describe('백업 (로그인 FRD §5)', () => {
 describe('저장 동의 (로그인 FRD §5-0)', () => {
   const load = (saved: string | null) => {
     jest.resetModules();
-    const store = new Map<string, string>(saved ? [['healthConsent.records', saved]] : []);
+    const store = new Map<string, string>(saved ? [['healthConsent', saved]] : []);
     const uploadRecord = jest.fn(async () => {});
     jest.doMock('@react-native-async-storage/async-storage', () => ({
       getItem: async (k: string) => store.get(k) ?? null,
@@ -52,11 +52,11 @@ describe('저장 동의 (로그인 FRD §5-0)', () => {
   it('동의하면 바로 올리고, 취소하면 그 뒤로 올리지 않는다', async () => {
     const { backup, uploadRecord, store } = load(null);
     const checking = backup.startBackup();
-    await backup.answerBackupConsent(true);
+    await backup.answerHealthConsent(true);
     await checking; await settle(); await backup.startBackup();
     expect(uploadRecord).toHaveBeenCalledTimes(1);
     store.delete('backup.uploadedRecordIds');
-    await backup.answerBackupConsent(false);
+    await backup.answerHealthConsent(false);
     await settle(); await backup.startBackup();
     expect(uploadRecord).toHaveBeenCalledTimes(1);
   });

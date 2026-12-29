@@ -5,13 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
 import { LABEL } from '@/components/recap-card-parts';
-import { HealthConsent } from '@/components/health-consent';
+import { HealthConsentSheet } from '@/components/health-consent-sheet';
 import { RecapCards } from '@/components/recap-cards';
 import { RecapRouteMark } from '@/components/recap-route-mark';
 import { RecapSourcePick } from '@/components/recap-source-pick';
 import { StoryCard, type RecapScene } from '@/components/recap-story';
 import { Colors, Fonts } from '@/constants/theme';
-import { getHealthConsent, setHealthConsent } from '@/lib/health-consent';
+import { answerHealthConsent } from '@/lib/backup';
+import { getHealthConsent } from '@/lib/health-consent';
 import { goBackOrHome } from '@/lib/navigation';
 import { buildRecap, groupBySource, RECAP_YEAR, type Recap, type RecapSource } from '@/lib/recap';
 import { SAMPLE_RECAP, SAMPLE_RUNS } from '@/lib/recap-sample';
@@ -25,7 +26,6 @@ import HealthKitBridge from '../../modules/health-kit-bridge/src/HealthKitBridge
 
 type Phase =
   | { name: 'intro' }
-  | { name: 'consent' }
   | { name: 'loading' }
   | { name: 'empty' }
   | { name: 'error' }
@@ -39,6 +39,9 @@ export default function RecapScreen() {
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>({ name: 'intro' });
   const [settingsError, setSettingsError] = useState('');
+  /** 저장해도 되는지 묻는 창. 답하면 창이 다 내려간 뒤에 만들기 시작한다 */
+  const [asking, setAsking] = useState(false);
+  const answered = useRef(false);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
 
@@ -72,11 +75,11 @@ export default function RecapScreen() {
     }
   }, [finish]);
 
-  // 로그인 FRD §5-0: 건강 앱 기록을 저장해도 되는지 아직 묻지 않았으면 먼저 묻는다. 올릴 계정이 없으면 묻지 않는다
+  // 로그인 FRD §5-0: 러닝 기록을 저장해도 되는지 아직 묻지 않았으면 먼저 묻는다. 올릴 계정이 없으면 묻지 않는다
   const begin = async () => {
-    const ask = !!(await recapToken()) && (await getHealthConsent('recap')) === null;
+    const ask = !!(await recapToken()) && (await getHealthConsent()) === null;
     if (!alive.current) return;
-    if (ask) setPhase({ name: 'consent' });
+    if (ask) setAsking(true);
     else void start();
   };
 
@@ -124,11 +127,9 @@ export default function RecapScreen() {
         </View>
       )}
 
-      {phase.name === 'consent' && (
-        <View style={{ flex: 1, paddingBottom: insets.bottom }}>
-          <HealthConsent kind="recap" onAnswer={async (yes) => { await setHealthConsent('recap', yes ? 'yes' : 'no'); void start(); }} />
-        </View>
-      )}
+      <HealthConsentSheet visible={asking} onClose={() => setAsking(false)}
+        onAnswer={async (yes) => { await answerHealthConsent(yes); answered.current = true; setAsking(false); }}
+        onDismissed={() => { if (answered.current) { answered.current = false; void start(); } }} />
 
       {phase.name === 'loading' && (
         <View style={[styles.body, styles.center, { gap: 28 }]}>

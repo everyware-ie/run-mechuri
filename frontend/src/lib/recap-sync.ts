@@ -50,7 +50,7 @@ async function upload(token: string, runs: RecapRun[]) {
   // ponytail: 한 건씩 차례로 올린다. 한 해 수백 건이면 몇 건씩 동시에 올리기
   for (const run of runs.filter(r => !uploaded.has(r.id))) {
     // 로그아웃하거나 다른 계정으로 바뀌면 멈춘다
-    if ((await getSavedToken()) !== token || (await getHealthConsent('recap')) !== 'yes') return;
+    if ((await getSavedToken()) !== token || (await getHealthConsent()) !== 'yes') return;
     try {
       const coordinates = run.isIndoor ? [] : (await HealthKitBridge.getRoute(run.id)).coordinates;
       const res = await request(`/me/recap/runs/${encodeURIComponent(run.id)}`, { method: 'PUT', token, body: JSON.stringify(toRecapUpload(run, coordinates)) });

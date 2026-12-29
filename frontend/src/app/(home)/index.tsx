@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StartupLoading } from '@/components/startup-loading';
 import { ArchiveTile } from '@/components/archive-tile';
 import { CreateSheet, type CreatedNext } from '@/components/create-sheet';
+import { HealthConsentSheet } from '@/components/health-consent-sheet';
 import { RecapBanner } from '@/components/recap-banner';
 import { RenameDialog } from '@/components/rename-dialog';
 import { RunariesCard } from '@/components/runaries-card';
@@ -25,7 +26,7 @@ import { isSampleRun } from '@/lib/sample-run';
 import { useCreationFlow } from '@/state/creation-flow';
 import { useMyBoards } from '@/hooks/use-my-boards';
 import { accountEnabled, checkSession, getSavedToken, isLoggedIn, onSessionLost } from '@/lib/account';
-import { startBackup, useBackupState } from '@/lib/backup';
+import { answerHealthConsent, startBackup, useBackupState } from '@/lib/backup';
 import { onBoardChange, tellBoardChange } from '@/lib/board-changes';
 import { inviteIdFromText, renameBoard, type BoardView } from '@/lib/drawing';
 import {
@@ -138,11 +139,13 @@ export default function HomeScreen() {
     return () => { alive = false; };
   }, [checkedConnection]));
   // 로그인 FRD §5-0: 올릴 러닝 기록이 있으면 저장해도 되는지 한 번 묻는다. 초대를 받고 온 길이면 초대가 먼저다
+  // 답하지 않고 닫으면 다음에 앱을 열 때 다시 묻는다
   const { needsConsent } = useBackupState();
+  const [consent, setConsent] = useState<'wait' | 'ask' | 'later'>('wait');
   useFocusEffect(useCallback(() => {
     if (!checkedConnection || !needsConsent) return;
     let alive = true;
-    getPendingInvite().then((invite) => { if (alive && !invite) router.push('/account/health-consent?kind=records&ask=1'); });
+    getPendingInvite().then((invite) => { if (alive && !invite) setConsent((now) => (now === 'wait' ? 'ask' : now)); });
     return () => { alive = false; };
   }, [checkedConnection, needsConsent]));
   // 되돌릴 시간이 남은 채 앱을 벗어나면 그때 지운다. 꺼져서 못 지운 것은 열 때 마저 지운다
@@ -407,6 +410,7 @@ export default function HomeScreen() {
         </View>
       )}
 
+      <HealthConsentSheet visible={needsConsent && consent === 'ask'} onAnswer={answerHealthConsent} onClose={() => setConsent('later')} />
       <CreateSheet visible={creating} onClose={() => setCreating(false)} onCreated={created} />
       <BottomSheet visible={!!menu} onClose={() => setMenu(null)}>
         <Text numberOfLines={1} style={styles.menuTitle}>{menu ? boardName(menu.board, today) : ''}</Text>

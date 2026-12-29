@@ -2,6 +2,7 @@ import { act } from 'react';
 import { create, type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
 
+import { HealthConsentSheet } from '../components/health-consent-sheet';
 import HomeScreen from '../app/(home)/index';
 import { deleteState, undoDelete } from './pending-delete';
 import type { BoardSummary } from './runaries';
@@ -214,12 +215,16 @@ it('로그인하기 전에 누른 초대가 있으면 이어서 연다', async (
   expect(mockRouter.push).toHaveBeenCalledWith('/drawing/invite/b9');
 });
 
-it('올릴 러닝 기록이 있으면 저장해도 되는지 묻고, 초대를 받고 온 길이면 초대가 먼저다', async () => {
+it('올릴 러닝 기록이 있으면 저장해도 되는지 묻고, 닫으면 이번에는 다시 묻지 않는다. 초대를 받고 온 길이면 초대가 먼저다', async () => {
+  const sheet = () => renderer.root.findByType(HealthConsentSheet).props;
   mockNeedsConsent = true;
   await open();
-  expect(mockRouter.push).toHaveBeenCalledWith('/account/health-consent?kind=records&ask=1');
+  expect(sheet().visible).toBe(true);
+  await act(async () => { sheet().onClose(); });
+  expect(sheet().visible).toBe(false);
   act(() => renderer.unmount());
-  mockRouter.push.mockClear(); mockInvite = { id: 'b9' };
+  mockInvite = { id: 'b9' };
   await open();
+  expect(sheet().visible).toBe(false);
   expect(mockRouter.push.mock.calls).toEqual([['/drawing/invite/b9']]);
 });

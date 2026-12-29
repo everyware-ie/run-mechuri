@@ -92,9 +92,9 @@ export function startBackup(): Promise<void> {
   return running;
 }
 
-/** §5-0 저장 동의의 답. 동의하면 바로 올리기 시작하고, 동의하지 않으면 올리던 것을 멈춘다 */
-export async function answerBackupConsent(yes: boolean) {
-  await setHealthConsent('records', yes ? 'yes' : 'no');
+/** §5-0 저장 동의의 답. 동의하면 바로 올리기 시작하고, 동의하지 않으면 올리던 것을 멈춘다. 리캡에 쓴 달리기도 이 답을 따른다 */
+export async function answerHealthConsent(yes: boolean) {
+  await setHealthConsent(yes ? 'yes' : 'no');
   setState({ needsConsent: false });
   // 동의를 묻느라 끝난 확인이 남아 있으면 그것이 끝난 뒤에 새로 시작한다
   if (yes) void Promise.resolve(running).catch(() => {}).then(startBackup);
@@ -111,7 +111,7 @@ async function runBackup() {
   const uploaded = await readUploaded();
   const { records } = await Tracking.records();
   const pending = recordsToUpload(records, uploaded);
-  const consent = await getHealthConsent('records');
+  const consent = await getHealthConsent();
   if (consent !== 'yes') {
     // 올리지 않기로 한 기록은 "백업되지 않은 기록"으로 세지 않는다
     setState({ progress: null, remaining: 0, needsConsent: consent === null && pending.length > 0 });

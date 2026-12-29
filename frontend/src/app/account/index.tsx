@@ -1,15 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HealthConsentSheet } from '@/components/health-consent-sheet';
 import { ScreenHeader } from '@/components/screen-header';
 import { ThemedButton } from '@/components/ui';
 import { Colors, Fonts, Radius } from '@/constants/theme';
 import { fetchMe, forgetSession, getSavedToken, type Me } from '@/lib/account';
-import { stopBackup, useBackupState } from '@/lib/backup';
-import { getHealthConsent, type HealthConsentAnswer, type HealthConsentKind } from '@/lib/health-consent';
+import { answerHealthConsent, stopBackup, useBackupState, type BackupState } from '@/lib/backup';
+import { getHealthConsent } from '@/lib/health-consent';
 import { goToLogin } from '@/lib/navigation';
 import { leaveDeletes } from '@/lib/pending-delete';
 import { forgetPush } from '@/lib/push';
@@ -22,23 +23,26 @@ type State = { kind: 'loading' } | { kind: 'loggedIn'; me: Me } | { kind: 'error
 
 const PROVIDER_LABEL = { APPLE: 'Apple', KAKAO: '카카오' } as const;
 
-/** FRD §5-0 저장 동의. 누르면 내용을 다시 보고 바꾼다 */
-const CONSENTS: { kind: HealthConsentKind; label: string }[] = [
-  { kind: 'records', label: '측정한 러닝' },
-  { kind: 'recap', label: '리캡에 쓴 달리기' },
-];
-const CONSENT_LABEL = { yes: '동의함', no: '동의 안 함' } as const;
-
 /** FRD §2-1 백업 시각 형식 `11월 23일 14시 03분` */
 const formatBackupTime = (ms: number) => {
   const d = new Date(ms);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분`;
 };
 
+/** 스위치 아래 한 줄. FRD §2-1 백업 상태, §5-1 진행 표시, §5-4 올라가지 않은 기록 수 */
+export function backupLine(saving: boolean, { progress, remaining, lastBackupAt }: BackupState): string {
+  if (!saving) return '이미 저장한 기록은 탈퇴하면 지워져요';
+  if (progress) return `백업 중 ${progress.done}/${progress.total}`;
+  if (remaining > 0) return `기록 ${remaining}건은 인터넷에 연결되면 백업해요`;
+  return lastBackupAt ? `마지막 백업 ${formatBackupTime(lastBackupAt)}` : '아직 백업한 기록이 없어요';
+}
+
 export default function AccountScreen() {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const backup = useBackupState();
-  const [consents, setConsents] = useState<Partial<Record<HealthConsentKind, HealthConsentAnswer | null>>>({});
+  /** 러닝 기록을 계정에 저장하는지(FRD §5-0). 아직 읽지 않았으면 null */
+  const [saving, setSaving] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async (isActive: () => boolean) => {
     try {
@@ -77,14 +81,20 @@ export default function AccountScreen() {
   useFocusEffect(useCallback(() => {
     let active = true;
     void load(() => active);
-    void Promise.all([getHealthConsent('records'), getHealthConsent('recap')])
-      .then(([records, recap]) => { if (active) setConsents({ records, recap }); });
+    void getHealthConsent().then((answer) => { if (active) setSaving(answer === 'yes'); });
     return () => { active = false; };
   }, [load]));
 
+  const answer = async (yes: boolean) => { await answerHealthConsent(yes); setSaving(yes); setAsking(false); };
+  // 끄는 것은 바로, 켜는 것은 무엇을 저장하는지 보고 동의한 뒤에 바꾼다
+  const toggle = (on: boolean) => {
+    if (on) setAsking(true);
+    else answer(false).catch(() => Alert.alert('바꾸지 못했어요', '다시 눌러 주세요.'));
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="내 계정" />
+      <ScreenHeader center={<Text accessibilityRole="header" style={styles.title}>내 계정</Text>} />
       <ScrollView contentContainerStyle={styles.body}>
         {state.kind === 'loading' && <ActivityIndicator color={Colors.textMuted} style={{ marginTop: 40 }} />}
 
@@ -107,59 +117,15 @@ export default function AccountScreen() {
               </View>
             </View>
 
-            {/* FRD §2-1 백업 상태, §5-1 진행 표시, §5-4 올라가지 않은 기록 수 */}
-            {(backup.progress || backup.lastBackupAt || backup.remaining > 0) && (
-              <View style={styles.section}>
-                <Text style={styles.mono}>BACKUP</Text>
-                <View style={styles.card}>
-                  {backup.progress && (
-                    <View style={[styles.row, styles.rowDivider]} accessibilityLiveRegion="polite">
-                      <Text style={styles.rowKey}>기록 백업 중</Text>
-                      <Text style={styles.rowMono}>{backup.progress.done}/{backup.progress.total}</Text>
-                    </View>
-                  )}
-                  {backup.lastBackupAt && (
-                    <View style={[styles.row, styles.rowDivider]}>
-                      <Text style={styles.rowKey}>마지막 백업</Text>
-                      <Text style={styles.rowValue}>{formatBackupTime(backup.lastBackupAt)}</Text>
-                    </View>
-                  )}
-                  {!backup.progress && backup.remaining > 0 && (
-                    <View style={styles.row}>
-                      <Text style={styles.rowKey}>백업되지 않은 러닝 기록</Text>
-                      <View style={styles.rowValueWrap}>
-                        <View style={styles.dot} />
-                        <Text style={styles.rowValue}>{backup.remaining}건</Text>
-                      </View>
-                    </View>
-                  )}
+            {saving !== null && (
+              <View style={[styles.card, styles.row, styles.saveRow]}>
+                <View style={styles.saveText}>
+                  <Text style={styles.saveTitle}>러닝 기록 저장</Text>
+                  <Text lineBreakStrategyIOS="hangul-word" accessibilityLiveRegion="polite" style={styles.saveLine}>{backupLine(saving, backup)}</Text>
                 </View>
-                {!backup.progress && backup.remaining > 0 && (
-                  <Text style={styles.hint}>인터넷에 연결되면 자동으로 백업해요.</Text>
-                )}
+                <Switch accessibilityLabel="러닝 기록 저장" value={saving} trackColor={{ true: Colors.accent }} onValueChange={toggle} />
               </View>
             )}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>건강 기록 저장</Text>
-              <View style={styles.card}>
-                {CONSENTS.map(({ kind, label }, i) => {
-                  const answer = consents[kind];
-                  const value = answer ? CONSENT_LABEL[answer] : '선택 안 함';
-                  return (
-                    <Pressable key={kind} onPress={() => router.push(`/account/health-consent?kind=${kind}`)}
-                      accessibilityRole="button" accessibilityLabel={`${label} 저장 ${value}, 변경`}
-                      style={({ pressed }) => [styles.row, i === 0 && styles.rowDivider, pressed && styles.pressed]}>
-                      <Text style={styles.rowKey}>{label}</Text>
-                      <View style={styles.rowValueWrap}>
-                        <Text style={styles.rowValue}>{value}</Text>
-                        <SymbolView name="chevron.right" size={13} tintColor={Colors.textMuted} />
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Text lineBreakStrategyIOS="hangul-word" style={styles.hint}>동의를 취소하면 더 저장하지 않아요. 이미 저장된 기록은 탈퇴하면 지워져요.</Text>
-            </View>
             <View style={{ flex: 1 }} />
             <View style={styles.footer}>
               <ThemedButton title="로그아웃" variant="outline" onPress={confirmLogout} />
@@ -180,29 +146,29 @@ export default function AccountScreen() {
           </View>
         )}
       </ScrollView>
+      <HealthConsentSheet visible={asking} onAnswer={answer} onClose={() => setAsking(false)} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
-  body: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 22 },
+  body: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 16, paddingBottom: 12, gap: 16 },
   footer: { gap: 6, alignItems: 'stretch' },
   withdraw: { height: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  withdrawText: { fontFamily: Fonts.sans, fontSize: 14, color: Colors.textMuted },
+  withdrawText: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textSub },
   promo: { borderRadius: Radius.card, backgroundColor: Colors.bgCard, paddingVertical: 24, paddingHorizontal: 22, gap: 20 },
   promoText: { fontFamily: Fonts.sansBold, fontSize: 17, lineHeight: 27, color: Colors.text },
-  section: { gap: 10 },
-  sectionTitle: { paddingLeft: 4, fontFamily: Fonts.sans, fontSize: 13, color: Colors.textMuted },
-  mono: { paddingLeft: 4, fontFamily: Fonts.mono, fontSize: 11, letterSpacing: 1.3, color: Colors.textMuted },
-  card: { borderRadius: Radius.card, backgroundColor: Colors.bgCard, paddingHorizontal: 18, paddingVertical: 4 },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  title: { fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
+  card: { borderRadius: Radius.card, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bgCard, paddingHorizontal: 18, paddingVertical: 4 },
+  row: { minHeight: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: 'rgba(237,241,245,0.07)' },
-  rowKey: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textMuted },
+  rowKey: { fontFamily: Fonts.sans, fontSize: 17, color: Colors.textSub },
   rowValueWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rowValue: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text },
-  rowMono: { fontFamily: Fonts.mono, fontSize: 14, color: Colors.text },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.accent },
-  hint: { paddingLeft: 4, fontFamily: Fonts.sans, fontSize: 13, lineHeight: 20, color: Colors.textMuted },
+  rowValue: { flexShrink: 1, fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
+  saveRow: { minHeight: 78, paddingVertical: 14 },
+  saveText: { flex: 1, gap: 5 },
+  saveTitle: { fontFamily: Fonts.sansBold, fontSize: 17, color: Colors.text },
+  saveLine: { fontFamily: Fonts.sans, fontSize: 14, lineHeight: 20, color: Colors.textSub },
   pressed: { opacity: 0.6 },
 });
