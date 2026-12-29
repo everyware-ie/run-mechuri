@@ -7,6 +7,7 @@ export const Colors = {
   bgToast: '#1B2027', // 토스트(common-rules §9). 카드보다 한 단계 밝아 화면 위에 떠 보인다
   text: '#EDF1F5',
   textMuted: '#7C8894',
+  textSub: '#A3AEB9', // 꼭 읽어야 하는 설명. 2026-12-29 회의에서 회색 글씨를 더 또렷하게 하기로 했다
   accent: '#FF5A2B',
   accentText: '#0B0D10', // accent 배경 위에 올라가는 텍스트
   border: 'rgba(237,241,245,0.09)',

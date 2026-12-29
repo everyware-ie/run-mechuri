@@ -7,6 +7,7 @@ import { CAPTION, CELL_BASE } from '@/lib/cell-caption';
 
 // FRD: docs/specs/frd/group-drawing.md §9 "미리보기와 저장한 영상의 모습이 같아야 한다"
 // 미리보기(앱)와 저장하는 파일(네이티브)이 같은 자리와 크기를 쓰는지 본다.
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('@/components/board-cell', () => ({ RunFace: () => null }));
 jest.mock('@/components/cell-route', () => ({ CellRoute: () => null }));
 

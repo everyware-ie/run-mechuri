@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { accountEnabled, getSavedToken, request } from '@/lib/account';
+import { getHealthConsent } from '@/lib/health-consent';
 import type { CardKey } from '@/lib/recap-format';
 
 import type { RecapRun } from '../../modules/health-kit-bridge/src/HealthKitBridge.types';
@@ -44,11 +45,12 @@ export function syncRecapRuns(token: string, runs: RecapRun[]): Promise<void> {
 }
 
 async function upload(token: string, runs: RecapRun[]) {
+  // 저장에 동의한 사람의 기록만 올린다(로그인 FRD §5-0). 올리는 중에 동의를 취소해도 멈춘다
   const uploaded = await readUploaded();
   // ponytail: 한 건씩 차례로 올린다. 한 해 수백 건이면 몇 건씩 동시에 올리기
   for (const run of runs.filter(r => !uploaded.has(r.id))) {
     // 로그아웃하거나 다른 계정으로 바뀌면 멈춘다
-    if ((await getSavedToken()) !== token) return;
+    if ((await getSavedToken()) !== token || (await getHealthConsent()) !== 'yes') return;
     try {
       const coordinates = run.isIndoor ? [] : (await HealthKitBridge.getRoute(run.id)).coordinates;
       const res = await request(`/me/recap/runs/${encodeURIComponent(run.id)}`, { method: 'PUT', token, body: JSON.stringify(toRecapUpload(run, coordinates)) });

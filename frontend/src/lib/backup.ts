@@ -2,11 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import { getSavedToken, uploadRecord } from '@/lib/account';
+import { getHealthConsent, setHealthConsent } from '@/lib/health-consent';
 import { Tracking, type RunPoint, type RunSummary } from '../../modules/run-tracking/src/RunTracking';
 
 // 로그인 FRD §5-1 첫 가입 시 일괄 업로드, §5-4 실패와 재시도, §5-5 올리는 것.
 // 앱을 열 때와 가입·로그인 직후에 아직 올라가지 않은 Runary 측정 기록을 올린다.
-// 건강 앱 기록, 편집 상태, 영상은 올리지 않는다.
+// 건강 앱 기록, 편집 상태, 영상은 올리지 않는다. 저장에 동의한 사람의 기록만 올린다(§5-0).
 
 // 올린 기록 ID. 계정과 상관없이 한 번 올라간 기록은 다시 올리지 않는다.
 // 같은 기기에서 다른 계정으로 로그인해도 이전 계정의 기록이 섞이지 않게 하기 위해서다(§5-1)
@@ -20,9 +21,11 @@ export type BackupState = {
   remaining: number;
   /** 마지막으로 모두 올린 시각(ms) */
   lastBackupAt: number | null;
+  /** 올릴 기록이 있는데 저장 동의를 아직 묻지 않았다(§5-0). 홈이 보고 묻는다 */
+  needsConsent: boolean;
 };
 
-let state: BackupState = { progress: null, remaining: 0, lastBackupAt: null };
+let state: BackupState = { progress: null, remaining: 0, lastBackupAt: null, needsConsent: false };
 const listeners = new Set<() => void>();
 const setState = (next: Partial<BackupState>) => {
   state = { ...state, ...next };
@@ -71,7 +74,7 @@ export async function stopBackup() {
   stopped = true;
   await running?.catch(() => {});
   stopped = false;
-  setState({ progress: null, remaining: 0 });
+  setState({ progress: null, remaining: 0, needsConsent: false });
 }
 
 /**
@@ -89,6 +92,15 @@ export function startBackup(): Promise<void> {
   return running;
 }
 
+/** §5-0 저장 동의의 답. 동의하면 바로 올리기 시작하고, 동의하지 않으면 올리던 것을 멈춘다. 리캡에 쓴 달리기도 이 답을 따른다 */
+export async function answerHealthConsent(yes: boolean) {
+  await setHealthConsent(yes ? 'yes' : 'no');
+  setState({ needsConsent: false });
+  // 동의를 묻느라 끝난 확인이 남아 있으면 그것이 끝난 뒤에 새로 시작한다
+  if (yes) void Promise.resolve(running).catch(() => {}).then(startBackup);
+  else void stopBackup();
+}
+
 async function runBackup() {
   const last = await AsyncStorage.getItem(LAST_BACKUP_KEY);
   setState({ lastBackupAt: last ? Number(last) : null });
@@ -99,6 +111,12 @@ async function runBackup() {
   const uploaded = await readUploaded();
   const { records } = await Tracking.records();
   const pending = recordsToUpload(records, uploaded);
+  const consent = await getHealthConsent();
+  if (consent !== 'yes') {
+    // 올리지 않기로 한 기록은 "백업되지 않은 기록"으로 세지 않는다
+    setState({ progress: null, remaining: 0, needsConsent: consent === null && pending.length > 0 });
+    return;
+  }
   let done = 0;
   let failed = 0;
   setState({ progress: pending.length ? { done, total: pending.length } : null, remaining: pending.length });

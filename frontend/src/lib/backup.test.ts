@@ -24,3 +24,40 @@ describe('백업 (로그인 FRD §5)', () => {
     expect(JSON.stringify(body)).not.toMatch(/battery|errors|rejected|gps gap/);
   });
 });
+
+describe('저장 동의 (로그인 FRD §5-0)', () => {
+  const load = (saved: string | null) => {
+    jest.resetModules();
+    const store = new Map<string, string>(saved ? [['healthConsent', saved]] : []);
+    const uploadRecord = jest.fn(async () => {});
+    jest.doMock('@react-native-async-storage/async-storage', () => ({
+      getItem: async (k: string) => store.get(k) ?? null,
+      setItem: async (k: string, v: string) => { store.set(k, v); },
+    }));
+    jest.doMock('@/lib/account', () => ({ getSavedToken: async () => 'tok', uploadRecord }));
+    jest.doMock('../../modules/run-tracking/src/RunTracking', () => ({
+      Tracking: { records: async () => ({ records: [run('a')] }), detail: async () => ({ summary: run('a'), points: [], heartChart: [] }) },
+    }));
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return { backup: require('./backup') as typeof import('./backup'), uploadRecord, store };
+  };
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it.each([null, 'no'])('답이 %s이면 올리지 않는다', async (saved) => {
+    const { backup, uploadRecord } = load(saved);
+    await backup.startBackup();
+    expect(uploadRecord).not.toHaveBeenCalled();
+  });
+
+  it('동의하면 바로 올리고, 취소하면 그 뒤로 올리지 않는다', async () => {
+    const { backup, uploadRecord, store } = load(null);
+    const checking = backup.startBackup();
+    await backup.answerHealthConsent(true);
+    await checking; await settle(); await backup.startBackup();
+    expect(uploadRecord).toHaveBeenCalledTimes(1);
+    store.delete('backup.uploadedRecordIds');
+    await backup.answerHealthConsent(false);
+    await settle(); await backup.startBackup();
+    expect(uploadRecord).toHaveBeenCalledTimes(1);
+  });
+});

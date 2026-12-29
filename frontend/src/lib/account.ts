@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { clearHealthConsent } from '@/lib/health-consent';
 import type { NicknameError } from '@/lib/nickname';
 
 // 로그인 FRD §3 가입과 로그인. 이름·이메일은 요청하지 않고 식별자만 쓴다(§3-3).
@@ -178,6 +179,8 @@ export const skipLoginThisLaunch = () => { skippedThisLaunch = true; };
 
 /** 로그인이나 가입을 마쳤다. 토큰을 저장하고 관문을 통과시킨다. */
 export async function completeLogin(token: string) {
+  // 같은 아이폰에서 다른 사람이 로그인할 수 있다. 이전 사람의 저장 동의를 쓰지 않는다(FRD §5-0)
+  await clearHealthConsent();
   await saveToken(token);
   setPendingToken(null);
   loggedIn = true;
