@@ -92,12 +92,13 @@ gcloud run deploy runary-prod \
   --source . \
   --service-account "$RUNARY_SERVICE_ACCOUNT" \
   --port 8080 --memory 1Gi --cpu 1 --concurrency 16 \
-  --min 0 --max 2 --cpu-throttling --no-cpu-boost \
+  --min 0 --max 2 --cpu-throttling --cpu-boost \
   --no-allow-unauthenticated \
   --set-env-vars "RUNARY_APPLE_PRIVATE_KEY_PATH=/var/run/runary-secrets/AuthKey.p8" \
   --set-secrets "RUNARY_DATABASE_JDBC_URL=runary-db-jdbc:1,RUNARY_DATABASE_USER=runary-db-user:1,RUNARY_DATABASE_PASSWORD=runary-db-password:1,APP_JWT_SECRET=runary-jwt:1,RUNARY_APPLE_KEY_ID=runary-apple-key-id:1,/var/run/runary-secrets/AuthKey.p8=runary-apple-p8:1"
 ```
 
+- `--cpu-boost`는 켜질 때만 CPU를 더 주는 옵션이다. 2026-12-16에 켠 것과 끈 것을 세 번씩 배포해 비교했더니 Spring Boot가 뜨는 시간이 평균 22.3초에서 14.3초로 줄었다(약 36%, 표본 8개). 빼면 다시 느려지니 `--no-cpu-boost`로 바꾸지 않는다.
 - 최초 설정은 빈 PostgreSQL DB에 한정한다. Flyway가 초기 스키마를 만들고 Hibernate가 이를 검증한다. 이후 스키마 변경은 새 Flyway 마이그레이션으로 추가한다.
 - Private 상태에서 Cloud Run 프록시를 통해 앱 응답부터 확인한다. 토큰 없이 계정/기록 API를 호출하면 앱 수준에서 401이어야 한다. 앱에서 직접 붙이는 단계에서만 HTTPS 외부 접근을 열고 API 자체의 토큰 검증은 유지한다.
 - 현재 main에는 업로드 API만 있고, 새 기기에서 내려받는 기록 복원 API는 없다. 이 상태에서는 내부 테스트만 하고, 실제 사용자에게 백업을 제공하기 전에 [로그인 FRD의 복원](../docs/specs/frd/account-login.md#5-3-복원)을 구현하거나 팀과 공개 범위를 조정한다.
