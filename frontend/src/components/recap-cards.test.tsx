@@ -56,6 +56,14 @@ it('예시 리캡은 일곱 장을 오른쪽 탭으로 넘기고, 왼쪽 탭으�
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
+it('아래 안내 글은 버튼처럼 보이지 않고, 눌러도 카드 오른쪽을 누른 것처럼 다음 카드로 넘어간다', async () => {
+  await render({ recap: SAMPLE_RECAP, runs: SAMPLE_RUNS, sample: true, token: null, onClose: jest.fn() });
+  expect(texts()).toContain('눌러서 다음');
+  expect(texts()).not.toContain('›');
+  await act(async () => { renderer.root.find(n => n.props.accessibilityLabel === '다음 카드').props.onPress(); });
+  expect(texts()).toContain('5월에 가장 멀리 달렸어요. 82 km.');
+});
+
 it('기록 1건(E2)은 가장 많이 달린 달·언제 달렸나를 건너뛰어 다섯 장이고, 카드 5가 2026년의 첫 러닝이다', async () => {
   mockGetRoute.mockResolvedValue({ coordinates: [{ latitude: 37.5, longitude: 127, timestamp: '' }, { latitude: 37.51, longitude: 127.01, timestamp: '' }] });
   const run: RecapRun = { id: 'only', date: new Date(2026, 10, 9, 7).toISOString(), distanceMeters: 5200, durationSeconds: 1800, isIndoor: false };
