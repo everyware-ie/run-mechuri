@@ -2,7 +2,7 @@
 title: running Decisions Index
 product: running
 type: decision
-updated: 2026-11-21
+updated: 2026-12-29
 ---
 
 # 의사결정 목록
@@ -34,7 +34,8 @@ updated: 2026-11-21
 | 2026-12-07 | [합동 그리기는 세로 4행만, 칸은 셋로그처럼 단순하게](2026-12-07-group-drawing-setlog-style.md) | decided | 회의 종합 없음 `[확인 필요]` |
 | 2026-12-08 | [앱이 App Store 버전을 보고 업데이트를 안내한다](2026-12-08-app-update-check.md) | decided | 회의 없음. 현수가 정했다 |
 | 2026-12-14 | [합동 그리기는 2명부터 10명까지, 이미지를 먼저 만들고 영상은 뒤에](2026-12-14-group-drawing-2to10-image-first.md) | decided | 12/4 회의 아이디어를 지응이 확정. 팀 확인은 12/15 `[확인 필요]` |
-| 2026-12-19 | [합동 그리기를 러너리즈로 고쳐 만든다](2026-12-19-runaries.md) | proposed | 현수가 시안을 보며 정함. 이름, 한 줄 글 자리, 초대 그림은 팀 의견에 따라 바뀔 수 있음 `[확인 필요]` |
+| 2026-12-19 | [합동 그리기를 러너리즈로 고쳐 만든다](2026-12-19-runaries.md) | proposed | 현수가 시안을 보며 정함. 이름은 12/29 회의에서 정함. 한 줄 글 자리와 초대 그림은 팀 의견에 따라 바뀔 수 있음 `[확인 필요]` |
 | 2026-12-27 | [2026 러닝 리캡을 1월 첫 주에 내고, Apple 건강 기록을 서버에 저장한다](2026-12-27-running-recap.md) | decided | 회의 없음. 지민이 정했다. 지응·현수 사후 확인 `[확인 필요]` |
+| 2026-12-29 | [1.1.0을 출시하고 바로 1.2.0을 제출한다, 러너리즈로 이름을 정하고 하단 탭을 다섯 개로](2026-12-29-release-120-and-five-tabs.md) | decided | [2026-12-29](../meetings/2026-12-29/synthesis.md) |
 
 상태: `proposed` / `decided` / `deferred` / `rejected` (decided 이후 변경은 개정 append)
