@@ -43,7 +43,7 @@ npx eas-cli submit:status --platform ios --profile production
 - EAS 제출: [`9527e3ed`](https://expo.dev/accounts/team-mechuri/projects/mechuri/submissions/9527e3ed-1a7f-40e1-9e99-7ec876b2d5a2). 2026-12-29 22:29 KST에 내부 테스트 `in beta testing`을 확인했다
 - App Store Connect 1.2.0에 66번을 연결하고 설명, 새로운 기능, 심사 메모를 넣었다. 출시는 수동이다
 - 2026-12-29 22:43 KST에 App Store 심사를 제출했다
-- **2026-12-30 09:32 KST에 App Store에 출시했다.** 심사를 통과해 출시 버튼을 직접 눌렀고, App Store Connect 상태가 `배포 준비됨`으로 바뀐 것을 확인했다. 지역은 대한민국 한 곳이다
+- **2026-12-30 09:32 KST에 App Store에 출시했다.** 심사를 통과해 출시 버튼을 직접 눌렀고, App Store Connect 상태가 `배포 준비됨`으로 바뀐 것을 확인했다. 지역은 대한민국 한 곳이다. 10:01에 스토어에서 1.2.0이 보이는 것도 확인했다
 - IPA SHA-256: `54da363b9e6b9302f5d25f0171589a5ae6c1fd522ee95d8aeda8855e7e810e98`
 
 **64번과 65번은 올리지 않았다.** 64번에는 저장 동의가 없다. 65번은 동의 화면을 아래 창으로 바꾸기로 하면서 빌드를 취소했다.
@@ -52,11 +52,10 @@ npx eas-cli submit:status --platform ios --profile production
 
 **2026-12-29에 1.1.0(59)을 App Store에 출시했다.** 12월에 심사를 통과해 출시 대기 중이던 빌드다.
 
-**출시한 날 [공지와 공개 문서](recap-release-2027-01/notice-draft.md)도 고쳤다.** 공지사항, 자주 묻는 질문, 함께 그리기 운영정책이다.
+**출시한 날 [공지와 공개 문서](recap-release-2027-01/notice-draft.md)도 고쳤다.** 공지사항, 자주 묻는 질문, 함께 그리기 운영정책이다. 서비스 이용약관도 개정했고 [2027-01-06부터 적용한다](public-docs-log.md).
 
 **남은 것**
 
-- 스토어 검색 결과가 1.2.0으로 바뀌는지 확인한다. 출시 직후(09:35)에는 아직 1.1.0이었다 `[확인 필요]`
 - 아이폰에서 저장에 동의한 뒤 리캡을 만들어 건강 앱 달리기가 올라가는지 확인한다 `[확인 필요]`
 - 알림은 서버에 애플 알림 키를 넣어야 나간다([알림 켜기](../../backend/CLOUD-RUN.md#알림-켜기)). 앱을 다시 빌드할 필요는 없다
 
