@@ -5,7 +5,7 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 import { SymbolView } from 'expo-symbols';
 import { RunMapDisplaySheet } from '@/components/run-map-display-sheet';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { runMapDisplayStore, useRunMapDisplay, type RunMapDisplay } from '@/lib/run-map-display-store';
 import {
   FOLLOW_LATITUDE_DELTA, fitCamera, followCamera, gridDots, mapSegments, panCamera, scaleBar,
@@ -22,7 +22,8 @@ type Props = {
   overview?: boolean;
   visible: boolean;
   clock?: number;
-  height?: number;
+  /** 'fill'이면 남는 높이를 다 쓴다 */
+  height?: number | 'fill';
   unavailable?: boolean;
 };
 
@@ -36,6 +37,8 @@ type MapContentProps = {
   stale: boolean;
 };
 
+const frameSize = (height: number | 'fill') => (height === 'fill' ? { flex: 1, minHeight: 220 } : { height });
+
 export function RunMap({ visible, height = 260, ...props }: Props) {
   const [active, setActive] = useState(AppState.currentState === 'active');
   const display = useRunMapDisplay();
@@ -44,13 +47,13 @@ export function RunMap({ visible, height = 260, ...props }: Props) {
     return () => listener.remove();
   }, []);
 
-  if (!visible || !active || display === null) return <View style={[mapUI.frame, { height }]} />;
+  if (!visible || !active || display === null) return <View style={[mapUI.frame, frameSize(height)]} />;
   return <VisibleRunMap {...props} height={height} display={display} />;
 }
 
 function VisibleRunMap({
   points, position = null, overview = false, clock = 0, height, unavailable, display,
-}: Omit<Props, 'visible' | 'height'> & { height: number; display: RunMapDisplay }) {
+}: Omit<Props, 'visible' | 'height'> & { height: number | 'fill'; display: RunMapDisplay }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const segments = useMemo(() => mapSegments(points), [points]);
   const start = segments[0]?.[0];
@@ -59,7 +62,7 @@ function VisibleRunMap({
   const routeOnly = display === 'route';
   const stale = !overview && center != null && clock - center.time > 15;
 
-  return <View style={[mapUI.frame, { height: overview && !center ? 88 : height }]}>
+  return <View style={[mapUI.frame, frameSize(overview && !center ? 88 : height)]}>
     {!center || unavailable ? (
       <MapMessage text={unavailable ? '개발 앱을 업데이트하면 지도를 볼 수 있어요.' : overview ? '저장된 위치가 없어요.' : 'GPS가 준비되면 현재 위치가 보여요.'} />
     ) : (
@@ -221,7 +224,7 @@ const mapUI = StyleSheet.create({
   frame: { borderRadius: 24, overflow: 'hidden', backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: Colors.border },
   canvas: { backgroundColor: Colors.bg },
   placeholder: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 58, gap: 12 },
-  message: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 13, lineHeight: 20, textAlign: 'center' },
+  message: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 21, textAlign: 'center' },
   control: { position: 'absolute', right: 12, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: Colors.borderStrong },
   display: { top: 12 },
   recenter: { bottom: 14 },
@@ -230,5 +233,5 @@ const mapUI = StyleSheet.create({
   stale: { position: 'absolute', top: 12, left: 12, backgroundColor: Colors.bgCard, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
   scale: { position: 'absolute', left: 12, bottom: 12, gap: 4, paddingHorizontal: 4, paddingVertical: 3, borderRadius: 4, backgroundColor: Colors.bg },
   scaleBar: { height: 2, borderRadius: 1, backgroundColor: Colors.textMuted },
-  caption: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 },
+  caption: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge },
 });

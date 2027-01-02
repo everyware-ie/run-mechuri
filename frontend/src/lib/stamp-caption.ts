@@ -4,7 +4,7 @@ import type { CaptionItem, StampConfig } from '@/components/route-preview';
 // route-rendering §7-6). 러닝 데이터 프리셋과 상관없고 여러 개 넣을 수 있다. 새 문구는 화면
 // 가운데에서 시작하고, 자리는 가운데로부터의 오프셋(캔버스 px)으로 저장한다.
 //
-// 그 전에 만든 결과물은 문구 하나가 프리셋 배치 안에 들어 있다. 보관함 썸네일은 그 모습 그대로
+// 그 전에 만든 결과물은 문구 하나가 프리셋 배치 안에 들어 있다. 홈 썸네일은 그 모습 그대로
 // 그리고, 다시 편집할 때 원래 자리 근처의 문구로 바꾼다(route-preview.tsx migrateLegacyCaption).
 
 /** 화면에 바로 쓰는 문구 형식인지. 아니면 옛 저장분이라 문구가 프리셋 안에 있다. */

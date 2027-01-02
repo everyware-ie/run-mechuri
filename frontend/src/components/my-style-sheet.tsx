@@ -1,7 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { findDefaultBackground } from '@/constants/default-backgrounds';
 import { ROUTE_COLORS, resolveRouteStyle } from '@/lib/editor-style';
 import type { EditSnapshot } from '@/lib/edit-history';
@@ -73,12 +73,12 @@ export function MyStyleSheet({ snapshot, onApply }: { snapshot: EditSnapshot; on
   </View>;
 }
 const ui = StyleSheet.create({
-  root: { gap: 12 }, hint: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17 },
-  saveRow: { flexDirection: 'row', gap: 10 }, input: { flex: 1, color: Colors.text, backgroundColor: Colors.bg, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontFamily: Fonts.sans, fontSize: 13 },
-  save: { minHeight: 44, minWidth: 64, borderRadius: 22, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' }, saveText: { color: Colors.accentText, fontFamily: Fonts.sansBold, fontSize: 13 },
-  disabled: { opacity: .4 }, empty: { color: Colors.textMuted, textAlign: 'center', paddingVertical: 22, fontFamily: Fonts.sans, fontSize: 12 },
-  count: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 }, card: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: Colors.bg },
+  root: { gap: 12 }, hint: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20 },
+  saveRow: { flexDirection: 'row', gap: 10 }, input: { flex: 1, color: Colors.text, backgroundColor: Colors.bg, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, fontFamily: Fonts.sans, fontSize: FontSize.body },
+  save: { minHeight: 44, minWidth: 64, borderRadius: 22, backgroundColor: Colors.accent, alignItems: 'center', justifyContent: 'center' }, saveText: { color: Colors.accentText, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  disabled: { opacity: .4 }, empty: { color: Colors.textMuted, textAlign: 'center', paddingVertical: 22, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  count: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note }, card: { flexDirection: 'row', alignItems: 'center', borderRadius: 12, backgroundColor: Colors.bg },
   apply: { flex: 1, flexDirection: 'row', alignItems: 'center', padding: 10, gap: 10, minHeight: 70 }, sample: { width: 42, height: 52, overflow: 'hidden', borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.bgCard },
-  info: { flex: 1, gap: 3 }, name: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.text }, detail: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 10 },
-  delete: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, message: { color: Colors.accent, fontFamily: Fonts.sans, fontSize: 12 },
+  info: { flex: 1, gap: 3 }, name: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.text }, detail: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  delete: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, message: { color: Colors.accentSoftText, fontFamily: Fonts.sans, fontSize: FontSize.note },
 });

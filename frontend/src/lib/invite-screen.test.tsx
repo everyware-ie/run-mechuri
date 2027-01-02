@@ -8,8 +8,9 @@ import type { Preview } from './drawing';
 // FRD: group-drawing §3 초대받은 화면
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
 let mockFocus: () => void;
+const mockNavigation = { getState: jest.fn((): unknown => undefined), dispatch: jest.fn() };
 jest.mock('expo-router', () => ({
-  get router() { return mockRouter; }, useIsFocused: () => true,
+  get router() { return mockRouter; }, useIsFocused: () => true, useNavigation: () => mockNavigation,
   useLocalSearchParams: () => ({ id: 'b1' }),
   useFocusEffect: (callback: () => void | (() => void)) => {
     const React = jest.requireActual<typeof import('react')>('react');
@@ -162,4 +163,15 @@ it('저장된 로그인이 만료됐으면 로그인하지 않은 사람과 같�
   await press('함께할게요');
   expect(mockForget).toHaveBeenCalled();
   expect(mockRouter.push).toHaveBeenCalledWith('/account/login');
+});
+
+it('탭 위에서 초대를 열면 바로 아래 탭을 러너리즈로 바꿔 두어, 뒤로 가면 러너리즈 탭이다', async () => {
+  mockNavigation.getState.mockReturnValue({ routes: [{ name: '(home)', state: { key: 'tabs-1', routes: [] } }, { name: 'drawing/invite/[id]' }] });
+  await open();
+  expect(mockNavigation.dispatch).toHaveBeenCalledWith({ type: 'JUMP_TO', payload: { name: 'runaries' }, target: 'tabs-1' });
+  await act(async () => renderer.unmount());
+  mockNavigation.dispatch.mockClear();
+  mockNavigation.getState.mockReturnValue({ routes: [{ name: 'drawing/invite/[id]' }] });
+  await open();
+  expect(mockNavigation.dispatch).not.toHaveBeenCalled();
 });

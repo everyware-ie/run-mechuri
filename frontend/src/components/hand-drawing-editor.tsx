@@ -3,7 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, AppState, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { eraseHandStrokes, inkPoint, INK_COLORS, MAX_INK_POINTS, MAX_STROKES, type HandStroke, type InkBrush, type InkPoint } from '@/lib/hand-drawing';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '@/lib/route-projection';
 import type { ActiveHandStroke } from './hand-drawing-layer';
@@ -116,10 +116,10 @@ export function HandDrawingEditor({ initial, canvasSize, onPreviewChange, onChan
 }
 const styles = StyleSheet.create({
   header: { position: 'absolute', top: 14, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brushRow: { flexDirection: 'row', gap: 4 }, button: { width: 40, height: 44, borderRadius: 22, backgroundColor: 'rgba(11,13,16,.68)', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  brushLabel: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 9 }, selected: { backgroundColor: Colors.text }, selectedLabel: { color: Colors.bg },
-  disabled: { opacity: .4 }, done: { backgroundColor: Colors.text, borderRadius: 20, height: 40, paddingHorizontal: 13, justifyContent: 'center' },
-  doneText: { fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.bg }, slider: { position: 'absolute', left: 2, top: '27%', height: '30%' },
+  brushRow: { flexDirection: 'row', gap: 4 }, button: { width: 46, height: 48, borderRadius: 22, backgroundColor: 'rgba(11,13,16,.68)', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  brushLabel: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.badge }, selected: { backgroundColor: Colors.text }, selectedLabel: { color: Colors.bg },
+  disabled: { opacity: .4 }, done: { backgroundColor: Colors.text, borderRadius: 22, height: 44, paddingHorizontal: 15, justifyContent: 'center' },
+  doneText: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.bg }, slider: { position: 'absolute', left: 2, top: '27%', height: '30%' },
   palette: { position: 'absolute', bottom: 18, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 8, paddingVertical: 8, backgroundColor: 'rgba(11,13,16,.45)', borderRadius: 24 },
   swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,.3)' }, swatchOn: { borderWidth: 3, borderColor: Colors.accent },
 });

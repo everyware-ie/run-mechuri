@@ -27,7 +27,7 @@ export function RecapNext({ run, points, onClose }: { run: RecapRun; points: Poi
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
   const date = new Date(run.date);
   const day = monthDay(run.date);
-  // 닫거나 보관함으로 간 뒤에 늦게 끝난 읽기가 편집 초안을 바꾸고 화면을 열지 않게 한다(기록 선택 화면과 같은 방식)
+  // 닫거나 홈으로 간 뒤에 늦게 끝난 읽기가 편집 초안을 바꾸고 화면을 열지 않게 한다(기록 선택 화면과 같은 방식)
   const current = useRef(true);
   useEffect(() => () => { current.current = false; }, []);
   const isCurrent = () => current.current;
@@ -93,7 +93,7 @@ export function RecapNext({ run, points, onClose }: { run: RecapRun; points: Poi
           <Text style={styles.primaryText}>{day} 경로 꾸미기</Text>
         </Pressable>
         <Pressable onPress={leave(goHome)} accessibilityRole="button" style={styles.textBtn}>
-          <Text style={styles.textBtnLabel}>보관함으로</Text>
+          <Text style={styles.textBtnLabel}>홈으로</Text>
         </Pressable>
       </View>
     </View>

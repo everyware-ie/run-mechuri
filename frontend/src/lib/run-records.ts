@@ -1,14 +1,16 @@
+import { sundayOf } from '@/lib/diary';
 import { mapSegments } from '@/lib/tracking-map';
 import type { RunPoint, RunSummary } from '../../modules/run-tracking/src/RunTracking';
 
 // FRD: internal-run-tracking §1-3 러닝 탭의 측정과 기록
-// 러닝 탭 아래의 기록 목록이 쓰는 계산. 묶기, 기간 거르기, 직전 기록과 앞 기간 비교.
+// 러닝 탭의 기록 목록이 쓰는 계산. 묶기, 기간 거르기, 직전 기록과 앞 기간 비교.
 // 요약과 비교는 완료한 기록만 쓰고, 목록에는 이어서 달릴 수 있는 기록도 함께 둔다.
 
 export type RecordPeriod = { kind: 'all' } | { kind: 'month'; year: number; month: number } | { kind: 'year'; year: number };
 export type RecordStats = { count: number; distance: number; pace: number | null; heart: number | null };
 export type RecordComparison = { pace: number | null; heart: number | null };
-export type RecordGroup = { key: string; title: string; runs: RunSummary[] };
+/** 제목이 null이면 묶음 제목을 보이지 않는다. 횟수와 거리는 완료한 기록만 센다. */
+export type RecordGroup = { key: string; title: string | null; count: number; distance: number; runs: RunSummary[] };
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -82,37 +84,57 @@ export function comparePeriod(runs: RunSummary[], period: RecordPeriod): { stats
   return { stats, previous, pace: difference(previous.pace, stats.pace), heart: difference(previous.heart, stats.heart) };
 }
 
-export function groupByMonth(runs: RunSummary[], currentYear = new Date().getFullYear()): RecordGroup[] {
+const WEEK_TITLES = ['이번 주', '지난주', '2주 전', '3주 전'];
+/**
+ * 최신순으로 묶는다. 최근 4주는 한 주씩, 그 앞은 달마다다. 4주가 달 중간에서 시작하면 그 달의 앞부분은 `12월 1일 ~ 5일`이다.
+ * 한 주는 일요일에 시작해 다이어리의 최근 4주와 맞는다. 기간을 고른 뒤 달 하나만 남으면 요약과 같은 내용이라 제목을 뺀다.
+ */
+export function groupRecords(runs: RunSummary[], period: RecordPeriod, now: Date): RecordGroup[] {
+  const sunday = sundayOf(now);
+  const starts = WEEK_TITLES.map((_, back) => new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() - back * 7));
+  const first = starts[starts.length - 1];
   const groups: RecordGroup[] = [];
-  for (const run of sortRecords(runs)) {
+  for (const run of sortRecords(runs.filter(item => inPeriod(item, period)))) {
     const date = dateOf(run);
     const year = date.getFullYear(), month = date.getMonth() + 1;
-    const key = `${year}-${String(month).padStart(2, '0')}`;
+    const week = starts.findIndex(start => date >= start);
+    const rest = week < 0 && year === first.getFullYear() && month === first.getMonth() + 1;
+    const key = week >= 0 ? `week-${week}` : `${year}-${String(month).padStart(2, '0')}`;
     let group = groups[groups.length - 1];
-    if (!group || group.key !== key) {
-      group = { key, title: year === currentYear ? `${month}월` : `${year}년 ${month}월`, runs: [] };
+    if (group?.key !== key) {
+      const title = week >= 0 ? WEEK_TITLES[week]
+        : rest ? `${month}월 1일${first.getDate() > 2 ? ` ~ ${first.getDate() - 1}일` : ''}`
+        : year === now.getFullYear() ? `${month}월` : `${year}년 ${month}월`;
+      group = { key, title, count: 0, distance: 0, runs: [] };
       groups.push(group);
     }
     group.runs.push(run);
+    if (run.status === 'completed') { group.count += 1; group.distance += Math.max(0, run.distance); }
   }
+  if (period.kind !== 'all' && groups.length === 1 && !groups[0].key.startsWith('week')) groups[0].title = null;
   return groups;
 }
+/** 묶음 제목 옆의 횟수와 거리 합. 완료한 기록만 센다. */
+export const groupTotal = (group: { count: number; distance: number }) => `${group.count}번 · ${(group.distance / 1000).toFixed(2)}km`;
+export const samePeriod = (a: RecordPeriod, b: RecordPeriod) => JSON.stringify(a) === JSON.stringify(b);
 
 /** 기간 시트에 보일 연도와 달별 횟수. 요약과 같이 완료한 기록만 센다. 기록이 있는 해만, 최근 해부터. */
-export function periodOptions(runs: RunSummary[]): { year: number; count: number; months: number[] }[] {
+export function periodOptions(runs: RunSummary[]): { year: number; count: number; distance: number; months: number[] }[] {
   const byYear = new Map<number, number[]>();
+  const distances = new Map<number, number>();
   for (const run of runs) {
     if (run.status !== 'completed') continue;
     const date = dateOf(run);
     const months = byYear.get(date.getFullYear()) ?? Array<number>(12).fill(0);
     months[date.getMonth()] += 1;
     byYear.set(date.getFullYear(), months);
+    distances.set(date.getFullYear(), (distances.get(date.getFullYear()) ?? 0) + Math.max(0, run.distance));
   }
-  return [...byYear.entries()].sort((a, b) => b[0] - a[0]).map(([year, months]) => ({ year, count: months.reduce((a, b) => a + b, 0), months }));
+  return [...byYear.entries()].sort((a, b) => b[0] - a[0]).map(([year, months]) => ({ year, count: months.reduce((a, b) => a + b, 0), distance: distances.get(year) ?? 0, months }));
 }
 
 export function periodLabel(period: RecordPeriod): string {
-  if (period.kind === 'all') return '전체';
+  if (period.kind === 'all') return '전체 기록';
   return period.kind === 'year' ? `${period.year}년` : `${period.year}년 ${period.month}월`;
 }
 export function previousLabel(period: RecordPeriod): string | null {

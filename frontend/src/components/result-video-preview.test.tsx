@@ -30,7 +30,11 @@ let renderer: ReactTestRenderer;
 const uri = 'file:///Documents/clips/saved.mp4';
 const press = (label: string) => renderer.root.findAll(node => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0].props.onPress();
 const video = () => renderer.root.findAll(node => node.type === ('TestVideoView' as unknown));
-const renderPreview = () => <ResultVideoPreview uri={uri} size={300}><Text>thumbnail</Text></ResultVideoPreview>;
+const renderPreview = (props: { photo?: boolean } = {}) => <ResultVideoPreview uri={uri} meta={<Text>5.24km</Text>} {...props}>{({ width, height }) => <Text>{`thumbnail ${width}x${height}`}</Text>}</ResultVideoPreview>;
+const words = () => renderer.root.findAllByType(Text).map(node => [node.props.children].flat().join(''));
+const layout = () => act(async () => {
+  renderer.root.findAll(node => typeof node.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 480 } } });
+});
 
 beforeEach(() => {
   jest.clearAllMocks(); mockStatus = 'readyToPlay';
@@ -43,8 +47,10 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => renderer?.unmount()); jest.restoreAllMocks(); });
 
-it('버튼을 누를 때만 보관 영상을 열고 원래 비율과 영상 밖 전용 컨트롤로 재생한다', async () => {
+it('미리보기는 남는 높이를 다 쓰는 9:16이고, 재생을 누를 때만 영상을 연다', async () => {
   await act(async () => { renderer = create(renderPreview()); });
+  await layout();
+  expect(words()).toContain('thumbnail 270x480');
   expect(mockSources).not.toHaveBeenCalled();
   await act(async () => { await press('영상 재생'); });
   expect(FileSystem.getInfoAsync).toHaveBeenCalledWith(uri);
@@ -53,11 +59,22 @@ it('버튼을 누를 때만 보관 영상을 열고 원래 비율과 영상 밖 
   expect(video()[0].props).toMatchObject({ contentFit: 'contain', nativeControls: false, allowsPictureInPicture: false, pointerEvents: 'none' });
   expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
   expect(mockPlayer).toMatchObject({ muted: true, audioMixingMode: 'mixWithOthers', staysActiveInBackground: false });
-  await act(async () => { press('영상 정지'); });
-  expect(mockPlayer.pause).toHaveBeenCalled();
+  // 완성 장면은 영상 아래에 그대로 있다
+  expect(words()).toEqual(expect.arrayContaining(['thumbnail 270x480', '5.24km', '0:00 / 0:12']));
+  for (const gone of ['영상 정지', '영상 처음부터 재생']) expect(renderer.root.findAll(node => node.props.accessibilityLabel === gone)).toHaveLength(0);
+});
+
+it('사진을 고르면 영상을 닫고 재생 줄을 감추며, 영상으로 돌아와도 저절로 재생하지 않는다', async () => {
+  await act(async () => { renderer = create(renderPreview()); });
+  await act(async () => { await press('영상 재생'); });
+  await act(async () => { renderer.update(renderPreview({ photo: true })); });
   expect(mockPlayer.release).toHaveBeenCalledTimes(1);
   expect(video()).toHaveLength(0);
-  expect(renderer.root.findAllByType(Text).some(node => node.props.children === 'thumbnail')).toBe(true);
+  expect(words()).toContain('5.24km');
+  expect(renderer.root.findAll(node => node.props.accessibilityLabel === '영상 재생')).toHaveLength(0);
+  await act(async () => { renderer.update(renderPreview()); });
+  expect(video()).toHaveLength(0);
+  expect(mockPlayer.play).toHaveBeenCalledTimes(1);
 });
 
 it('없는 파일은 안내하며 다시 시도할 수 있다', async () => {
@@ -94,7 +111,7 @@ it('파일 확인 중 화면을 떠나면 늦은 응답으로 플레이어를 �
   expect(mockSources).not.toHaveBeenCalled();
 });
 
-it('앱 비활성화 시 재생을 멈추고 재생 오류에도 닫을 수 있다', async () => {
+it('앱 비활성화 시 재생을 멈추고, 재생하지 못한 영상은 다시 눌러 처음부터 연다', async () => {
   const addListener = jest.spyOn(AppState, 'addEventListener');
   await act(async () => { renderer = create(renderPreview()); });
   await act(async () => { await press('영상 재생'); });
@@ -104,20 +121,20 @@ it('앱 비활성화 시 재생을 멈추고 재생 오류에도 닫을 수 있�
   mockStatus = 'error';
   await act(async () => { renderer.update(renderPreview()); });
   expect(renderer.root.findAllByType(Text).some(node => node.props.children === '영상을 재생하지 못했어요.')).toBe(true);
-  await act(async () => { press('영상 정지'); });
+  await act(async () => { press('영상 재생'); });
   expect(mockPlayer.release).toHaveBeenCalledTimes(1);
+  mockStatus = 'readyToPlay';
+  await act(async () => { await press('영상 재생'); });
+  expect(FileSystem.getInfoAsync).toHaveBeenCalledTimes(2);
+  expect(video()).toHaveLength(1);
 });
 
-it('전용 버튼으로 일시정지·재개·처음부터 재생하고 끝난 영상도 다시 재생한다', async () => {
+it('버튼 하나로 멈추고 이어 재생하며, 끝난 영상은 처음부터 다시 재생한다', async () => {
   await act(async () => { renderer = create(renderPreview()); });
   await act(async () => { await press('영상 재생'); });
   await act(async () => { press('영상 일시정지'); renderer.update(renderPreview()); });
   expect(mockPlayer.playing).toBe(false);
   await act(async () => { press('영상 재생'); renderer.update(renderPreview()); });
-  expect(mockPlayer.playing).toBe(true);
-  mockPlayer.currentTime = 7;
-  await act(async () => { press('영상 처음부터 재생'); });
-  expect(mockPlayer.currentTime).toBe(0);
   expect(mockPlayer.playing).toBe(true);
   mockPlayer.currentTime = 12; mockPlayer.playing = false;
   await act(async () => { renderer.update(renderPreview()); });

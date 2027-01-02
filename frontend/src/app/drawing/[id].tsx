@@ -21,7 +21,7 @@ import {
   canInvite, canShare, errorText, getBoard, leaveBoard, myCell, renameBoard, seeCheers, unhideCell, type BoardView, type CellAt, type CellView,
 } from '@/lib/drawing';
 import { forgetCachedBoard } from '@/lib/drawing-cache';
-import { goHome } from '@/lib/navigation';
+import { goBackOrRunaries, goRunaries } from '@/lib/navigation';
 import { requestDelete } from '@/lib/pending-delete';
 import { allowPush, claimPushAsk } from '@/lib/push';
 import { boardName, boardStatus, dayText, notStarted, revealed, seatText } from '@/lib/runaries';
@@ -108,7 +108,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
   if (!board) {
     return (
       <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <ScreenHeader />
+        <ScreenHeader onBack={goBackOrRunaries} />
         <View style={styles.center}>
           {error ? <><Text style={styles.sub}>{error}</Text><BigButton title="다시 시도" tone="text" onPress={() => { void reload(); }} /></>
             : <Loading label="러너리즈 불러오는 중" />}
@@ -138,14 +138,14 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
       await leaveBoard(id);
       await forgetCachedBoard(id);
       setOpen(null);
-      goHome();
+      goRunaries();
       tellBoardChange({ id, type: 'left' });
     } catch (e) { setLeaveError(errorText(e)); setBusy(false); }
   };
   const removeFromMine = () => {
-    // 되돌릴 수 있는 토스트는 보관함에서 보인다
+    // 되돌릴 수 있는 토스트는 러너리즈 탭에서 보인다
     setOpen(null);
-    goHome();
+    goRunaries();
     requestDelete([{ kind: 'board', id }]);
   };
 
@@ -162,7 +162,7 @@ function Board({ id, arrived, uploaded }: { id: string; arrived?: CreatedNext; u
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <ScreenHeader right={<HeaderMore onPress={() => setOpen('menu')} />} />
+      <ScreenHeader onBack={goBackOrRunaries} right={<HeaderMore onPress={() => setOpen('menu')} />} />
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} scrollEventThrottle={32}
         onLayout={(e) => look({ view: e.nativeEvent.layout.height })} onScroll={(e) => look({ y: e.nativeEvent.contentOffset.y })}
         onContentSizeChange={() => look({})}>

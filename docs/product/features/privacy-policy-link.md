@@ -2,6 +2,8 @@
 
 근거: [홈과 보관함 FRD](../../specs/frd/home-and-library.md) §1-2 개인정보 처리방침, [러닝 기록 선택 FRD](../../specs/frd/run-record-selection.md) §3 권한, [출시 범위 결정](../../decisions/2026-09-16-release-and-editor-scope.md) §7 확인만 하고 넘어간 것.
 
+지금 구조: 정책 문서 링크는 2027-01-02에 내 정보 탭으로 옮겼다. [다섯 탭과 화면 고도화](five-tabs.md)를 먼저 본다.
+
 ## 착수 확인 (2026-09-20)
 
 2026-10-13 사용자가 서비스 Notion 도메인을 `runary.notion.site`로 바꾸고 새 제출 빌드에 반영하도록 요청했다. 기존 승인된 홈 FRD §1-2 개인정보 처리방침의 공개 주소를 갱신하며, 페이지 ID와 열기·복귀 동작은 유지한다.

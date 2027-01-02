@@ -22,7 +22,7 @@ import { saveCachedBoard } from '@/lib/drawing-cache';
 // FRD: docs/specs/frd/group-drawing.md §7 내 러닝, §10 신고·숨기기·문의, §15 응원
 // 친구 러닝과 내 러닝. 러닝 하나가 화면을 꽉 채우고 받은 응원이 그 위에 얹힌다.
 
-/** 내 러닝을 열면 받은 응원을 본 것이다. 보관함의 `새 응원`이 사라진다. */
+/** 내 러닝을 열면 받은 응원을 본 것이다. 러너리즈 탭의 `새 응원`과 점이 사라진다. */
 async function openMine(id: string) {
   const board = await seeCheers(id);
   tellBoardChange({ id, type: 'cheersSeen' });

@@ -15,6 +15,8 @@ export function usePush() {
     const stop = listenPush({
       onOpen: (id) => { void (async () => {
         if (!(await getSavedToken())) return;
+        // 탭 화면 위에서 열면 뒤로 갔을 때 러너리즈 탭이 나온다(home-running-tabs §4). 다른 화면을 보던 중이면 그 화면으로 돌아간다
+        if (!router.canDismiss()) router.navigate('/runaries');
         router.navigate({ pathname: '/drawing/[id]', params: { id } });
         // 이미 그 화면이면 화면이 바뀌지 않으므로 새로 받게 한다
         tellBoardChange({ id, type: 'news' });

@@ -34,7 +34,7 @@ export function RenameDialog({ initial, onClose, onSave }: { initial: string; on
 const styles = StyleSheet.create({
   input: {
     height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: Colors.borderStrong, paddingHorizontal: 14,
-    fontFamily: Fonts.sans, fontSize: 16, color: Colors.text, backgroundColor: Colors.bgCard,
+    fontFamily: Fonts.sans, fontSize: 16, color: Colors.text, backgroundColor: Colors.bg,
   },
   note: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.textMuted, textAlign: 'center' },
 });

@@ -34,6 +34,8 @@ export type Draft = {
   smoothOptions: SmoothOptions;
   /** result-editing FRD §7. 마찬가지로 없을 수 있어 기본값을 채운다. */
   stampConfig: StampConfig;
+  /** §2-2: 있던 결과물을 고치는 중이면 그 결과물의 id. 완성하면 그것이 바뀐다 */
+  sourceResultId?: string;
   /** §3-1: "마지막으로 편집한 것"이 올라온다. 러닝한 날이 아니라 이 값 기준. */
   lastEditedAt: string;
 };

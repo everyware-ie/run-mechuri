@@ -22,9 +22,11 @@ type Props = {
   onSlidingComplete?: (value: number) => void;
   /** 영상 탐색처럼 누른 위치로 바로 이동한다. 편집용 슬라이더의 기존 동작은 유지한다. */
   tapToSeek?: boolean;
+  /** 지나온 만큼과 손잡이의 색. 주황 버튼이 따로 있는 화면에서는 흰색을 쓴다. */
+  tint?: string;
 };
 
-export function Slider({ value, minimumValue = 0, maximumValue = 100, accessibilityLabel, onChange, onSlidingStart, onSlidingComplete, tapToSeek = false }: Props) {
+export function Slider({ value, minimumValue = 0, maximumValue = 100, accessibilityLabel, onChange, onSlidingStart, onSlidingComplete, tapToSeek = false, tint = Colors.accent }: Props) {
   const [trackWidth, setTrackWidth] = useState(0);
   // 끄는 동안만 쓰는 값. 손을 떼면 부모의 값(value)으로 돌아간다.
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -106,9 +108,9 @@ export function Slider({ value, minimumValue = 0, maximumValue = 100, accessibil
         configRef.current.onSlidingComplete?.(valueRef.current);
       }}>
       <View style={styles.track} pointerEvents="none">
-        <View style={[styles.fill, { width: fillWidth }]} />
+        <View style={[styles.fill, { width: fillWidth, backgroundColor: tint }]} />
       </View>
-      <View style={[styles.thumb, { left: Math.max(0, fillWidth - 10) }]} pointerEvents="none" />
+      <View style={[styles.thumb, { left: Math.max(0, fillWidth - 10), backgroundColor: tint }]} pointerEvents="none" />
     </View>
   );
 }
@@ -117,12 +119,11 @@ const styles = StyleSheet.create({
   // 손잡이를 정확히 짚지 않아도 잡히게 위아래 터치 영역을 넉넉히 둔다.
   hitArea: { justifyContent: 'center', paddingVertical: 14 },
   track: { height: 4, borderRadius: 2, backgroundColor: Colors.border, overflow: 'hidden' },
-  fill: { height: 4, backgroundColor: Colors.accent },
+  fill: { height: 4 },
   thumb: {
     position: 'absolute',
     width: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: Colors.accent,
   },
 });

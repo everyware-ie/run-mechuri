@@ -1,7 +1,7 @@
 import type { SavedResult } from '@/lib/results-store';
 
 // FRD: docs/specs/frd/group-drawing.md §1 진입, §2 만들기, §14 화면 문구
-// 기간, 이름, 상태 글, 보관함 목록의 순서처럼 화면과 서버에 기대지 않는 계산만 둔다.
+// 기간, 이름, 상태 글, 목록의 순서처럼 화면과 서버에 기대지 않는 계산만 둔다.
 // 날짜는 모두 'YYYY-MM-DD' 글자이고 한국 날짜다. 기기 시간대가 달라도 서버와 같은 날을 가리킨다.
 
 export type Period = { startDate: string; endDate: string };
@@ -14,7 +14,7 @@ export type Thumb = {
   routeStyle: string | null;
   points: { latitude: number; longitude: number }[];
 };
-/** 보관함 목록의 하나. 경로는 작은 그림에 쓸 만큼만 들어 있다. */
+/** 러너리즈 목록의 하나. 경로는 작은 그림에 쓸 만큼만 들어 있다. */
 export type BoardSummary = Period & {
   id: string;
   name: string | null;
@@ -146,19 +146,21 @@ export function revealed(heights: number[], gap: number, reach: number): number 
 /** 이름 셋까지. 더 있으면 `민준, 하늘, 유진 외 4명`. */
 export const nameList = (names: string[]) => (names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} 외 ${names.length - 3}명`);
 
-/** 카드의 상태 글. 여러 개를 낮은 줄로 보일 때(short)는 내 차례와 기다리는 말을 뺀다. */
-export function statusText(b: Pick<BoardSummary, 'filled' | 'members' | 'mine'>, short = false): string {
+/** 진행 중인 것의 상태 글. 내 차례인 것은 옆의 `올리기`로 알린다. */
+export function statusText(b: Pick<BoardSummary, 'filled' | 'members' | 'mine'>): string {
   if (b.filled === 0) return '첫 러닝 기다리는 중';
   if (b.filled >= 2 && b.filled >= b.members) return `${b.filled}명 모두 올림`;
-  if (!b.mine) return `${b.filled}명 올림${short ? '' : ' · 내 차례'}`;
-  if (b.filled === 1) return `내 러닝 올림${short ? '' : ' · 친구 기다리는 중'}`;
+  if (!b.mine) return `${b.filled}명 올림`;
+  if (b.filled === 1) return '내 러닝 올림 · 친구 기다리는 중';
   return `나 포함 ${b.filled}명 올림`;
 }
 /** 상태 글과 남은 시간. 아직 시작 전이면 사람 수와 시작하는 날을 쓴다. */
-export const cardText = (b: BoardSummary, today: string, short = false) => (notStarted(b, today)
+export const cardText = (b: BoardSummary, today: string) => (notStarted(b, today)
   ? `${b.members}명 함께 · ${dayText(b.startDate)} 시작`
-  : `${statusText(b, short)} · ${leftText(b.endDate, today)}`);
+  : `${statusText(b)} · ${leftText(b.endDate, today)}`);
 export const isMyTurn = (b: BoardSummary, today: string) => !b.mine && !notStarted(b, today) && !isOver(b, today);
+/** 홈에 한 줄로 보이는 것. 내가 올릴 차례인 것 가운데 끝나는 날이 가장 가까운 하나다. */
+export const nextTurn = (ongoing: BoardSummary[], today: string) => sortOngoing(ongoing).find((b) => isMyTurn(b, today)) ?? null;
 
 /** 끝나는 날이 가까운 것이 위다. 같으면 받은 순서(늦게 만든 것이 위)를 지킨다. */
 export const sortOngoing = (boards: BoardSummary[]) =>
@@ -191,7 +193,7 @@ export function mergeFirstPage(now: Page | null, fresh: Page): Page {
   return tail.length === 0 || moved ? fresh : { ...fresh, ended: [...fresh.ended, ...tail], next: now.next };
 }
 
-export type ArchiveTab = 'all' | 'video' | 'board';
+/** 목록의 한 칸. 내 영상은 홈에, 끝난 러너리즈는 러너리즈 탭에 놓인다. */
 export type ArchiveItem =
   | { kind: 'video'; id: string; day: string; result: SavedResult }
   | { kind: 'board'; id: string; day: string; board: BoardSummary };
@@ -204,40 +206,30 @@ export function runDay(iso: string): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/**
- * 내 영상과 끝난 러너리즈를 최신순으로 한 줄기로 만든다.
- * 러너리즈를 아직 다 받지 못했으면(more) 받은 데까지만 섞는다. 나중에 받은 것이 이미 본 자리 위에 끼어들지 않게 한다.
- */
-export function archiveItems({ videos, boards, tab, more }: {
-  videos: SavedResult[]; boards: BoardSummary[]; tab: ArchiveTab; more: boolean;
-}): ArchiveItem[] {
-  const v: ArchiveItem[] = tab === 'board' ? [] : videos.map((result) => ({ kind: 'video', id: result.id, day: runDay(result.runDate), result }));
-  const b: ArchiveItem[] = tab === 'video' ? [] : boards.map((board) => ({ kind: 'board', id: board.id, day: board.startDate, board }));
-  const until = tab === 'all' && more && boards.length > 0 ? boards[boards.length - 1].startDate : '';
-  // 같은 날이면 원래 순서를 지킨다(Array.sort는 순서가 안정적이다)
-  return [...b, ...v].filter((x) => x.day >= until).sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
-}
+/** 내 영상을 러닝한 날이 늦은 것부터. 같은 날이면 원래 순서를 지킨다(Array.sort는 순서가 안정적이다). */
+export const videoItems = (videos: SavedResult[]): ArchiveItem[] => videos
+  .map((result): ArchiveItem => ({ kind: 'video', id: result.id, day: runDay(result.runDate), result }))
+  .sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
+/** 끝난 러너리즈. 시작하는 날이 늦은 것부터 놓는다. 서버가 준 순서이고, 방금 끝난 것만 기기에서 끼워 넣는다. */
+export const boardItems = (boards: BoardSummary[]): ArchiveItem[] => boards
+  .map((board): ArchiveItem => ({ kind: 'board', id: board.id, day: board.startDate, board }))
+  .sort((x, y) => (x.day < y.day ? 1 : x.day > y.day ? -1 : 0));
 
-export type ArchiveRow =
-  | { type: 'tabs' }
-  | { type: 'notice' }
-  | { type: 'month'; key: string; title: string; count: number | null }
-  | { type: 'pair'; key: string; items: ArchiveItem[] }
-  | { type: 'end' };
-
-/** 달마다 제목 한 줄과 두 개씩 묶은 줄. 뒤가 더 남은 마지막 달은 개수를 아직 모른다. */
-export function archiveRows(items: ArchiveItem[], more: boolean): ArchiveRow[] {
+export type PairRow = { type: 'pair'; key: string; items: ArchiveItem[] };
+export type MonthRow = { type: 'month'; key: string; title: string; count: number };
+/** 두 개씩 묶은 줄. */
+export const pairRows = (items: ArchiveItem[]): PairRow[] => items
+  .flatMap((item, i) => (i % 2 ? [] : [{ type: 'pair' as const, key: keyOf(item), items: items.slice(i, i + 2) }]));
+/** 달마다 제목 한 줄과 두 개씩 묶은 줄. */
+export function monthRows(items: ArchiveItem[]): (MonthRow | PairRow)[] {
   const months = new Map<string, ArchiveItem[]>();
   for (const item of items) {
     const month = item.day.slice(0, 7);
     months.set(month, [...(months.get(month) ?? []), item]);
   }
-  const rows: ArchiveRow[] = [];
-  [...months].forEach(([month, list], i) => {
-    rows.push({ type: 'month', key: month, title: monthText(month), count: more && i === months.size - 1 ? null : list.length });
-    for (let n = 0; n < list.length; n += 2) rows.push({ type: 'pair', key: keyOf(list[n]), items: list.slice(n, n + 2) });
-  });
-  return rows;
+  return [...months].flatMap(([month, list]) => [
+    { type: 'month' as const, key: month, title: monthText(month), count: list.length }, ...pairRows(list),
+  ]);
 }
 
 /** 삭제한 뒤 토스트의 글. 지워지는 범위가 달라서 나눈다. */
@@ -271,7 +263,7 @@ export const inviteMessage = (b: Period & { id: string; name: string | null }, t
   INTRO,
   inviteName(b, today),
   '',
-  "링크가 안 열리면 이 메시지를 복사해 Runary 보관함의 '복사한 초대 붙여 넣기'를 눌러 주세요.",
+  "링크가 안 열리면 이 메시지를 복사해 Runary 러너리즈 탭의 '초대 붙여 넣기'를 눌러 주세요.",
   `runary://drawing/invite/${b.id}`,
 ].join('\n');
 

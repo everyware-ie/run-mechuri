@@ -16,7 +16,7 @@ import {
 } from '@/lib/nickname';
 
 // 로그인 FRD §4 닉네임. 시안 04a~c(가입), 06(변경).
-// current 파라미터가 있으면 내 계정에서 바꾸는 것이고, 없으면 가입 중이다.
+// current 파라미터가 있으면 내 정보에서 바꾸는 것이고, 없으면 가입 중이다.
 
 export default function NicknameScreen() {
   const { current } = useLocalSearchParams<{ current?: string }>();
@@ -86,7 +86,7 @@ export default function NicknameScreen() {
           <>
             <Text style={styles.mono}>SIGN UP · NICKNAME</Text>
             <Text style={styles.h1}>닉네임을 정해 주세요</Text>
-            <Text style={styles.sub}>함께하는 친구에게 보이는 이름이에요.{'\n'}나중에 내 계정에서 바꿀 수 있어요.</Text>
+            <Text style={styles.sub}>함께하는 친구에게 보이는 이름이에요.{'\n'}나중에 내 정보에서 바꿀 수 있어요.</Text>
           </>
         )}
         <View style={[styles.fieldBlock, signup && { marginTop: 32 }]}>

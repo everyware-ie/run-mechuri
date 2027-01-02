@@ -2,6 +2,7 @@
 
 - FRD: [Apple·카카오 로그인과 회원가입 FRD](../../specs/frd/account-login.md) §1~§4, §5-1 첫 가입 시 일괄 업로드, §6 로그아웃, §7 탈퇴
 - PRD: [Apple·카카오 로그인과 회원가입](../../specs/prd/account-login.md)
+- 지금 구조: 내 계정과 앱 권한 화면은 2027-01-02에 내 정보 탭으로 합쳤다. [다섯 탭과 화면 고도화](five-tabs.md)를 먼저 본다
 - 구현 상태: 구현 완료, 로그인 필수·백업은 실기기 일부 확인 (2026-11-23, [PR #143](https://github.com/everyware-ie/run-mechuri/pull/143))
 
 ## 착수 확인

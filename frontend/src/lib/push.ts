@@ -39,6 +39,16 @@ export async function allowPush(): Promise<void> {
   }
 }
 
+/** 내 정보의 `알림` 줄. 아직 묻지 않았으면 'ask'. 알림 모듈이 없는 앱에서는 null이다. */
+export async function pushStatus(): Promise<'on' | 'off' | 'ask' | null> {
+  try {
+    const { granted, status } = await notifications().getPermissionsAsync();
+    return granted ? 'on' : status === 'undetermined' ? 'ask' : 'off';
+  } catch {
+    return null;
+  }
+}
+
 // 앱으로 돌아올 때마다 같은 것을 다시 보내지 않는다
 let registered = '';
 

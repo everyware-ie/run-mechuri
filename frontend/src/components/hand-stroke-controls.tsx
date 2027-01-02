@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { INK_COLORS, type HandStroke, type InkBrush } from '@/lib/hand-drawing';
 import { Slider } from './slider';
 
@@ -29,17 +29,15 @@ export function HandStrokeControls({ stroke, onChange, onWidthStart, onWidthChan
         accessibilityLabel="선택한 손그림 굵기" onSlidingStart={onWidthStart} onChange={onWidthChange} onSlidingComplete={onWidthCommit} /></View>
       <Text style={styles.value}>{Math.round(stroke.width)}px</Text>
     </View>
-    <Text style={styles.hint}>끌어서 옮기고, 두 손가락이나 왼쪽 슬라이더로 크기를 바꿔요.</Text>
   </View>;
 }
 const styles = StyleSheet.create({
   root: { gap: 14 }, row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brush: { width: 40, height: 44, borderRadius: 22, backgroundColor: 'rgba(11,13,16,.68)', alignItems: 'center', justifyContent: 'center', gap: 3 },
-  brushLabel: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 9 },
+  brush: { width: 46, height: 48, borderRadius: 22, backgroundColor: 'rgba(11,13,16,.68)', alignItems: 'center', justifyContent: 'center', gap: 3 },
+  brushLabel: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.badge },
   on: { backgroundColor: Colors.accent }, onText: { color: Colors.accentText },
-  label: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 13 },
+  label: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.body },
   palette: { justifyContent: 'space-between' },
   swatch: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: Colors.textMuted },
-  swatchOn: { borderWidth: 3, borderColor: Colors.accent }, track: { flex: 1 }, value: { width: 40, color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  hint: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 },
+  swatchOn: { borderWidth: 3, borderColor: Colors.accent }, track: { flex: 1 }, value: { width: 48, textAlign: 'right', color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
 });

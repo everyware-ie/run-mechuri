@@ -208,7 +208,7 @@ export const CandidatePresetLayer = memo(function CandidatePresetLayer({ progres
 });
 
 /**
- * 보관함 썸네일: 저장한 영상의 마지막 프레임과 같은 장면(완주 뒤 holdSeconds초). 움직임이 끝난 후보는 그 뒤 장면이 같다.
+ * 홈 썸네일: 저장한 영상의 마지막 프레임과 같은 장면(완주 뒤 holdSeconds초). 움직임이 끝난 후보는 그 뒤 장면이 같다.
  * 한 번만 그려 둔다.
  */
 export const CandidatePresetStill = memo(function CandidatePresetStill({ holdSeconds, ...input }: CandidateInput & { holdSeconds: number }) {

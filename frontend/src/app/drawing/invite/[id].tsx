@@ -10,10 +10,11 @@ import { ScreenHeader } from '@/components/screen-header';
 import { BigButton } from '@/components/sheet';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useToday } from '@/hooks/use-on-show';
+import { useRunariesBelow } from '@/hooks/use-runaries-below';
 import { forgetSession, getSavedToken } from '@/lib/account';
 import { markConnectedOnce } from '@/lib/connection-store';
 import { DrawingError, MAX_CELLS, errorText, getPreview, joinBoard, type BoardView, type Preview } from '@/lib/drawing';
-import { goBackOrHome } from '@/lib/navigation';
+import { goBackOrRunaries } from '@/lib/navigation';
 import { keepBoard } from '@/lib/pending-delete';
 import { clearPendingInvite, getPendingInvite, savePendingInvite } from '@/lib/pending-invite';
 import { boardName, inviteStatus, notStarted, periodBeside } from '@/lib/runaries';
@@ -23,6 +24,7 @@ import { boardName, inviteStatus, notStarted, periodBeside } from '@/lib/runarie
 
 export default function InviteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  useRunariesBelow();
   const { width } = useWindowDimensions();
   const today = useToday();
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -88,7 +90,7 @@ export default function InviteScreen() {
   }, [id, enter]);
   useFocusEffect(load);
 
-  const later = () => { void clearPendingInvite(); goBackOrHome(); };
+  const later = () => { void clearPendingInvite(); goBackOrRunaries(); };
   const startNew = async () => {
     if (await getSavedToken()) setCreating(true);
     else router.push('/account/login');

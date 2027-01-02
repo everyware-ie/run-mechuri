@@ -10,6 +10,7 @@ import { HandDrawingEditor, type HandDrawingPreview } from '@/components/hand-dr
 import { MyStyleSheet } from '@/components/my-style-sheet';
 import { constrainHandStroke, hitHandStroke, EMPTY_HAND_DRAWING, type HandStroke } from '@/lib/hand-drawing';
 import { applyMyStyle, type MyStyle } from '@/lib/my-style-store';
+import { goHome } from '@/lib/navigation';
 import { RouteStyleControls, TextStyleControls } from '@/components/editor-style-controls';
 import { normalizeRouteStyle, type RouteStyle } from '@/lib/editor-style';
 import * as Haptics from 'expo-haptics';
@@ -61,10 +62,11 @@ import { ScreenHeader } from '@/components/screen-header';
 import { isSampleRun, SAMPLE_PLACE_NAME } from '@/lib/sample-run';
 import { Slider } from '@/components/slider';
 import { StampPresetSelector } from '@/components/stamp-preset-selector';
+import { TimedHint } from '@/components/timed-hint';
 import { ThemedButton } from '@/components/ui';
 import { VerticalSlider } from '@/components/vertical-slider';
 import { DEFAULT_BACKGROUNDS, findDefaultBackground } from '@/constants/default-backgrounds';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { isVideoBackground, persistDefaultBackground } from '@/lib/background-storage';
 import { useCaptionEditing } from '@/hooks/use-caption-editing';
 import { EditDropGesture } from '@/lib/edit-drop-gesture';
@@ -165,6 +167,9 @@ export default function EditScreen() {
     return () => { focused = false; clearQuailToast(); };
   }, [clearQuailToast]));
   const [tool, setTool] = useState<Tool | null>(null);
+  // §2: 화면을 열 때마다 2초 보이는 제스처 안내. 손을 대면 바로 사라진다.
+  const [gestureHint, setGestureHint] = useState(true);
+  useFocusEffect(useCallback(() => () => setGestureHint(true), []));
   // 오른쪽 도구 버튼을 접은 상태. 코너 프리셋의 러닝 데이터가 버튼에 가린다는 QA(2026-10-06)로 추가했다.
   // 저장하지 않는다. 이 화면을 보는 동안만 유지하고 다시 들어오면 펼쳐진 채 시작한다(결과물 편집 FRD §1).
   const [toolsFolded, setToolsFolded] = useState(false);
@@ -814,7 +819,7 @@ export default function EditScreen() {
     }
   };
 
-  // 홈과 보관함 FRD §3-1: "이어서 만들기"에 올라오는 건 마지막으로 편집한 것. 값이 바뀔 때마다
+  // 홈 FRD §3-1: "이어서 만들기"에 올라오는 건 마지막으로 편집한 것. 값이 바뀔 때마다
   // 초안을 저장한다. 완성되면 share.tsx에서 지운다. 그래서 나가기는 확인 없이 홈으로 간다(§1).
   const persistedDraft = useMemo(() => {
     if (!draft.selectedRun || !draft.track || !draft.backgroundImagePath) return null;
@@ -829,6 +834,7 @@ export default function EditScreen() {
       handDrawing: draft.handDrawing,
       smoothOptions: draft.smoothOptions,
       stampConfig: captionEditing.stampForSave,
+      sourceResultId: draft.sourceResultId,
     };
   }, [
     draft.selectedRun,
@@ -841,6 +847,7 @@ export default function EditScreen() {
     draft.handDrawing,
     draft.smoothOptions,
     captionEditing.stampForSave,
+    draft.sourceResultId,
   ]);
   const persistDraft = useDraftAutosave(persistedDraft, isFocused);
 
@@ -870,8 +877,7 @@ export default function EditScreen() {
     cancelStyleApply();
     cancelBackgroundApply();
     commitAll();
-    if (router.canDismiss()) router.dismissAll();
-    else router.replace('/');
+    goHome();
   };
   const handleUndo = () => {
     cancelStyleApply();
@@ -939,7 +945,7 @@ export default function EditScreen() {
         <ScreenHeader title="편집" />
         <View style={styles.center}>
           <Text style={styles.hint}>기록이나 배경이 아직 안 골라졌어요.</Text>
-          <ThemedButton title="처음으로" onPress={() => router.replace('/')} />
+          <ThemedButton title="처음으로" onPress={goHome} />
         </View>
       </SafeAreaView>
     );
@@ -972,7 +978,7 @@ export default function EditScreen() {
   const activeCaptionId = dragging?.kind === 'caption' ? dragging.id : null;
   const dropZone = dragging ? dropZoneFor(dragging) : null;
   return (
-    <View style={styles.root}>
+    <View style={styles.root} onTouchStart={() => setGestureHint(false)}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <View style={styles.stage} onLayout={handlePreviewLayout}>
           {previewSize.width > 0 && (
@@ -1015,6 +1021,9 @@ export default function EditScreen() {
                   />
                 </View>
               </View>
+
+              {gestureHint && isFocused && showChrome && !tool && <TimedHint text="끌어서 옮기고, 두 손가락으로 키우거나 돌려요"
+                style={styles.gestureHint} onDone={() => setGestureHint(false)} />}
 
               {drawing && <HandDrawingEditor initial={draft.handDrawing ?? EMPTY_HAND_DRAWING} canvasSize={previewSize}
                 onPreviewChange={setDrawingPreview} onChange={commitHandDrawing}
@@ -1107,7 +1116,7 @@ export default function EditScreen() {
           )}
         </View>
         <View style={styles.bottomBar}>
-          {isSampleRun(run) && <Text style={{ color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12, marginRight: 'auto' }}>샘플 기록</Text>}
+          {isSampleRun(run) && <Text style={{ color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, marginRight: 'auto' }}>샘플 기록</Text>}
           {/* 끄는 동안에는 이 자리에 숨기기·지우기 동그라미가 나온다. */}
           {dragging === null && !drawing && <Pressable onPress={handleDone} disabled={!!applyingBackground || applyingStyle}
             style={[styles.doneButton, (applyingBackground || applyingStyle) && styles.doneButtonDisabled]}
@@ -1194,7 +1203,6 @@ export default function EditScreen() {
           {routeTab === 'style' ? <RouteStyleControls active={isFocused} value={routeStyle} onChange={updateRouteStyle}
             onSlidingStart={handleSlidingStart} onSlidingComplete={handleRouteStyleCommit}
             onColorPreview={setRouteColorPreview} onColorSelectionEnd={() => setIsInteracting(false)} /> : <>
-          <Text style={styles.hint}>경로를 끌어서 옮기고, 두 손가락으로 키우거나 돌려요.</Text>
           <View style={styles.sliderRow}>
             <Text style={styles.sliderLabel}>직선</Text>
             <View style={styles.sliderTrack}>
@@ -1269,21 +1277,22 @@ const OVERLAY_BG = 'rgba(11,13,16,0.55)';
 const styles = StyleSheet.create({
   inkHeader: { position: 'absolute', top: 14, left: 10, right: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stampHeader: { gap: 8 },
-  inkDone: { height: 40, paddingHorizontal: 13, borderRadius: 20, backgroundColor: Colors.text, justifyContent: 'center' },
-  inkDoneText: { color: Colors.bg, fontFamily: Fonts.sansBold, fontSize: 12 },
+  inkDone: { height: 44, paddingHorizontal: 15, borderRadius: 22, backgroundColor: Colors.text, justifyContent: 'center' },
+  inkDoneText: { color: Colors.bg, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  gestureHint: { bottom: 24 },
   root: { flex: 1, backgroundColor: Colors.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
   previewFrame: { backgroundColor: Colors.bgCard, overflow: 'hidden', borderRadius: 16 },
   topLeft: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 8 },
-  roundButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: OVERLAY_BG },
+  roundButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: OVERLAY_BG },
   disabled: { opacity: 0.4 },
   toolRail: { position: 'absolute', top: 10, right: 10, gap: 10, alignItems: 'flex-end' },
   toolButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   // 접기 손잡이. 도구 아이콘(40)보다 작게 해서 접었을 때 러닝 데이터를 거의 가리지 않게 한다. 오른쪽 가장자리는 아이콘과 중심을 맞춘다.
   toolFold: { width: 32, height: 32, borderRadius: 16, marginRight: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: OVERLAY_BG },
   toolLabel: {
-    fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.text,
+    fontFamily: Fonts.sansBold, fontSize: FontSize.note, color: Colors.text,
     textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 0 },
   },
   toolIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: OVERLAY_BG },
@@ -1293,7 +1302,7 @@ const styles = StyleSheet.create({
   bottomBar: { height: BOTTOM_BAR_HEIGHT, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 20 },
   doneButtonDisabled: { opacity: 0.5 },
   doneButton: { minHeight: 44, minWidth: 120, paddingHorizontal: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: Colors.accent, borderRadius: 22 },
-  doneText: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.accentText },
+  doneText: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.accentText },
   hideZone: {
     position: 'absolute', width: HIDE_ZONE, height: HIDE_ZONE, borderRadius: HIDE_ZONE / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: OVERLAY_BG, borderWidth: 1, borderColor: Colors.borderStrong,
@@ -1304,8 +1313,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16, paddingVertical: 10, borderRadius: 22, backgroundColor: 'rgba(20,24,29,0.95)',
     borderWidth: 1, borderColor: Colors.border,
   },
-  toastText: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },
-  toastAction: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.accent },
+  toastText: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.text },
+  toastAction: { fontFamily: Fonts.sansBold, fontSize: FontSize.note, color: Colors.accent },
   sheet: {
     position: 'absolute', left: 0, right: 0, paddingHorizontal: 20, paddingTop: 12, gap: 10,
     backgroundColor: Colors.bgCard, borderTopLeftRadius: Radius.pill, borderTopRightRadius: Radius.pill,
@@ -1314,32 +1323,32 @@ const styles = StyleSheet.create({
   sheetGrabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: Colors.borderStrong, marginTop: -4 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32 },
   sheetHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sheetTitle: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },
-  sheetDone: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.accent },
-  hint: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 16, color: Colors.textMuted },
-  note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17, color: Colors.textMuted },
+  sheetTitle: { fontFamily: Fonts.sansBold, fontSize: FontSize.name, color: Colors.text },
+  sheetDone: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.accent },
+  hint: { fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20, color: Colors.textMuted },
+  note: { fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20, color: Colors.textMuted },
   moreButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   moreButtonPressed: { backgroundColor: Colors.border },
   presetGlyph: { width: 17, height: 17, alignItems: 'center', justifyContent: 'center' },
   // 에셋에서 투명 여백을 제외한 윤곽의 중심을 자물쇠 중심에 맞춘다.
   hiddenQuail: { position: 'absolute', left: -0.65, top: 0, opacity: 0.23 },
-  routePreset: { width: 44, minHeight: 44, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
-  routePresetLabel: { fontFamily: Fonts.sans, fontSize: 9, color: Colors.text },
+  routePreset: { width: 50, minHeight: 48, paddingVertical: 5, borderRadius: 22, alignItems: 'center', justifyContent: 'center', gap: 3, backgroundColor: OVERLAY_BG },
+  routePresetLabel: { fontFamily: Fonts.sans, fontSize: FontSize.badge, color: Colors.text },
   presetChipOn: { backgroundColor: Colors.accent },
-  presetChipTextOn: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.accentText },
-  sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 36 },
-  sliderLabel: { width: 30, fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
+  presetChipTextOn: { color: Colors.accentText },
+  sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 44 },
+  sliderLabel: { width: 36, fontFamily: Fonts.sans, fontSize: FontSize.body, color: Colors.textMuted },
   sliderTrack: { flex: 1 },
-  sliderValue: { width: 46, textAlign: 'right', fontFamily: Fonts.sans, fontSize: 12, color: Colors.accent },
+  sliderValue: { width: 56, textAlign: 'right', fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.text },
   tabs: { flexDirection: 'row', gap: 24 },
-  tab: { minHeight: 32, justifyContent: 'center' },
-  tabText: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
-  tabTextOn: { fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.accent },
+  tab: { minHeight: 44, justifyContent: 'center' },
+  tabText: { fontFamily: Fonts.sans, fontSize: FontSize.body, color: Colors.textMuted },
+  tabTextOn: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.accent },
   chipRowWrap: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   itemChip: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.chip, borderWidth: 1, borderColor: Colors.borderStrong },
   itemChipOn: { borderColor: Colors.accent, backgroundColor: CHIP_ON_BG },
-  itemChipText: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
-  itemChipTextOn: { fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.accent },
+  itemChipText: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.textMuted },
+  itemChipTextOn: { fontFamily: Fonts.sansBold, fontSize: FontSize.note, color: Colors.accent },
   backgroundRow: { gap: 10, paddingVertical: 2 },
   backgroundSwatch: { width: 64, height: 112, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', backgroundColor: Colors.border },
   backgroundSwatchOn: { borderColor: Colors.accent },
@@ -1347,7 +1356,7 @@ const styles = StyleSheet.create({
   backgroundSource: { alignItems: 'center', justifyContent: 'center', gap: 6 },
   backgroundLabel: {
     position: 'absolute', bottom: 6, left: 0, right: 0, textAlign: 'center',
-    fontFamily: Fonts.sans, fontSize: 10, color: Colors.text,
+    fontFamily: Fonts.sans, fontSize: FontSize.badge, color: Colors.text,
     textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 },
   },
 });

@@ -137,4 +137,5 @@ Runary(작업명 Pretty Running Path)의 러닝 측정 화면을 위한 디자�
 | 간격 | 2~28px 14단계 | `Spacing` 6·10·16·24·34 다섯 단계 |
 | 잠금화면 색 | `accent` #FF5A2B, `bg` #0B0D10 | [잠금화면 디자인](../run-live-activity.md) #FF572B, #11161B, 보조 글자 #AAB2BB |
 
-색 여섯 가지(#0B0D10, #14181D, #EDF1F5, #7C8894, #FF5A2B, 외곽선 0.22)와 Pretendard는 코드와 같습니다.
+색 여섯 가지(#0B0D10, #1D242C, #EDF1F5, #A9B4BF, #FF5A2B, 외곽선 0.22)와 Pretendard는 코드와 같습니다.\
+박스와 회색 글씨는 2027-01-02에 밝혔습니다. 근거는 [공통 규칙 FRD](../../specs/frd/common-rules.md) §11 글씨와 색에 있습니다.
