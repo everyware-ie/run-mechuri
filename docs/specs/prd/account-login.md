@@ -43,7 +43,7 @@ related: [../../decisions/2026-11-10-third-sprint-crew-diary.md, ../../meetings/
   - 이미 쓰던 사용자도 업데이트 뒤 첫 실행 때 로그인. 가입하면 기기에 있던 Runary 측정 기록이 백업됨(§4 기록 백업)
   - 로그인하지 못하면(네트워크 없음, 서버 오류) 그 실행만 로그인 없이 쓸 수 있게 함. 밖에서 측정을 못 하게 되면 안 되기 때문([FRD](../frd/account-login.md) §2 로그인 입구, 2026-11-22 확정)
 - 크루가 보류돼 크루 진입 시 로그인 권유는 지금 쓰이지 않음
-- 내 계정 화면에 백업 상태, 로그아웃, 탈퇴를 모음([FRD](../frd/account-login.md) §2-1 내 계정 화면)
+- 내 정보 탭에 백업 상태, 로그아웃, 탈퇴를 모음. 워치와 건강 앱 연결, 권한, 정책 문서도 여기 둔다([FRD](../frd/account-login.md) §2-1 내 정보 화면, 2027-01-02)
 - **심사 위험**: 계정이 핵심 기능이 아닌 앱이 로그인을 강제하면 반려될 수 있음([App Review Guidelines 5.1.1](https://developer.apple.com/app-store/review/guidelines/#data-collection-and-storage)). 서버는 2026-12-15에 배포했고([배포 문서](../../../backend/CLOUD-RUN.md)), 로그인이 들어간 빌드는 심사를 통과함(2026-12-27 지민 확인). 통과한 빌드 번호는 `[확인 필요]`
   - 2026-12-04 심사용 데모 계정을 준비하기로 함. 담당 지민([결정](../../decisions/2026-12-04-submit-by-1215-presets.md))
 

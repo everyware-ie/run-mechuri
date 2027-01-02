@@ -1,5 +1,6 @@
 # 러닝 탭의 측정과 기록
 
+- 지금 구조: 2027-01-02부터 기록을 아래에 이어 붙이지 않고 `측정 | 기록`으로 화면을 바꾼다. [다섯 탭과 화면 고도화](five-tabs.md)를 먼저 본다
 - FRD: [자체 러닝 측정 FRD](../../specs/frd/internal-run-tracking.md) §1-3 러닝 탭의 측정과 기록 / [보관함과 러닝 하단 탭 FRD](../../specs/frd/home-running-tabs.md) §3 러닝 진입과 전환
 - 결정: [러닝 탭 준비 화면 아래에 기록을 이어 붙인다](../../decisions/2026-12-07-run-tab-records.md)
 - QA: [QA 기록](../../ops/qa-log.md) 2026-11-20 "Runary로 측정한 기록의 상세 화면으로 가는 길이 없음"
