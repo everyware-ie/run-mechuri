@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BoardPoster, posterHeight } from '@/components/board-poster';
@@ -9,9 +8,10 @@ import { ExportFormatToggle } from '@/components/export-format-toggle';
 import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
 import { Loading } from '@/components/loading';
 import { ScreenHeader } from '@/components/screen-header';
+import { ShareRow } from '@/components/share-row';
 import { BigButton } from '@/components/sheet';
 import { BottomToast, type ToastContent } from '@/components/toast';
-import { Colors, Fonts, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Spacing } from '@/constants/theme';
 import { useBoard } from '@/hooks/use-board';
 import { THUMBNAIL_WAIT_MS, loadPhotoLibrary, within } from '@/hooks/use-save-to-photos';
 import { useToday } from '@/hooks/use-on-show';
@@ -175,17 +175,10 @@ export default function DrawingResultScreen() {
       </View>
       {tiles && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]} onLayout={(e) => setFooter(e.nativeEvent.layout.height)}>
-          <View style={{ flex: 1 }}>
-            <BigButton title={busy?.action === 'story' && making ? making : '인스타그램 스토리에 올리기'} busy={busy?.action === 'story'} disabled={busy?.action === 'save'}
-              onPress={() => { void story(); }} />
-          </View>
-          <Pressable onPress={() => { void save(); }} disabled={!!busy} accessibilityRole="button"
-            accessibilityLabel={busy?.action === 'save' && making ? making : `${word} 저장`} accessibilityState={{ disabled: !!busy, busy: busy?.action === 'save' }}
-            style={({ pressed }) => [styles.save, (pressed || busy?.action === 'story') && { opacity: 0.4 }]}>
-            {busy?.action !== 'save' ? <SymbolView name="square.and.arrow.down" size={21} tintColor={Colors.text} />
-              : busy.percent === null ? <ActivityIndicator color={Colors.text} />
-                : <Text maxFontSizeMultiplier={1.2} style={styles.percent}>{busy.percent}%</Text>}
-          </Pressable>
+          <ShareRow title={busy?.action === 'story' && making ? making : '인스타그램 스토리에 올리기'}
+            sharing={busy?.action === 'story'} saving={busy?.action === 'save'} disabled={!!busy} savePercent={busy?.percent}
+            saveLabel={busy?.action === 'save' && making ? making : `${word} 저장`}
+            onShare={() => { void story(); }} onSave={() => { void save(); }} />
         </View>
       )}
       <InstagramMissingSheet visible={noInstagram} description={`대신 ${word}을 저장해서 나중에 올려주세요.`} primaryLabel={`${word} 저장`}
@@ -198,11 +191,9 @@ export default function DrawingResultScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.bg },
   area: { flex: 1, marginHorizontal: PAD, alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  sub: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 21, color: Colors.textMuted },
+  sub: { fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20, color: Colors.textMuted },
   dots: { flexDirection: 'row', gap: 6, paddingVertical: 8 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(237,241,245,0.28)' },
   dotOn: { backgroundColor: Colors.text },
-  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: PAD, paddingTop: 12 },
-  save: { width: 54, height: 54, borderRadius: 27, borderWidth: 1, borderColor: Colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  percent: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.text },
+  footer: { paddingHorizontal: PAD, paddingTop: 12 },
 });

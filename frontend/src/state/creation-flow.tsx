@@ -33,6 +33,8 @@ type CreationDraft = {
   smoothOptions: SmoothOptions;
   /** result-editing FRD §7 각인 */
   stampConfig: StampConfig;
+  /** home-and-library FRD §2-2: 있던 결과물을 고치는 중이면 그 결과물의 id. 새로 만드는 중이면 없다 */
+  sourceResultId?: string;
 };
 
 type CreationFlowContextValue = {
@@ -47,8 +49,10 @@ type CreationFlowContextValue = {
   setStampConfig: (stampConfig: StampConfig) => void;
   /** result-editing FRD §4-3: 프리셋·각인은 그대로 두고 드로잉 조작값만 되돌린다. */
   resetTransform: () => void;
-  /** 초안 이어서 만들기·결과물 다시 편집 등, 여러 값을 한 번에 채워 넣을 때. */
+  /** 초안 이어서 만들기·결과물 편집 등, 여러 값을 한 번에 채워 넣을 때. 기록까지 바뀌면 고치던 결과물도 새로 정한다. */
   loadDraft: (partial: Partial<CreationDraft>) => void;
+  /** 완성한 결과물. 공유 화면에서 편집으로 돌아가 다시 완성하면 하나 더 생기지 않고 이것이 바뀐다. */
+  setSourceResult: (id: string) => void;
   reset: () => void;
 };
 
@@ -84,7 +88,9 @@ export function CreationFlowProvider({ children }: { children: ReactNode }) {
       setSmoothOptions: (smoothOptions) => setDraft((prev) => ({ ...prev, smoothOptions })),
       setStampConfig: (stampConfig) => setDraft((prev) => ({ ...prev, stampConfig })),
       resetTransform: () => setDraft((prev) => ({ ...prev, transform: IDENTITY_TRANSFORM })),
-      loadDraft: (partial) => setDraft((prev) => ({ ...prev, routeStyle: undefined, handDrawing: undefined, ...partial })),
+      loadDraft: (partial) => setDraft((prev) => ({ ...prev, routeStyle: undefined, handDrawing: undefined,
+        ...(partial.selectedRun ? { sourceResultId: undefined } : {}), ...partial })),
+      setSourceResult: (sourceResultId) => setDraft((prev) => ({ ...prev, sourceResultId })),
       reset: () => setDraft(emptyDraft),
     }),
     [draft]

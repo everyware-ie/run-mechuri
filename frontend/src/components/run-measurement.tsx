@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { runNumber, runPace, runTime } from '@/lib/tracking-display';
 import type { RunSummary } from '../../modules/run-tracking/src/RunTracking';
 
@@ -43,18 +43,18 @@ export const measureUI = StyleSheet.create({
   summary: { gap: 18 }, distanceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 7 },
   distance: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 80, letterSpacing: -3, fontVariant: ['tabular-nums'], flexShrink: 1 },
   distanceUnit: { color: Colors.textMuted, fontFamily: Fonts.sansBold, fontSize: 18 },
-  metrics: { flexDirection: 'row', gap: 12 }, metric: { flex: 1, gap: 6 }, label: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 },
+  metrics: { flexDirection: 'row', gap: 12 }, metric: { flex: 1, gap: 6 }, label: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge },
   metricValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 }, metricValue: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 24, fontVariant: ['tabular-nums'], flexShrink: 1 },
-  unit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 10 },
+  unit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge },
   connections: { borderTopWidth: 1, borderColor: Colors.border }, connectionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderColor: Colors.border, paddingVertical: 10 },
   connectionDot: { width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: Colors.textMuted }, connectionDotActive: { backgroundColor: Colors.accent, borderColor: Colors.accent },
-  connectionTitle: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 13 }, connectionValue: { flex: 1, textAlign: 'right', color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  statusBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, watchStatus: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11, flexShrink: 1, textAlign: 'right' },
-  secondary: { flexDirection: 'row', gap: 16, paddingVertical: 2, flexWrap: 'wrap' }, secondaryText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  statusNotice: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12, lineHeight: 18 },
+  connectionTitle: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.note }, connectionValue: { flex: 1, textAlign: 'right', color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  statusBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, watchStatus: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge, flexShrink: 1, textAlign: 'right' },
+  secondary: { flexDirection: 'row', gap: 16, paddingVertical: 2, flexWrap: 'wrap' }, secondaryText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  statusNotice: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20 },
   modal: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' }, sheet: { maxHeight: '90%', backgroundColor: Colors.bgCard, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 24 },
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: Colors.borderStrong, alignSelf: 'center', marginTop: 10, marginBottom: 16 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, sheetTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 22, flex: 1 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, sheetTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.group, flex: 1 },
   close: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' }, sheetBody: { gap: 20, paddingTop: 12, paddingBottom: 8 },
-  setting: { backgroundColor: Colors.bg, borderRadius: 20, padding: 16, gap: 10 }, settingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, settingTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 15, flex: 1 },
+  setting: { backgroundColor: Colors.bg, borderRadius: 20, padding: 16, gap: 10 }, settingHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, settingTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body, flex: 1 },
 });

@@ -3,19 +3,22 @@
 
 export const Colors = {
   bg: '#0B0D10',
-  bgCard: '#14181D',
-  bgToast: '#1B2027', // 토스트(common-rules §9). 카드보다 한 단계 밝아 화면 위에 떠 보인다
+  // 박스와 회색 글씨는 2027-01-02에 한 단계 밝혔다(common-rules §11 글씨와 색)
+  bgCard: '#1D242C',
+  bgRaised: '#2A323B', // 카드보다 한 단계 밝다. 토스트와 카드 위의 버튼
   text: '#EDF1F5',
-  textMuted: '#7C8894',
-  textSub: '#A3AEB9', // 꼭 읽어야 하는 설명. 2026-12-29 회의에서 회색 글씨를 더 또렷하게 하기로 했다
+  textMuted: '#A9B4BF',
   accent: '#FF5A2B',
   accentText: '#0B0D10', // accent 배경 위에 올라가는 텍스트
+  // 한 화면에 꽉 채운 주황 버튼은 하나만 둔다. 나머지는 옅은 주황 바탕이다(home-running-tabs §2)
+  accentSoft: 'rgba(255,90,43,0.16)',
+  accentSoftText: '#FF9A7A',
   border: 'rgba(237,241,245,0.09)',
   borderStrong: 'rgba(237,241,245,0.22)',
   danger: '#FF5A2B',
   // 다이어리 달력의 일요일·토요일. 평일 보조 색보다 한 단계 어둡다 (FRD: diary §2)
-  weekend: '#566069',
-  weekendFill: 'rgba(86,96,105,0.09)', // 같은 회색을 옅게 깔아 숫자가 묻히지 않게 한다
+  weekend: '#8A96A2',
+  weekendFill: 'rgba(138,150,162,0.09)', // 같은 회색을 옅게 깔아 숫자가 묻히지 않게 한다
   // 경로 렌더링과 공유하는 색(route-preview.tsx, PresetRoute.swift와 동일)
   lineWarm: '#FFF3EC',
 } as const;
@@ -24,6 +27,16 @@ export const Fonts = {
   sans: 'Pretendard_500Medium',
   sansBold: 'Pretendard_700Bold',
   mono: 'JetBrainsMono_500Medium',
+} as const;
+
+/** 글씨 크기. 이 여섯 안에서 고른다(common-rules §11 글씨와 색). 거리처럼 크게 보이는 숫자는 따르지 않는다. */
+export const FontSize = {
+  title: 30,
+  group: 22,
+  name: 18,
+  body: 16,
+  note: 14,
+  badge: 12,
 } as const;
 
 export const Radius = {

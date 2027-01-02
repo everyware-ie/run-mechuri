@@ -96,5 +96,6 @@ export function useMyBoards(enabled = true): MyBoards {
     setPage((now) => now && { ...now, ongoing: apply(now.ongoing), ended: apply(now.ended) });
   }), []);
 
-  return { page, loading, slow, error, moreFailed, reload: () => { load(); }, loadMore };
+  const reload = useCallback(() => { load(); }, [load]);
+  return { page, loading, slow, error, moreFailed, reload, loadMore };
 }

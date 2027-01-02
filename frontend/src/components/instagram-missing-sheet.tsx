@@ -1,7 +1,7 @@
 import { useIsFocused } from 'expo-router';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 
 import { ThemedButton } from './ui';
 
@@ -11,7 +11,7 @@ import { ThemedButton } from './ui';
 // 살짝 남기고 어둡게 스크림을 깔아 "화면 안에서" 안내가 뜨는 느낌을 낸다.
 //
 // 두 결과물 화면 모두 기기 저장 버튼으로 이어질 수 있다.
-// 보관함에 남긴 영상과 사진 앱에 저장한 영상은 별개다.
+// 홈에 남긴 영상과 사진 앱에 저장한 영상은 별개다.
 type Props = {
   visible: boolean;
   description: string;
@@ -60,12 +60,12 @@ const styles = StyleSheet.create({
   title: { fontFamily: Fonts.sansBold, fontSize: 18, color: Colors.text },
   desc: {
     fontFamily: Fonts.sans,
-    fontSize: 12.5,
+    fontSize: FontSize.note,
     color: Colors.textMuted,
     lineHeight: 18,
     marginBottom: Spacing.sm,
   },
   primaryButton: { marginTop: Spacing.xs },
   closeButton: { alignItems: 'center', paddingVertical: Spacing.sm },
-  closeText: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.textMuted },
+  closeText: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.textMuted },
 });

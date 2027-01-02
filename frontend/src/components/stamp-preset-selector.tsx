@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { STAMP_LAYOUTS, type StampLayout } from './route-preview';
 
 const WIDTH = 60, GAP = 8;
@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, minWidth: 0 }, list: { gap: GAP, paddingHorizontal: 6 },
   button: { width: WIDTH, minHeight: 48, paddingVertical: 5, borderRadius: 16, gap: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,13,16,.55)' },
   selected: { backgroundColor: Colors.accent }, sample: { width: 28, height: 20 },
-  label: { fontFamily: Fonts.sans, fontSize: 10 },
+  label: { fontFamily: Fonts.sans, fontSize: FontSize.badge },
 });

@@ -38,8 +38,8 @@ type Props = {
   smoothOptions?: SmoothOptions;
   run?: RunRecord;
   stampConfig?: StampConfig;
-  /** 홈 목록에서는 경로와 각인을 모두 담고 저장된 배경도 함께 표시한다. */
-  framing?: 'center' | 'content';
+  /** content: 경로와 각인을 모두 담게 맞춘다(목록). canvas: 9:16 결과물을 그대로 보인다(결과물 화면). 둘 다 저장된 배경을 함께 그린다. */
+  framing?: 'center' | 'content' | 'canvas';
   backgroundImagePath?: string;
 };
 
@@ -115,7 +115,7 @@ export const RouteThumbnail = memo(function RouteThumbnail({
 
   return (
     <View style={{ width: size, height, overflow: 'hidden' }}>
-      {framing === 'content' && (
+      {framing !== 'center' && (
         <ThumbnailBackground key={backgroundImagePath ?? 'default'} path={backgroundImagePath}
           size={size} height={height} left={offsetX} top={offsetY} scale={fitScale} />
       )}

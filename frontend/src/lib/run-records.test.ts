@@ -1,7 +1,7 @@
 import type { RunSummary } from '../../modules/run-tracking/src/RunTracking';
 import {
-  compareLatest, comparePeriod, groupByMonth, heartChange, inPeriod, paceChange, periodLabel, periodOptions,
-  periodStats, previousLabel, previousPeriod, recordDate, recordShapeKey, recordShapePath, runPaceSeconds, shapePoints,
+  compareLatest, comparePeriod, groupRecords, groupTotal, heartChange, inPeriod, paceChange, periodLabel, periodOptions,
+  periodStats, previousLabel, previousPeriod, recordDate, recordShapeKey, recordShapePath, runPaceSeconds, samePeriod, shapePoints,
 } from './run-records';
 
 let seq = 0;
@@ -40,7 +40,9 @@ test('comparisons skip runs that are not finished, while the list keeps them', (
   const interrupted = run(2026, 12, 6, 1.00, 400, 170, { status: 'interrupted' });
   expect(compareLatest([interrupted, ...records]).latest?.started).toBe(records[0].started);
   expect(periodStats([interrupted]).count).toBe(0);
-  expect(groupByMonth([interrupted, ...records], 2026)[0].runs[0]).toBe(interrupted);
+  const [week] = groupRecords([interrupted, ...records], { kind: 'all' }, new Date(2026, 11, 7, 9));
+  expect(week.runs[0]).toBe(interrupted);
+  expect(groupTotal(week)).toBe('0번 · 0.00km');
 });
 
 test('a month is compared with the month before by time over distance and the mean of run hearts', () => {
@@ -71,14 +73,36 @@ test('heart is compared between periods only when both have heart readings', () 
   expect(comparePeriod(noHeart, { kind: 'month', year: 2026, month: 9 })).toMatchObject({ pace: 20, heart: null });
 });
 
-test('grouping, period filters and the sheet options follow local dates', () => {
-  const groups = groupByMonth(records, 2026);
-  expect(groups.map(group => group.title)).toEqual(['12월', '11월', '10월', '2025년 12월']);
+test('the last four weeks group by week, the rest of that month and older runs by month', () => {
+  // 2026-12-10은 목요일. 이번 주는 12/6(일)부터, 3주 전은 11/15(일)부터다
+  const now = new Date(2026, 11, 10, 9);
+  const more = [run(2026, 12, 8, 4, 1400, null), run(2026, 11, 14, 3, 1000, null), run(2026, 11, 2, 3, 1000, null), ...records];
+  const groups = groupRecords(more, { kind: 'all' }, now);
+  expect(groups.map(group => [group.title, group.count])).toEqual([
+    ['이번 주', 1], ['지난주', 3], ['2주 전', 2], ['11월 1일 ~ 14일', 2], ['10월', 3], ['2025년 12월', 1],
+  ]);
+  expect(groupTotal(groups[1])).toBe('3번 · 15.32km');
+  // 4주가 달의 1일이나 2일에서 시작하면 `1일`만 남거나 앞부분이 없다
+  const second = new Date(2026, 7, 29, 9); // 3주 전은 8/2(일)
+  expect(groupRecords([run(2026, 8, 1, 3, 1000, null), run(2026, 7, 30, 3, 1000, null)], { kind: 'all' }, second).map(group => group.title)).toEqual(['8월 1일', '7월']);
+});
+
+test('a chosen month with one group hides the title that repeats the summary', () => {
+  const now = new Date(2026, 11, 10, 9);
+  expect(groupRecords(records, { kind: 'month', year: 2026, month: 10 }, now).map(group => group.title)).toEqual([null]);
+  expect(groupRecords(records, { kind: 'month', year: 2026, month: 12 }, now).map(group => group.title)).toEqual(['지난주']);
+  expect(groupRecords(records, { kind: 'year', year: 2026 }, now).map(group => group.title)).toEqual(['지난주', '2주 전', '10월']);
+  expect(samePeriod({ kind: 'all' }, { kind: 'all' })).toBe(true);
+  expect(samePeriod({ kind: 'month', year: 2026, month: 1 }, { kind: 'year', year: 2026 })).toBe(false);
+});
+
+test('period filters and the sheet options follow local dates', () => {
   expect(records.filter(r => inPeriod(r, { kind: 'month', year: 2026, month: 12 }))).toHaveLength(2);
   const options = periodOptions(records);
   expect(options.map(option => [option.year, option.count])).toEqual([[2026, 8], [2025, 1]]);
   expect(options[0].months[10]).toBe(3);
-  expect(periodLabel({ kind: 'all' })).toBe('전체');
+  expect(options[1].distance).toBe(5000);
+  expect(periodLabel({ kind: 'all' })).toBe('전체 기록');
   expect(periodLabel({ kind: 'month', year: 2026, month: 11 })).toBe('2026년 11월');
   expect(recordDate(records[0])).toBe('12월 5일 토');
 });

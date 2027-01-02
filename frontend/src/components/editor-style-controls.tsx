@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { RouteColorPicker } from './route-color-picker';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { LINE_WIDTH_MAX, LINE_WIDTH_MIN, ROUTE_COLORS, STAMP_FONTS, resolveRouteStyle, resolveStampFont, type RouteStyle, type TextStyleChoice } from '@/lib/editor-style';
 import { Slider } from './slider';
 
@@ -91,16 +91,16 @@ const styles = StyleSheet.create({
   colorSelected: { borderColor: Colors.accent },
   swatch: { width: 28, height: 28, borderRadius: 14 },
   sliderRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
-  label: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
+  label: { fontFamily: Fonts.sans, fontSize: FontSize.body, color: Colors.textMuted },
   track: { flex: 1 },
-  value: { minWidth: 42, fontFamily: Fonts.sans, fontSize: 12, color: Colors.accent, textAlign: 'right' },
+  value: { minWidth: 48, fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.text, textAlign: 'right' },
   fonts: { flexDirection: 'row', gap: 6 },
   fontChip: { flex: 1, minHeight: 64, padding: 8, borderRadius: 12, justifyContent: 'center', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: Colors.borderStrong },
   chipSelected: { borderColor: Colors.accent, backgroundColor: 'rgba(255,90,43,0.12)' },
   sample: { fontSize: 17, color: Colors.text },
-  fontLabel: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted, textAlign: 'center' },
+  fontLabel: { fontFamily: Fonts.sans, fontSize: FontSize.badge, color: Colors.textMuted, textAlign: 'center' },
   selectedLabel: { color: Colors.accent },
   textColors: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   textChip: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: Colors.borderStrong, borderRadius: 22, alignItems: 'center', justifyContent: 'center', padding: 8 },
-  note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 16, color: Colors.textMuted },
+  note: { fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20, color: Colors.textMuted },
 });

@@ -8,6 +8,7 @@ import { syncPush } from '@/lib/push';
 export async function goAfterLogin() {
   void syncPush();
   const invite = await getPendingInvite();
-  startFromHome();
+  // 초대에서 왔으면 뒤로 갔을 때 러너리즈 탭이다(home-running-tabs §4)
+  startFromHome(invite ? '/runaries' : '/');
   if (invite) router.push(`/drawing/invite/${invite.id}`);
 }

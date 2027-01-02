@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 
 import NativePicker from './native-route-color-picker';
 
@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: Colors.bgCard, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
   header: { height: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12 },
   action: { minWidth: 52, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 15 },
+  title: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
   cancel: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 14 },
   done: { color: Colors.accent, fontFamily: Fonts.sansBold, fontSize: 14 },
   picker: { flex: 1 },

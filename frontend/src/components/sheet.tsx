@@ -65,7 +65,7 @@ const TONES = {
   primary: { box: { backgroundColor: Colors.accent }, text: { color: Colors.accentText } },
   gray: { box: { backgroundColor: 'rgba(237,241,245,0.09)' }, text: { color: Colors.text } },
   text: { box: {}, text: { color: Colors.textMuted, fontFamily: Fonts.sans } },
-  soft: { box: {}, text: { color: Colors.textSub, fontFamily: Fonts.sans } },
+  soft: { box: {}, text: { color: Colors.textMuted, fontFamily: Fonts.sans } },
 } as const;
 
 /** 창과 화면 아래의 큰 버튼. */
@@ -85,8 +85,8 @@ const styles = StyleSheet.create({
   bottom: { flex: 1, justifyContent: 'flex-end' },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
   scrim: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)' },
-  sheet: { backgroundColor: Colors.bgToast, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22, paddingHorizontal: 18, gap: 12 },
-  dialog: { backgroundColor: Colors.bgToast, borderRadius: Radius.card, padding: 20, gap: 12 },
+  sheet: { backgroundColor: Colors.bgCard, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 22, paddingHorizontal: 18, gap: 12 },
+  dialog: { backgroundColor: Colors.bgCard, borderRadius: Radius.card, padding: 20, gap: 12 },
   dialogTitle: { fontFamily: Fonts.sansBold, fontSize: 21, lineHeight: 28, color: Colors.text, textAlign: 'center' },
   dialogText: { fontFamily: Fonts.sans, fontSize: 15, lineHeight: 22, color: Colors.textMuted, textAlign: 'center' },
   menu: { height: 54, justifyContent: 'center' },

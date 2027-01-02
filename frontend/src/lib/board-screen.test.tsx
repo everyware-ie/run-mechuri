@@ -8,7 +8,7 @@ import type { BoardView, CellView } from './drawing';
 import { koreaToday, addDays } from './runaries';
 
 // FRD: group-drawing §4 모인 화면, §7 이름 바꾸기와 나가기, §8 한 번 더, §10 숨기기
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true, canDismiss: () => true, dismissAll: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), canGoBack: () => true, canDismiss: () => true, dismissAll: jest.fn() };
 let mockParams: Record<string, string> = { id: 'b1' };
 jest.mock('expo-router', () => ({
   get router() { return mockRouter; }, useIsFocused: () => true, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null },
@@ -171,7 +171,7 @@ it('칸을 누르면 그 러닝을 열고, 숨긴 것은 다시 볼지 묻는다
   expect(mockApi.getBoard).toHaveBeenCalledTimes(2);
 });
 
-it('나가면 서버에서 나가고 보관함으로 돌아가며 알린다', async () => {
+it('나가면 서버에서 나가고 러너리즈 탭으로 돌아가며 알린다', async () => {
   const heard = jest.fn();
   const stop = onBoardChange(heard);
   await open(board());
@@ -192,6 +192,7 @@ it('나가면 서버에서 나가고 보관함으로 돌아가며 알린다', as
   await leave();
   expect(mockForget).toHaveBeenCalledWith('b1');
   expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+  expect(mockRouter.navigate).toHaveBeenCalledWith('/runaries');
   expect(heard).toHaveBeenCalledWith({ id: 'b1', type: 'left' });
   stop();
 });
@@ -202,7 +203,7 @@ it('안 올리고 나갈 때는 내 자리가 사라진다고 알린다', async 
   expect(texts()).toContain('내 자리가 사라져요.\n초대 링크로 다시 들어올 수 있어요.');
 });
 
-it('이름을 바꾸면 보관함에도 알린다', async () => {
+it('이름을 바꾸면 목록에도 알린다', async () => {
   const heard = jest.fn();
   const stop = onBoardChange(heard);
   await open(board());
@@ -260,10 +261,10 @@ describe('끝난 것', () => {
     expect(texts()).not.toContain('새로 시작');
   });
 
-  it('내 목록에서 삭제하면 보관함에서 되돌릴 수 있게 넘긴다', async () => {
+  it('내 목록에서 삭제하면 러너리즈 탭에서 되돌릴 수 있게 넘긴다', async () => {
     await open(ended());
     await press('⋯'); await press('내 목록에서 삭제');
-    expect(mockRouter.dismissAll).toHaveBeenCalled();
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/runaries');
     expect(mockDelete).toHaveBeenCalledWith([{ kind: 'board', id: 'b1' }]);
   });
 });

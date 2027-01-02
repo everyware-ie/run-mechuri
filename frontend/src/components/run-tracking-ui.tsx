@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 
 export function RunMetric({ title, value, unit, compact = false }: { title: string; value: string; unit: string; compact?: boolean }) {
   return <View style={[runUI.metric, compact && runUI.compactMetric]}>
@@ -20,9 +20,9 @@ export function RunDisclosure({ label, open, onPress, children }: { label: strin
     </Pressable>{open ? <View style={runUI.disclosureContent}>{children}</View> : null}
   </View>;
 }
-export function RunAction({ title, symbol, primary = false, disabled = false, iconOnly = false, compact = false, onPress }: { title: string; symbol: SymbolViewProps['name']; primary?: boolean; disabled?: boolean; iconOnly?: boolean; /** 러닝 탭에서 기록을 보는 동안 오른쪽 아래의 작은 버튼으로 줄인다 (FRD: internal-run-tracking §1-3 러닝 탭의 측정과 기록) */ compact?: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [runUI.action, primary && runUI.actionPrimary, compact && runUI.actionCompact, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: 0.75 }]}>
-    <SymbolView name={symbol} size={iconOnly ? 25 : 19} tintColor={primary ? Colors.accentText : Colors.text} />{!iconOnly ? <Text style={[runUI.actionText, primary && { color: Colors.accentText }]}>{title}</Text> : null}
+export function RunAction({ title, symbol, primary = false, disabled = false, iconOnly = false, onPress }: { title: string; symbol: SymbolViewProps['name']; primary?: boolean; disabled?: boolean; iconOnly?: boolean; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [runUI.action, primary && runUI.actionPrimary, disabled && { opacity: 0.4 }, pressed && !disabled && { opacity: 0.75 }]}>
+    <SymbolView name={symbol} size={iconOnly ? 25 : 18} tintColor={primary ? Colors.accentText : Colors.text} />{!iconOnly ? <Text style={[runUI.actionText, primary && { color: Colors.accentText }]}>{title}</Text> : null}
   </Pressable>;
 }
 export const runUI = StyleSheet.create({
@@ -31,7 +31,7 @@ export const runUI = StyleSheet.create({
   orbit: { width: 150, height: 150, borderRadius: 75, borderWidth: 1, borderColor: 'rgba(255,90,43,0.18)', alignItems: 'center', justifyContent: 'center' },
   orbitInner: { width: 112, height: 112, borderRadius: 56, backgroundColor: 'rgba(255,90,43,0.09)', borderWidth: 1, borderColor: 'rgba(255,90,43,0.28)', alignItems: 'center', justifyContent: 'center' },
   headline: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 28, lineHeight: 37, textAlign: 'center' },
-  eyebrow: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 10, letterSpacing: 2 },
+  eyebrow: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge, letterSpacing: 2 },
   center: { alignItems: 'center', gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', borderWidth: 1, borderColor: Colors.border, borderRadius: 24, overflow: 'hidden', backgroundColor: Colors.bgCard },
   metric: { width: '50%', paddingHorizontal: 18, paddingVertical: 22, gap: 10, borderWidth: 0.5, borderColor: Colors.border },
@@ -39,28 +39,27 @@ export const runUI = StyleSheet.create({
   compactMetric: { paddingVertical: 12, gap: 5 },
   compactNumber: { fontSize: 30 },
   mapHeadline: { fontSize: 23, lineHeight: 31 },
-  label: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
+  label: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
   number: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 40, fontVariant: ['tabular-nums'] },
-  unit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11 },
+  unit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.badge },
   status: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.textMuted },
   dotActive: { backgroundColor: Colors.accent },
-  statusText: { color: Colors.textMuted, fontFamily: Fonts.sansBold, fontSize: 12 },
+  statusText: { color: Colors.textMuted, fontFamily: Fonts.sansBold, fontSize: FontSize.note },
   support: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   supportItem: { flex: 1, gap: 7, alignItems: 'center' },
-  supportValue: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 14, fontVariant: ['tabular-nums'] },
+  supportValue: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.body, fontVariant: ['tabular-nums'] },
   watch: { flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: Colors.border, paddingVertical: 18 },
   watchText: { flex: 1, gap: 5 },
   footer: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 10, gap: 10, borderTopWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bg },
   actions: { flexDirection: 'row', gap: 12 },
   action: { flex: 1, minHeight: 64, paddingHorizontal: 12, paddingVertical: 15, borderRadius: 32, borderWidth: 1, borderColor: Colors.borderStrong, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' },
   actionPrimary: { backgroundColor: Colors.accent, borderColor: Colors.accent },
-  actionCompact: { flex: 0, minHeight: 48, paddingVertical: 11, paddingHorizontal: 22 },
-  actionText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 15, flexShrink: 1 },
-  footnote: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  actionText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.name, flexShrink: 1 },
+  footnote: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, lineHeight: 20, textAlign: 'center' },
   disclosure: { borderTopWidth: 1, borderColor: Colors.border },
   disclosureButton: { minHeight: 52, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  disclosureLabel: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 13 },
+  disclosureLabel: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
   disclosureContent: { gap: 14, paddingBottom: 12 },
   historyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, borderBottomWidth: 1, borderColor: Colors.border },
   historyIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.bgCard, justifyContent: 'center', alignItems: 'center' },

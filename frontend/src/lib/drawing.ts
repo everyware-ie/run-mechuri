@@ -192,7 +192,7 @@ const json = (v: unknown) => JSON.stringify(v);
 
 export const createBoard = (board: Period & { name: string }) =>
   call<BoardView>('/boards', { method: 'POST', body: json({ layout: 'ROWS_4' satisfies Layout, ...board }) });
-/** 보관함 목록. before는 앞에서 받은 next다. */
+/** 내 러너리즈 목록. before는 앞에서 받은 next다. */
 export const myBoards = (before?: string) => call<BoardPage>(`/boards/mine${before ? `?before=${encodeURIComponent(before)}` : ''}`);
 /** 나에게만 보이는 이름. 비우면 처음 이름으로 돌아간다. */
 export const renameBoard = (id: string, name: string) => call<BoardView>(`/boards/${id}/name`, { method: 'PUT', body: json({ name }) });

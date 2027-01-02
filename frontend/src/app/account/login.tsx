@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { PolicyLinks } from '@/components/policy-links';
 import { RUN_SAMPLE, SampleArt } from '@/components/runaries-art';
 import { Colors, Fonts } from '@/constants/theme';
 import {
@@ -141,7 +141,7 @@ export default function LoginScreen() {
             <Text style={styles.laterText}>다른 카카오계정으로 로그인</Text>
           </Pressable>
         </View>
-        <PrivacyPolicyLink />
+        <PolicyLinks />
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
-import { addResult, deleteResult, getResult, listResults, type SavedResult } from './results-store';
+import { addResult, deleteResult, getResult, listResults, replaceResult, sameResults, type SavedResult } from './results-store';
 
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(), setItem: jest.fn() }));
 jest.mock('@/components/route-preview', () => ({
@@ -206,4 +206,38 @@ it('Runary 사본은 출처와 구간을 보존하고 업데이트 뒤 영상 �
   expect(restored.outputPath).toBe('file:///new/Documents/clips/mechuri-runary:source-123.mp4');
   await deleteResult(original.id);
   expect(FileSystem.deleteAsync).toHaveBeenCalledWith(restored.outputPath, { idempotent: true });
+});
+
+it('고쳐서 완성하면 같은 자리의 영상이 바뀌고 전의 파일은 지운다', async () => {
+  const old = 'file:///old/Documents/clips/mechuri-run-1.mp4', made = 'file:///new/Documents/clips/mechuri-run-2.mp4';
+  stored = JSON.stringify([result('b'), { ...result('a', '2026-10-04', '2026-10-04T09:00:00Z'), outputPath: old }, result('c', '2026-10-01')]);
+  expect(await replaceResult('a', { ...result('new'), outputPath: made, preset: 'neon' as SavedResult['preset'] })).toBe(true);
+  expect((await listResults()).map(r => r.id)).toEqual(['b', 'a', 'c']);
+  expect(await getResult('a')).toMatchObject({ id: 'a', createdAt: '2026-10-04T09:00:00Z', outputPath: made, preset: 'neon' });
+  expect(jest.mocked(FileSystem.deleteAsync).mock.calls.map(([path]) => path)).toEqual([
+    'file:///new/Documents/clips/mechuri-run-1.mp4', 'file:///new/Library/Caches/still-images/mechuri-run-1-last.jpg',
+  ]);
+});
+
+it('고치는 사이 원래 것을 지웠으면 새 결과물로 남긴다', async () => {
+  stored = JSON.stringify([result('b')]);
+  expect(await replaceResult('a', result('new'))).toBe(false);
+  expect((await listResults()).map(r => r.id).sort()).toEqual(['b', 'new']);
+  expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+});
+
+it('바꾼 것을 저장하지 못하면 원래 영상이 그대로 남는다', async () => {
+  const old = 'file:///old/Documents/clips/mechuri-run-1.mp4';
+  stored = JSON.stringify([{ ...result('a'), outputPath: old }]);
+  jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('full'));
+  await expect(replaceResult('a', result('new'))).rejects.toThrow('full');
+  expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+  expect((await listResults()).map(r => r.id)).toEqual(['a']);
+});
+
+it('다시 읽은 목록이 그대로인지 안다. 고쳐서 영상이 바뀐 것은 다르다고 본다', () => {
+  const list = () => [result('a'), result('b')];
+  expect(sameResults(list(), list())).toBe(true);
+  expect(sameResults(list(), list().slice(1))).toBe(false);
+  expect(sameResults(list(), [result('a'), { ...result('b'), outputPath: 'file:///b2.mp4' }])).toBe(false);
 });

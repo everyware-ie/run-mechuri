@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
-import { PrivacyPolicyLink } from './privacy-policy-link';
+import { PolicyLink } from './policy-links';
 import { BigButton, BottomSheet } from './sheet';
 
 // FRD: docs/specs/frd/account-login.md §5-0 저장 동의. 문구는 그 표를 그대로 쓴다.
@@ -60,7 +60,7 @@ function Body({ onAnswer }: Pick<Props, 'onAnswer'>) {
                 </View>
               ))}
             </View>
-            <PrivacyPolicyLink />
+            <PolicyLink policy="privacy" />
           </>
         ) : (
           <Pressable onPress={() => setDetail(true)} accessibilityRole="button" style={({ pressed }) => [styles.more, pressed && { opacity: 0.6 }]}>
@@ -80,12 +80,12 @@ function Body({ onAnswer }: Pick<Props, 'onAnswer'>) {
 
 const styles = StyleSheet.create({
   title: { marginTop: 6, paddingHorizontal: 4, fontFamily: Fonts.sansBold, fontSize: 24, lineHeight: 32, letterSpacing: -0.3, color: Colors.text },
-  sub: { marginTop: 10, paddingHorizontal: 4, fontFamily: Fonts.sans, fontSize: 16, lineHeight: 25, color: Colors.textSub },
+  sub: { marginTop: 10, paddingHorizontal: 4, fontFamily: Fonts.sans, fontSize: 16, lineHeight: 25, color: Colors.textMuted },
   more: { minHeight: 44, paddingHorizontal: 4, alignSelf: 'flex-start', justifyContent: 'center' },
-  moreText: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textSub, textDecorationLine: 'underline' },
+  moreText: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textMuted, textDecorationLine: 'underline' },
   table: { marginTop: 16, marginHorizontal: 4, borderTopWidth: 1, borderTopColor: Colors.border },
   row: { flexDirection: 'row', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  name: { width: 58, fontFamily: Fonts.sans, fontSize: 16, lineHeight: 23, color: Colors.textSub },
+  name: { width: 58, fontFamily: Fonts.sans, fontSize: 16, lineHeight: 23, color: Colors.textMuted },
   value: { flex: 1, fontFamily: Fonts.sans, fontSize: 16, lineHeight: 23, color: Colors.text },
   error: { fontFamily: Fonts.sans, fontSize: 14, color: '#FF8A65', textAlign: 'center' },
 });

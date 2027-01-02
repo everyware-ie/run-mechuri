@@ -42,7 +42,7 @@ export function useInstagramShare({ outputPath, backgroundImagePath, format = 'v
       if (!isCurrent()) return;
       if (!info.exists) {
         Alert.alert('영상을 더 이상 찾을 수 없어요',
-          '이 결과물의 영상 파일이 사라졌어요. "다시 편집"으로 다시 만들어주세요.');
+          '이 결과물의 영상 파일이 사라졌어요. 편집에서 완료를 눌러 다시 만들어 주세요.');
         return;
       }
       const canOpen = await Linking.canOpenURL('instagram-stories://share');
@@ -63,7 +63,7 @@ export function useInstagramShare({ outputPath, backgroundImagePath, format = 'v
     } catch (error) {
       console.warn('Instagram story share failed', error);
       if (isCurrent()) Alert.alert('인스타그램으로 보내지 못했어요',
-        '결과물은 보관함에 그대로 있어요. 다시 공유하거나 기기에 저장해주세요.');
+        '결과물은 홈에 그대로 있어요. 다시 공유하거나 기기에 저장해주세요.');
     } finally {
       pendingRef.current = false;
       if (mountedRef.current) setSharing(false);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SEGMENT_LIGHT } from '@/lib/segment-lighting';
 
 // 구간 점등의 km 글자 글꼴(Pretendard Bold, 앱이 이미 등록해 쓰는 파일, app/_layout.tsx).
-// 미리보기와 보관함 썸네일 여러 개가 같은 글꼴을 쓰므로, 1.5MB 글꼴 파일을 앱 전체에서 한 번만 읽는다.
+// 미리보기와 홈 썸네일 여러 개가 같은 글꼴을 쓰므로, 1.5MB 글꼴 파일을 앱 전체에서 한 번만 읽는다.
 const PRETENDARD_BOLD = require('@/assets/fonts/Pretendard-Bold.otf');
 
 let loaded: SkTypeface | null = null;

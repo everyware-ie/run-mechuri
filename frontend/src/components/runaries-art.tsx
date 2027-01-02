@@ -8,7 +8,7 @@ import { apiBase } from '@/lib/account';
 import { columnsFor, defaultBackgroundIndex, routePath, strokeOf, type RouteStyle } from '@/lib/drawing';
 import type { Thumb } from '@/lib/runaries';
 
-// FRD: docs/specs/frd/group-drawing.md §1 보관함 카드(작은 그림), §3 초대받은 화면(샘플 그림)
+// FRD: docs/specs/frd/group-drawing.md §1 진입(작은 그림), §3 초대받은 화면(샘플 그림)
 
 /** 글자 모양으로 달린 경로. 60×30 안에 그렸고 가운데가 (30, 15)다. */
 const GLYPHS: Record<string, string> = {

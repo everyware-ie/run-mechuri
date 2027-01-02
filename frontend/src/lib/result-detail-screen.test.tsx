@@ -6,6 +6,8 @@ import { getResult, type SavedResult } from './results-store';
 import * as FileSystem from 'expo-file-system/legacy';
 import { router } from 'expo-router';
 import { persistDefaultBackground } from './background-storage';
+import { PopoverMenu, type MenuItem } from '@/components/popover-menu';
+import { HeaderMore } from '@/components/screen-header';
 
 let mockID = 'first';
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() }, useLocalSearchParams: () => ({ id: mockID }),
@@ -15,15 +17,16 @@ jest.mock('expo-router', () => ({ router: { push: jest.fn(), replace: jest.fn() 
   },
 }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-file-system/legacy', () => ({ getInfoAsync: jest.fn() }));
 jest.mock('./background-storage', () => ({ persistDefaultBackground: jest.fn() }));
-const mockHeader = jest.fn((_props: { right?: { props: { onPress: () => void } } }) => null);
-jest.mock('@/components/screen-header', () => ({ ScreenHeader: (props: { right?: { props: { onPress: () => void } } }) => mockHeader(props) }));
+jest.mock('@/components/screen-header', () => ({ ScreenHeader: ({ right }: { right?: unknown }) => right ?? null, HeaderMore: () => null }));
 jest.mock('@/components/internal-run-entry', () => ({ openAppPermissions: jest.fn() }));
 jest.mock('@/hooks/use-still-image', () => ({ useStillImage: () => jest.fn() }));
 jest.mock('@/components/instagram-missing-sheet', () => ({ InstagramMissingSheet: () => null }));
 jest.mock('@/components/route-thumbnail', () => ({ RouteThumbnail: () => null }));
 jest.mock('@/components/result-video-preview', () => ({ ResultVideoPreview: () => null }));
+jest.mock('@/components/toast', () => ({ BottomToast: () => null }));
 const mockLoadDraft = jest.fn();
 jest.mock('@/state/creation-flow', () => ({ useCreationFlow: () => ({ loadDraft: mockLoadDraft }) }));
 jest.mock('@/hooks/use-instagram-share', () => ({ useInstagramShare: () => ({ sharing: false, share: jest.fn() }) }));
@@ -39,6 +42,12 @@ const result = (id: string): SavedResult => ({ id, distanceMeters: 5000, runDate
   run: { id, date: '2026-10-19', distanceMeters: 5000, durationSeconds: 1800, averagePaceSecPerKm: 360, hasRoute: true },
   track: { coordinates: [] }, preset: 'default-drawing', transform: { x: 0, y: 0, scale: 1, rotationDeg: 0 }, smoothOptions: { smooth: 0, corner: 0 },
   stampConfig: { mode: 'always', layout: 'row', enabled: { distance: true, time: true, pace: true, heartRate: true, date: true, place: true }, caption: '', placeName: '', position: { x: 0, y: 0 } }, createdAt: '2026-10-19' });
+/** 오른쪽 위 `⋯`을 누르고 메뉴에서 고른다 */
+const choose = async (title: string) => {
+  await act(async () => { renderer.root.findByType(HeaderMore).props.onPress(); });
+  const item = renderer.root.findByType(PopoverMenu).props.items.find((x: MenuItem) => x.title === title);
+  await act(async () => { await item.onPress(); });
+};
 const text = () => renderer.root.findAllByType(Text).map(node => node.props.children).flat().join(' ');
 beforeEach(() => { jest.clearAllMocks(); mockID = 'first'; });
 afterEach(async () => { await act(async () => renderer?.unmount()); });
@@ -65,28 +74,24 @@ it('다른 결과물로 이동하면 이전 조회의 늦은 완료를 무시한
   expect(text()).toContain('인스타그램 스토리로 공유');
 });
 
-it('다시 편집 준비 중 나가면 초안과 화면을 바꾸지 않는다', async () => {
+it('편집 준비 중 나가면 초안과 화면을 바꾸지 않는다', async () => {
   jest.mocked(getResult).mockResolvedValueOnce(result('first'));
   let finish!: () => void;
   jest.mocked(FileSystem.getInfoAsync).mockReturnValueOnce(new Promise(resolve => { finish = () => resolve({ exists: true, isDirectory: false, uri: '', modificationTime: 0, size: 10 }); }));
   await act(async () => { renderer = create(<ResultDetailScreen />); });
-  const button = renderer.root.findAll(node => node.props.title === '다시 편집' && typeof node.props.onPress === 'function')[0];
-  await act(async () => { button.props.onPress(); });
+  await choose('편집');
   await act(async () => renderer.unmount());
   await act(async () => { finish(); });
   expect(mockLoadDraft).not.toHaveBeenCalled();
   expect(router.push).not.toHaveBeenCalled();
 });
 
-it('같은 기록으로 새로 만들기와 아래 삭제 버튼은 없고, 위 휴지통은 확인 창 없이 보관함으로 돌아가 되돌릴 수 있게 한다 (2026-12-26)', async () => {
+it('`⋯`에는 편집과 삭제만 있고, 삭제는 확인 창 없이 홈으로 돌아가 되돌릴 수 있게 한다', async () => {
   jest.mocked(getResult).mockResolvedValueOnce(result('first'));
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await act(async () => { renderer = create(<ResultDetailScreen />); });
-  const titles = renderer.root.findAll(node => typeof node.props.title === 'string').map(node => node.props.title);
-  expect(titles).not.toContain('같은 기록으로 새로 만들기');
-  expect(titles).not.toContain('삭제');
-  const trash = mockHeader.mock.calls.at(-1)?.[0].right;
-  await act(async () => { trash?.props.onPress(); });
+  expect(renderer.root.findByType(PopoverMenu).props.items.map((x: MenuItem) => x.title)).toEqual(['편집', '삭제']);
+  await choose('삭제');
   expect(Alert.alert).not.toHaveBeenCalled();
   expect(mockRequestDelete).toHaveBeenCalledWith([{ kind: 'video', id: 'first' }]);
   expect(mockGoHome).toHaveBeenCalledTimes(1);
@@ -99,10 +104,9 @@ it('이전 기본 배경 파일이 없으면 원래 소재를 복원해 같은 �
     .mockResolvedValueOnce({ exists: true, isDirectory: false, uri: 'file:///Documents/backgrounds/morning.jpg', size: 100, modificationTime: 0 });
   jest.mocked(persistDefaultBackground).mockResolvedValueOnce('file:///Documents/backgrounds/morning.jpg');
   await act(async () => { renderer = create(<ResultDetailScreen />); });
-  const button = renderer.root.findAll(node => node.props.title === '다시 편집' && typeof node.props.onPress === 'function')[0];
-  await act(async () => { await button.props.onPress(); });
+  await choose('편집');
   expect(persistDefaultBackground).toHaveBeenCalledWith(expect.objectContaining({ id: 'morning' }));
-  expect(mockLoadDraft).toHaveBeenCalledWith(expect.objectContaining({ backgroundImagePath: 'file:///Documents/backgrounds/morning.jpg', transform: saved.transform, track: saved.track }));
+  expect(mockLoadDraft).toHaveBeenCalledWith(expect.objectContaining({ backgroundImagePath: 'file:///Documents/backgrounds/morning.jpg', transform: saved.transform, track: saved.track, sourceResultId: 'first' }));
   expect(router.push).toHaveBeenCalledWith('/edit');
 });
 
@@ -112,8 +116,7 @@ it('이전 배경 복원 중 화면을 떠나면 편집 화면으로 뒤늦게 �
   let finish!: (path: string) => void;
   jest.mocked(persistDefaultBackground).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
   await act(async () => { renderer = create(<ResultDetailScreen />); });
-  const button = renderer.root.findAll(node => node.props.title === '다시 편집' && typeof node.props.onPress === 'function')[0];
-  await act(async () => { button.props.onPress(); });
+  await choose('편집');
   await act(async () => renderer.unmount());
   await act(async () => finish('file:///Documents/backgrounds/evening.jpg'));
   expect(mockLoadDraft).not.toHaveBeenCalled();

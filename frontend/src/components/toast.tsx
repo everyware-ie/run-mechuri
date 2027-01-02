@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, PanResponder, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 
 export type ToastContent = {
   /** 같은 내용이 이어져도 새 알림으로 띄우려고 둔다. 새 key가 오면 앞의 알림을 바꾼다. */
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 14,
     borderRadius: 18,
-    backgroundColor: Colors.bgToast,
+    backgroundColor: Colors.bgRaised,
     borderWidth: 1,
     borderColor: Colors.borderStrong,
     shadowColor: '#000',
@@ -216,13 +216,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   texts: { flex: 1, gap: 3 },
-  title: { fontFamily: Fonts.sansBold, fontSize: 14, color: Colors.text },
+  title: { fontFamily: Fonts.sansBold, fontSize: FontSize.note, color: Colors.text },
   messageParts: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 3 },
-  message: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted },
+  message: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.textMuted },
   action: { paddingVertical: 6, paddingHorizontal: 4 },
   // 카드에 overflow를 주면 그림자가 잘려서 막대만 카드 모양으로 자른다
   barClip: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 17, overflow: 'hidden', justifyContent: 'flex-end' },
   barTrack: { height: 3, backgroundColor: 'rgba(237,241,245,0.12)' },
   bar: { height: 3, backgroundColor: Colors.accent, transformOrigin: 'left' },
-  actionText: { fontFamily: Fonts.sansBold, fontSize: 13, color: Colors.text },
+  actionText: { fontFamily: Fonts.sansBold, fontSize: FontSize.note, color: Colors.text },
 });

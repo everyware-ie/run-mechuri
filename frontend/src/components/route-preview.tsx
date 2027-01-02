@@ -452,7 +452,7 @@ export function RoutePreview({
 
   if (projected.length < 2 || fitScale <= 0) return <View style={{ width: viewWidth, height: viewHeight }} />;
 
-  // 정지 상태(재생 버튼 안 누름)면 완성된 모습(진행률 1)을 보여준다 — 보관함
+  // 정지 상태(재생 버튼 안 누름)면 완성된 모습(진행률 1)을 보여준다. 홈
   // 썸네일이 "완성된 순간"만 보여주는 것과 같은 원칙.
   const stampProgressFraction = !playing ? 1 : uiStampProgress;
   // 실기기 피드백(2026-09): 드래그(이동·확대·회전) 중엔 Group 변형이 프레임마다
@@ -1257,7 +1257,7 @@ function splitHeroValue(text: string, size: number): StampTextPart[] {
 // 스토리형 편집(2026-10-04)부터 문구는 인스타처럼 화면에 바로 쓰는 글자다. 러닝 데이터 프리셋과
 // 상관없고 여러 개다. 프리셋 배치(stampLayoutPass)는 문구 없이 돌리고, 문구는 화면 가운데를
 // 기준으로 하나씩 놓는다(freeCaptionNodes). 옛 저장분은 문구가 프리셋 안에 있던 모습 그대로
-// 그린다. 보관함 썸네일이 바뀌지 않게 하려는 것이다. RouteRendererModule.swift drawStamps도 같다.
+// 그린다. 홈 썸네일이 바뀌지 않게 하려는 것이다. RouteRendererModule.swift drawStamps도 같다.
 type StampPart = 'all' | 'items' | 'caption';
 type StampDescriptorOptions = {
   part?: StampPart;

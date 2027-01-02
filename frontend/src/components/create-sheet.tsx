@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   nameChip: { maxWidth: 260, height: 32, borderRadius: 16, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: 'rgba(237,241,245,0.08)' },
   input: {
     width: 230, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.accent, paddingHorizontal: 13, paddingVertical: 0,
-    backgroundColor: Colors.bgCard, fontFamily: Fonts.sans, fontSize: 14, color: Colors.text,
+    backgroundColor: Colors.bg, fontFamily: Fonts.sans, fontSize: 14, color: Colors.text,
   },
   periodRight: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chip: { height: 32, borderRadius: 16, paddingHorizontal: 11, justifyContent: 'center', backgroundColor: 'rgba(237,241,245,0.08)' },

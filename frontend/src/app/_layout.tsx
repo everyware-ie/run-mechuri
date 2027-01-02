@@ -15,7 +15,7 @@ import { CreationFlowProvider } from '@/state/creation-flow';
 
 SplashScreen.preventAutoHideAsync();
 
-// 2026-11-03 개정: 측정 빌드는 보관함/러닝 탭을 사용한다.
+// 하단의 다섯 탭은 (home)에 있다(2027-01-02, docs/product/features/five-tabs.md).
 // 제작·편집·공유는 루트 Stack에 남겨 탭 바가 나타나지 않게 한다.
 //
 // 디자인 "1a 야간 네온"(결정문 확정) — 다크 고정. 라이트/다크 전환 없음.

@@ -28,13 +28,13 @@ describe('로그인을 마친 뒤', () => {
     await savePendingInvite({ id: 'abc', title: '한강 러너들' });
     mockStack = ['/account/login', '/drawing/invite/abc', '/account/login'];
     await goAfterLogin();
-    expect(mockStack).toEqual(['/', '/drawing/invite/abc']);
+    expect(mockStack).toEqual(['/runaries', '/drawing/invite/abc']);
   });
-  it('초대로 앱이 처음 열렸어도 홈이 아래에 있다', async () => {
+  it('초대로 앱이 처음 열렸어도 러너리즈 탭이 아래에 있다', async () => {
     await savePendingInvite({ id: 'abc', title: '한강 러너들' });
     mockStack = ['/drawing/invite/abc', '/account/nickname'];
     await goAfterLogin();
-    expect(mockStack).toEqual(['/', '/drawing/invite/abc']);
+    expect(mockStack).toEqual(['/runaries', '/drawing/invite/abc']);
   });
   it('초대가 없으면 홈만 남는다', async () => {
     mockStack = ['/account/login', '/drawing/invite/abc', '/account/login'];

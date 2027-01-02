@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IDENTITY_SMOOTH, IDENTITY_STAMP, IDENTITY_TRANSFORM, RoutePreview } from '@/components/route-preview';
 import { ThemedButton } from '@/components/ui';
 import { InternalRunEntry } from '@/components/internal-run-entry';
-import { PrivacyPolicyLink } from '@/components/privacy-policy-link';
+import { PolicyLinks } from '@/components/policy-links';
 import { SampleRunEntry } from '@/components/sample-run-entry';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { markConnectedOnce } from '@/lib/connection-store';
@@ -51,7 +51,7 @@ export default function ConnectScreen() {
     // 기록 선택으로 바로 넘기지 않는다 — 홈(index.tsx)이 이미 이 화면 진입 전에
     // router.replace('/connect')로 스택에서 빠져 있어서, 여기서 또 replace로
     // 기록 선택을 밀어 넣으면 스택에 홈이 아예 없어져 버린다("GO_BACK not handled"
-    // 경고의 원인이었다). 홈은 항상 "결과물 목록"(FRD 홈과 보관함 §1)이라 코어
+    // 경고의 원인이었다). 홈은 항상 "결과물 목록"(홈 FRD §1)이라 코어
     // 루프의 시작점은 거기서 "새로 만들기"를 눌러야 한다.
     await markConnectedOnce();
     router.replace('/');
@@ -84,7 +84,7 @@ export default function ConnectScreen() {
           <ThemedButton title="러너리 시작하기" onPress={handleConnect} />
           <SampleRunEntry fromWelcome />
           <InternalRunEntry fromWelcome />
-          <PrivacyPolicyLink />
+          <PolicyLinks />
         </View>
       </View>
     </SafeAreaView>

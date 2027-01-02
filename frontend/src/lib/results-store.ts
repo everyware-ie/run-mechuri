@@ -93,6 +93,11 @@ export async function listResults(): Promise<SavedResult[]> {
   return inStorageOrder(readResults);
 }
 
+/** 두 목록이 같은지. 고쳐서 바꾸면 영상 파일이 달라지므로 내용까지 견주지 않는다. */
+export function sameResults(a: SavedResult[], b: SavedResult[]): boolean {
+  return a.length === b.length && a.every((r, i) => r.id === b[i].id && r.outputPath === b[i].outputPath);
+}
+
 export async function addResult(result: SavedResult): Promise<void> {
   // 대기 중 호출자가 객체를 변경해도 요청한 시점의 편집값을 보관한다.
   const serialized = JSON.stringify(result);
@@ -103,26 +108,48 @@ export async function addResult(result: SavedResult): Promise<void> {
   });
 }
 
+/** 목록에서 빠진 영상 파일을 지운다. 목록을 저장한 뒤에만 부르고, 다른 결과물이 참조하는 파일은 남긴다. */
+async function removeFiles(paths: Iterable<string>, kept: SavedResult[]) {
+  for (const path of new Set(paths)) {
+    if (kept.some(r => r.outputPath === path)) continue;
+    if (ownsOutputPath(path)) {
+      await FileSystem.deleteAsync(path, { idempotent: true })
+        .catch(() => console.warn('Removed result video cleanup failed'));
+    }
+    // 사진으로 저장할 때 꺼낸 완성 장면(러닝 데이터가 들어 있다)도 같이 지운다(export-and-share §1-1).
+    const still = stillImagePathFor(path, FileSystem.cacheDirectory);
+    if (still) {
+      await FileSystem.deleteAsync(still, { idempotent: true })
+        .catch(() => console.warn('Removed result still image cleanup failed'));
+    }
+  }
+}
+
+/**
+ * §2-2: 고쳐서 완성한 것을 원래 결과물(id) 자리에 넣고 전의 영상 파일을 지운다. id와 만든 시각은 그대로라 목록의 자리가 바뀌지 않는다.
+ * 원래 것을 그사이 지웠으면 새 결과물로 남기고 false를 돌려준다.
+ */
+export async function replaceResult(id: string, result: SavedResult): Promise<boolean> {
+  const serialized = JSON.stringify(result);
+  return inStorageOrder(async () => {
+    const existing = await readResults();
+    const next = JSON.parse(serialized) as SavedResult;
+    const source = existing.find((r) => r.id === id);
+    const updated = source
+      ? existing.map((r) => (r === source ? { ...next, id: source.id, createdAt: source.createdAt } : r))
+      : [next, ...existing];
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    if (source) await removeFiles([source.outputPath], updated);
+    return !!source;
+  });
+}
+
 export async function deleteResult(id: string): Promise<void> {
   await inStorageOrder(async () => {
     const existing = await readResults();
     const updated = existing.filter((r) => r.id !== id);
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    // 목록 저장 실패에는 파일을 보존하고, 다른 결과물이 참조하는 파일도 남긴다.
-    const removedPaths = new Set(existing.filter(r => r.id === id).map(r => r.outputPath));
-    for (const path of removedPaths) {
-      if (updated.some(r => r.outputPath === path)) continue;
-      if (ownsOutputPath(path)) {
-        await FileSystem.deleteAsync(path, { idempotent: true })
-          .catch(() => console.warn('Removed result video cleanup failed'));
-      }
-      // 사진으로 저장할 때 꺼낸 완성 장면(러닝 데이터가 들어 있다)도 같이 지운다(export-and-share §1-1).
-      const still = stillImagePathFor(path, FileSystem.cacheDirectory);
-      if (still) {
-        await FileSystem.deleteAsync(still, { idempotent: true })
-          .catch(() => console.warn('Removed result still image cleanup failed'));
-      }
-    }
+    await removeFiles(existing.filter(r => r.id === id).map(r => r.outputPath), updated);
   });
 }
 

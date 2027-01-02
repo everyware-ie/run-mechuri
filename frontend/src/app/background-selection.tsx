@@ -11,10 +11,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PhotoBackgroundPreview } from '@/components/photo-background-preview';
 import { RoutePreview } from '@/components/route-preview';
 import { ScreenHeader } from '@/components/screen-header';
+import { TimedHint } from '@/components/timed-hint';
 import { BottomToast } from '@/components/toast';
 import { useQuailToast } from '@/hooks/use-quail-toast';
 import { DEFAULT_BACKGROUNDS, defaultBackgroundForPath } from '@/constants/default-backgrounds';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { useBackgroundTask } from '@/hooks/use-background-task';
 import { BACKGROUNDS_DIR, isVideoBackground, persistBackground, persistDefaultBackground, type PhotoBackground } from '@/lib/background-storage';
 import { INITIAL_PHOTO_CROP, type PhotoCrop } from '@/lib/photo-crop';
@@ -44,6 +45,8 @@ export default function BackgroundSelectionScreen() {
   const [showSources, setShowSources] = useState(!draft.backgroundPhoto);
   const [previewSize, setPreviewSize] = useState({ width: 0, height: 0 });
   const [resetKey, setResetKey] = useState(0);
+  // 구도를 잡는 안내를 이미 보인 사진. 사진을 새로 고르면 다시 보인다(result-editing §2)
+  const [hinted, setHinted] = useState<string | null>(null);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const saveLock = useRef(false);
   const task = useBackgroundTask();
@@ -239,6 +242,7 @@ export default function BackgroundSelectionScreen() {
         }}>
         {previewSize.width > 0 && previewSize.height > 0 && <View
           style={[styles.card, { width: cardWidth, height: cardHeight }]}
+          onTouchStart={() => setHinted(photo?.sourceUri ?? null)}
           pointerEvents={disabled ? 'none' : editingPhoto ? 'auto' : hasQuail ? 'box-none' : 'none'}>
           {photo ? (
             <PhotoBackgroundPreview key={`${photo.sourceUri}-${resetKey}`} uri={photo.sourceUri}
@@ -251,11 +255,12 @@ export default function BackgroundSelectionScreen() {
             {hasQuail && <Pressable style={styles.quailTarget} accessibilityRole="button"
               accessibilityLabel="미리보기의 메추리" onPress={() => { void find('hill'); }} />}
           </>}
+          {editingPhoto && photo && !disabled && hinted !== photo.sourceUri && <TimedHint key={photo.sourceUri}
+            text="끌어서 옮기고, 두 손가락으로 키워요" style={styles.hint} onDone={() => setHinted(photo.sourceUri)} />}
         </View>}
         </View>
         <View style={styles.controls}>
         {editingPhoto && photo && <>
-          <Text style={styles.note}>드래그로 이동 · 두 손가락으로 확대</Text>
           <View style={styles.photoTools}>
             <Pressable disabled={disabled} onPress={() => { updateCrop(INITIAL_PHOTO_CROP); setResetKey(key => key + 1); }}
               accessibilityRole="button" accessibilityLabel={`${isVideoBackground(photo) ? '영상' : '사진'} 구도 초기화`} style={({ pressed }) => [styles.photoTool, pressed && styles.toolPressed, disabled && styles.disabled]}>
@@ -340,7 +345,7 @@ export default function BackgroundSelectionScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: Colors.bg },
   content: { flex: 1 },
-  headerAction: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.accent },
+  headerAction: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.accent },
   disabled: { opacity: 0.4 },
   body: { flex: 1, minHeight: 0, paddingHorizontal: 24, paddingBottom: 8, gap: Spacing.md },
   previewStage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center' },
@@ -351,24 +356,24 @@ const styles = StyleSheet.create({
   backgroundImage: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   sourceHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sourceActions: { flexDirection: 'row' },
-  sectionLabel: { fontFamily: Fonts.sans, fontSize: 11, color: Colors.textMuted },
+  sectionLabel: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.textMuted },
   swatchRow: { flexDirection: 'row', gap: 9 },
   swatch: { width: 54, aspectRatio: 9 / 16, borderRadius: 12, overflow: 'hidden', borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.bgCard },
   swatchOn: { borderColor: Colors.accent },
   swatchImg: { width: '100%', height: '100%' },
   sourceButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  note: { fontFamily: Fonts.sans, fontSize: 11, lineHeight: 17, color: Colors.textMuted },
+  hint: { bottom: 24 },
   photoTools: { flexDirection: 'row', marginTop: -4 },
   photoTool: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', paddingVertical: 8, alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 8 },
   toolPressed: { backgroundColor: Colors.border },
-  toolLabel: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: 10.5, color: Colors.textMuted, textAlign: 'center' },
+  toolLabel: { flexShrink: 1, fontFamily: Fonts.sans, fontSize: FontSize.badge, color: Colors.textMuted, textAlign: 'center' },
   loadingOverlay: { ...StyleSheet.absoluteFill, zIndex: 20, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: 32 },
   loadingCard: { width: '100%', maxWidth: 300, alignItems: 'center', backgroundColor: Colors.bgCard, borderRadius: Radius.card, borderWidth: 1, borderColor: Colors.borderStrong, padding: 24 },
   loadingIcon: { padding: 10, marginBottom: 12 },
   loadingTitle: { fontFamily: Fonts.sansBold, fontSize: 16, color: Colors.text, textAlign: 'center' },
-  loadingDescription: { fontFamily: Fonts.sans, fontSize: 12, color: Colors.textMuted, marginTop: 8 },
+  loadingDescription: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.textMuted, marginTop: 8 },
   loadingCancel: { minHeight: 44, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 20, borderRadius: 12, borderWidth: 1, borderColor: Colors.borderStrong },
-  loadingCancelText: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },
+  loadingCancelText: { fontFamily: Fonts.sans, fontSize: FontSize.body, color: Colors.text },
   confirm: { minHeight: CONFIRM_HEIGHT, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.accent, borderRadius: 22, paddingHorizontal: 16 },
-  confirmText: { fontFamily: Fonts.sansBold, fontSize: 12, color: Colors.accentText },
+  confirmText: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.accentText },
 });

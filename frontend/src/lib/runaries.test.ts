@@ -1,6 +1,6 @@
 import {
-  addMonths, agoText, archiveItems, archiveRows, boardStatus, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
-  koreaToday, leftText, mergeFirstPage, nameList, periodOn, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, withStart,
+  addMonths, agoText, boardItems, boardStatus, calendarDays, cardText, defaultName, deletedText, directionJosa, earliestEnd, inviteMessage, inviteStatus, isMyTurn,
+  koreaToday, leftText, mergeFirstPage, monthRows, nameList, nextTurn, pairRows, periodOn, periodText, quickOf, revealed, runDay, seatText, sortOngoing, splitByToday, statusText, thisMonth, thisWeek, untilText, videoItems, withStart,
   type BoardSummary,
 } from './runaries';
 import type { SavedResult } from './results-store';
@@ -85,12 +85,11 @@ describe('문구 (FRD §14)', () => {
   });
   it('상태 글', () => {
     expect(statusText({ filled: 0, members: 3, mine: false })).toBe('첫 러닝 기다리는 중');
-    expect(statusText({ filled: 3, members: 4, mine: false })).toBe('3명 올림 · 내 차례');
+    expect(statusText({ filled: 3, members: 4, mine: false })).toBe('3명 올림');
     expect(statusText({ filled: 1, members: 3, mine: true })).toBe('내 러닝 올림 · 친구 기다리는 중');
     expect(statusText({ filled: 1, members: 1, mine: true })).toBe('내 러닝 올림 · 친구 기다리는 중');
     expect(statusText({ filled: 3, members: 4, mine: true })).toBe('나 포함 3명 올림');
     expect(statusText({ filled: 3, members: 3, mine: true })).toBe('3명 모두 올림');
-    expect(statusText({ filled: 3, members: 4, mine: false }, true)).toBe('3명 올림');
   });
   it('카드 글은 상태와 남은 시간이고, 시작 전이면 사람 수와 시작하는 날이다', () => {
     expect(cardText(board('a'), TODAY)).toBe('나 포함 2명 올림 · 5일 남음');
@@ -137,7 +136,7 @@ describe('문구 (FRD §14)', () => {
     const text = inviteMessage({ id: 'abc', name: '한강 러너들', startDate: '2026-12-20', endDate: '2026-12-26' }, TODAY);
     expect(text.split('\n')).toEqual([
       '러너리즈 초대가 왔어요', '친구들과 뛴 길을 한 장에 모으는 러닝 다이어리', '한강 러너들 · 12월 20일 ~ 26일', '',
-      "링크가 안 열리면 이 메시지를 복사해 Runary 보관함의 '복사한 초대 붙여 넣기'를 눌러 주세요.", 'runary://drawing/invite/abc',
+      "링크가 안 열리면 이 메시지를 복사해 Runary 러너리즈 탭의 '초대 붙여 넣기'를 눌러 주세요.", 'runary://drawing/invite/abc',
     ]);
   });
   it('이름이 기간 그대로면 초대 글에 기간을 두 번 쓰지 않는다', () => {
@@ -165,7 +164,7 @@ describe('문구 (FRD §14)', () => {
   });
 });
 
-describe('보관함 목록 (FRD §1)', () => {
+describe('홈과 러너리즈 탭의 목록 (FRD §1)', () => {
   it('진행 중인 것은 끝나는 날이 가까운 순이고, 같으면 받은 순서를 지킨다', () => {
     const list = [board('새것', { endDate: '2027-01-05' }), board('옛것', { endDate: '2027-01-05' }), board('곧', { endDate: '2026-12-27' })];
     expect(sortOngoing(list).map((b) => b.id)).toEqual(['곧', '새것', '옛것']);
@@ -177,27 +176,21 @@ describe('보관함 목록 (FRD §1)', () => {
     expect(got.ongoing.map((b) => b.id)).toEqual(['남음']);
     expect(got.ended.map((b) => b.id)).toEqual(['끝남', '지난것']);
   });
-  it('내 영상과 러너리즈를 최신순으로 섞고, 러너리즈는 시작하는 날의 달에 둔다', () => {
-    const boards = [board('연말', { startDate: '2026-12-29', endDate: '2027-01-04' }), board('11월', { startDate: '2026-11-22' })];
-    const items = archiveItems({ videos: [video('v1', '2026-12-19'), video('v2', '2026-11-28')], boards, tab: 'all', more: false });
-    expect(items.map((x) => x.id)).toEqual(['연말', 'v1', 'v2', '11월']);
-    const rows = archiveRows(items, false);
-    expect(rows.map((r) => (r.type === 'month' ? `${r.title} ${r.count}` : r.type === 'pair' ? r.items.map((x) => x.id).join('+') : r.type)))
-      .toEqual(['2026년 12월 2', '연말+v1', '2026년 11월 2', 'v2+11월']);
+  it('홈에는 내 차례인 것 가운데 끝나는 날이 가장 가까운 하나만 올린다', () => {
+    const turn = (id: string, endDate: string, over: Partial<BoardSummary> = {}) => board(id, { mine: false, endDate, ...over });
+    expect(nextTurn([turn('늦음', '2027-01-05'), turn('곧', '2026-12-27'), board('올림', { endDate: '2026-12-26' })], TODAY)?.id).toBe('곧');
+    expect(nextTurn([turn('시작전', '2027-01-07', { startDate: '2027-01-01' }), turn('끝남', '2026-12-25')], TODAY)).toBeNull();
+    expect(nextTurn([], TODAY)).toBeNull();
   });
-  it('탭은 한 가지만 보인다', () => {
-    const all = { videos: [video('v1', '2026-12-19')], boards: [board('b')], more: false };
-    expect(archiveItems({ ...all, tab: 'video' }).map((x) => x.id)).toEqual(['v1']);
-    expect(archiveItems({ ...all, tab: 'board' }).map((x) => x.id)).toEqual(['b']);
+  it('내 영상은 러닝한 날이 늦은 것부터 달마다 묶고, 같은 날이면 원래 순서를 지킨다', () => {
+    const items = videoItems([video('v1', '2026-11-28'), video('v2', '2026-12-19'), video('v3', '2026-12-19'), video('v4', '2026-12-05')]);
+    expect(items.map((x) => x.id)).toEqual(['v2', 'v3', 'v4', 'v1']);
+    expect(monthRows(items).map((r) => (r.type === 'month' ? `${r.title} ${r.count}` : r.items.map((x) => x.id).join('+'))))
+      .toEqual(['2026년 12월 3', 'v2+v3', 'v4', '2026년 11월 1', 'v1']);
   });
-  it('뒤에 더 받을 러너리즈가 있으면 그보다 오래된 내 영상은 기다리고, 마지막 달의 개수를 쓰지 않는다', () => {
-    const boards = [board('b1', { startDate: '2026-12-13' }), board('b2', { startDate: '2026-11-15' })];
-    const videos = [video('v1', '2026-11-20'), video('v2', '2026-11-10')];
-    const items = archiveItems({ videos, boards, tab: 'all', more: true });
-    expect(items.map((x) => x.id)).toEqual(['b1', 'v1', 'b2']);
-    expect(archiveRows(items, true).filter((r) => r.type === 'month')).toEqual([
-      { type: 'month', key: '2026-12', title: '2026년 12월', count: 1 }, { type: 'month', key: '2026-11', title: '2026년 11월', count: null },
-    ]);
+  it('지난 러너리즈는 시작하는 날이 늦은 것부터 두 개씩 놓는다', () => {
+    const items = boardItems([board('끝남', { startDate: '2026-11-22' }), board('연말', { startDate: '2026-12-13' }), board('11월', { startDate: '2026-11-22' })]);
+    expect(pairRows(items).map((r) => r.items.map((x) => x.id).join('+'))).toEqual(['연말+끝남', '11월']);
   });
   it('첫 묶음을 새로 받아도 내려가며 받아 둔 뒤쪽은 남는다', () => {
     const e = (id: string, startDate: string) => board(id, { startDate });

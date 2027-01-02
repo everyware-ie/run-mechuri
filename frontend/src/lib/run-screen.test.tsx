@@ -139,7 +139,7 @@ it('신고는 사유를 고르면 접수된다', async () => {
 describe('내 러닝', () => {
   beforeEach(() => { mockParams = { id: 'b1', slot: 'me' }; });
 
-  it('열면 받은 응원을 본 것으로 하고 보관함에 알린다. 내 러닝에는 응원을 보낼 수 없다', async () => {
+  it('열면 받은 응원을 본 것으로 하고 목록에 알린다. 내 러닝에는 응원을 보낼 수 없다', async () => {
     const heard = jest.fn();
     const stop = onBoardChange(heard);
     await open();

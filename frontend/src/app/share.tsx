@@ -2,30 +2,24 @@ import { normalizeHandDrawing } from '@/lib/hand-drawing';
 import { resolveRouteStyle } from '@/lib/editor-style';
 import { buildPaceTimeline } from '@/lib/pace-timeline';
 import { SymbolView } from 'expo-symbols';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ExportFormatToggle } from '@/components/export-format-toggle';
-import { openAppPermissions } from '@/components/internal-run-entry';
-import { InstagramMissingSheet } from '@/components/instagram-missing-sheet';
+import { ResultView } from '@/components/result-view';
 import { RouteThumbnail } from '@/components/route-thumbnail';
 import { ScreenHeader } from '@/components/screen-header';
-import { BottomToast } from '@/components/toast';
 import { ThemedButton } from '@/components/ui';
-import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { Colors, FontSize, Fonts, Radius, Spacing } from '@/constants/theme';
 import { clearDraft } from '@/lib/draft-store';
 import { captionLines, freeCaptionLines } from '@/lib/caption-layout';
 import { captionItems, isFreeCaption } from '@/lib/stamp-caption';
-import { addResult } from '@/lib/results-store';
-import { goBackOrHome } from '@/lib/navigation';
-import { saveNoticeToast } from '@/lib/save-notice';
+import { addResult, replaceResult, type SavedResult } from '@/lib/results-store';
+import { goBackOrHome, goHome } from '@/lib/navigation';
+import { deleteState } from '@/lib/pending-delete';
+import { keyOf } from '@/lib/runaries';
 import { useCreationFlow } from '@/state/creation-flow';
 import { holdUpdatePrompt } from '@/state/update-prompt-hold';
-import { useSaveToPhotos } from '@/hooks/use-save-to-photos';
-import { useInstagramShare } from '@/hooks/use-instagram-share';
-import { useStillImage, type ExportFormat } from '@/hooks/use-still-image';
 
 import { isVideoBackground } from '@/lib/background-storage';
 import { videoCrop } from '@/lib/video-rules';
@@ -43,6 +37,7 @@ import RouteRenderer from '../../modules/route-renderer/src/RouteRendererModule'
 // §3 인스타그램 스토리 공유: shareToStory 실패는 사유(App ID 미설정·인스타 미설치
 // 등)를 가리지 않고 §3-2 미설치 안내와 같은 경로(저장 유도)로 처리한다
 // (docs/product/features/export-and-share.md "인스타그램 스토리 공유 착수" 참고).
+// 다 만든 뒤의 화면은 홈에서 연 결과물과 같다(components/result-view.tsx).
 // 디자인: "1a 야간 네온"
 
 const CARD_SIZE = 300;
@@ -64,24 +59,12 @@ let activeShareGeneration = 0;
 type UiPhase = 'hidden' | 'spinner' | 'progress';
 
 export default function ShareScreen() {
-  const { draft, reset } = useCreationFlow();
+  const { draft, reset, setSourceResult } = useCreationFlow();
   const [uiPhase, setUiPhase] = useState<UiPhase>('hidden');
   const [progress, setProgress] = useState(0);
   const [outputPath, setOutputPath] = useState<string | null>(null);
-  // §1-1 영상과 사진: 들어올 때마다 영상에서 시작한다.
-  const [format, setFormat] = useState<ExportFormat>('video');
-  const stillImage = useStillImage(outputPath);
-  const { saving, notice, dismissNotice, saveToPhotos } = useSaveToPhotos(outputPath, undefined, stillImage);
-  const handleSaveToPhotos = () => saveToPhotos(format);
-  const [showMissingSheet, setShowMissingSheet] = useState(false);
-  const { sharing, share: handleShareToInstagram } = useInstagramShare({
-    outputPath,
-    backgroundImagePath: draft.backgroundImagePath ?? undefined,
-    format,
-    stillImage,
-    onUnavailable: () => setShowMissingSheet(true),
-    onShared: () => { reset(); router.replace('/'); },
-  });
+  // home-and-library §2-2: 다 만든 직후 미리보기 위에 잠깐 보이는 안내. 새로 저장했는지 고친 것으로 바꿨는지 알린다.
+  const [hint, setHint] = useState<string | null>(null);
   const shownAtRef = useRef<number | null>(null);
   const cancelledRef = useRef(false);
   const renderFileRef = useRef<string | null>(null);
@@ -118,7 +101,7 @@ export default function ShareScreen() {
     const { selectedRun, track, backgroundImagePath } = draft;
     if (!selectedRun || !track || !backgroundImagePath) {
       Alert.alert('편집 정보를 찾을 수 없어요', '처음부터 다시 해주세요.', [
-        { text: '확인', onPress: () => router.replace('/') },
+        { text: '확인', onPress: goHome },
       ]);
       return;
     }
@@ -201,10 +184,10 @@ export default function ShareScreen() {
             goBackOrHome();
             return;
           }
-          // 완성 시점 = 인코딩 완료 시점. 여기서만 보관함에 추가하고, 초안은 지운다
-          // (홈과 보관함 FRD §2-3: 다시 편집·같은 기록으로 새로 만들기가 되려면
-          // 트랙·배경 참조·편집값을 다 들고 있어야 한다).
-          await addResult({
+          // 완성 시점 = 인코딩 완료 시점. 여기서만 홈에 저장하고 초안은 지운다(홈 FRD §2-3: 다시
+          // 편집하려면 트랙·배경 참조·편집값을 다 들고 있어야 한다). 있던 결과물을 고친 것이면 그
+          // 자리의 것을 바꾼다. 취소하거나 실패하면 여기까지 오지 않아 원래 영상이 남는다(§2-2).
+          const made: SavedResult = {
             id: resultId,
             run: selectedRun,
             runDate: selectedRun.date,
@@ -220,10 +203,19 @@ export default function ShareScreen() {
             backgroundPhoto: draft.backgroundPhoto,
             outputPath: result.outputPath,
             createdAt: new Date().toISOString(),
-          });
+          };
+          const source = draft.sourceResultId;
+          let replaced = false;
+          // 지우고 아직 되돌릴 수 있는 것은 지운 것으로 본다. 곧 지워질 자리에 새 영상을 넣지 않는다
+          if (source && !deleteState().gone.has(keyOf({ kind: 'video', id: source }))) replaced = await replaceResult(source, made);
+          else await addResult(made);
           persisted = true;
           await clearDraft().catch((error) => console.warn('Completed result saved, draft cleanup failed', error));
-          finishAfterMinHold(() => setOutputPath(result.outputPath));
+          setSourceResult(replaced && source ? source : resultId);
+          finishAfterMinHold(() => {
+            setHint(replaced ? '고친 영상으로 바꿨어요' : '홈에 저장했어요');
+            setOutputPath(result.outputPath);
+          });
         } finally {
           if (result.jobId) RouteRenderer.finishRender?.(result.jobId, persisted);
         }
@@ -257,7 +249,7 @@ export default function ShareScreen() {
 
   const handleDone = () => {
     reset();
-    router.replace('/');
+    goHome();
   };
 
   if (Platform.OS === 'web') {
@@ -325,95 +317,23 @@ export default function ShareScreen() {
   }
 
   // §2-2: 여기까지 왔으면 인코딩이 끝났고, 편집 정보(트랙·배경·기록)는 다 있다.
-  // "3안" 전체 화면 시안(theme.ts 참고)의 S8b 공유 카드 — 배경 위에 완주 시점의
-  // 경로·각인을 얹고, 그 아래 거리·날짜를 둔다. 보관함 상세(result/[id].tsx)와 같은
-  // 구성이라 "완성됐고 이게 보관함에 이렇게 남는다"가 한눈에 읽힌다.
   const { selectedRun, track, backgroundImagePath } = draft;
   if (!selectedRun || !track || !backgroundImagePath) {
     return <SafeAreaView style={styles.center} />;
   }
-
-  const savedNow = notice?.kind === 'saved';
   return (
-    <View style={styles.screen}>
-    <SafeAreaView style={styles.safeArea}>
-      <ScreenHeader title="완성!" onBack={null} />
-      <View style={styles.doneBody}>
-        <View style={styles.card}>
-          <RouteThumbnail
-            points={track.coordinates}
-            preset={draft.preset}
-            routeStyle={draft.routeStyle} handDrawing={draft.handDrawing}
-            transform={draft.transform}
-            smoothOptions={draft.smoothOptions}
-            run={selectedRun}
-            stampConfig={draft.stampConfig}
-            size={CARD_SIZE}
-            framing="content"
-            backgroundImagePath={backgroundImagePath}
-          />
-          <Text style={styles.cardTag}>Runary · {selectedRun.date.slice(0, 10)}</Text>
-          {/* §1-1: 고른 형식을 아이콘으로만 보인다. */}
-          <View style={styles.formatBadge} accessible accessibilityRole="image" accessibilityLabel={format === 'photo' ? '사진으로 보냄' : '영상으로 보냄'}>
-            <SymbolView name={format === 'photo' ? 'photo' : 'play.fill'} size={format === 'photo' ? 14 : 11} tintColor={Colors.text} />
-          </View>
-        </View>
-        <Text style={styles.distance}>
-          {(selectedRun.distanceMeters / 1000).toFixed(2)}
-          <Text style={styles.distanceUnit}> km</Text>
-        </Text>
-        <ExportFormatToggle value={format} onChange={setFormat} style={styles.formatToggle} />
-
-        <View style={styles.actionColumn}>
-          {/* §5: 인스타 공유가 우선순위 1위 — PRD 목표("우와")가 저장만으로는 안 닿는다.
-              "3a" 시안 S8b: 주 버튼(인스타그램 공유) + 보조 저장을 아이콘 버튼으로 붙인
-              한 줄 구성(2026-09-08, 이미지 UI 반영). 홈으로는 시안에 없지만 앱에는
-              필요한 동작이라 그대로 아래 별도 버튼으로 둔다. */}
-          <View style={styles.primaryRow}>
-            <ThemedButton
-              title="인스타그램 스토리로 공유"
-              onPress={handleShareToInstagram}
-              disabled={sharing}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: sharing, busy: sharing }}
-              style={styles.shareButton}
-            />
-            <Pressable
-              onPress={handleSaveToPhotos}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel={saving ? '기기에 저장 중' : format === 'photo' ? '사진을 기기에 저장' : '영상을 기기에 저장'}
-              accessibilityState={{ disabled: saving, busy: saving }}
-              style={[styles.iconButton, savedNow && styles.iconButtonDone, saving && { opacity: 0.5 }]}
-              hitSlop={8}
-            >
-              {/* §4-4: 저장 알림이 떠 있는 동안 체크로 바뀐다. */}
-              <SymbolView name={savedNow ? 'checkmark' : 'square.and.arrow.down'} size={20} tintColor={Colors.text} />
-            </Pressable>
-          </View>
-          <ThemedButton title="홈으로" variant="outline" onPress={handleDone} />
-          <Text style={styles.notice}>공유하지 않고 나가도 보관함에 완성된 결과물로 남습니다.</Text>
-        </View>
-      </View>
-
-      <InstagramMissingSheet
-        visible={showMissingSheet}
-        description={format === 'photo' ? '대신 사진을 기기에 저장해서 나중에 올려주세요.' : '대신 기기에 저장해서 나중에 올려주세요.'}
-        primaryLabel={format === 'photo' ? '사진 저장' : '기기에 저장'}
-        onPrimary={() => {
-          setShowMissingSheet(false);
-          void handleSaveToPhotos();
-        }}
-        onClose={() => setShowMissingSheet(false)}
-      />
-    </SafeAreaView>
-    <BottomToast toast={saveNoticeToast(notice, openAppPermissions)} onHide={dismissNotice} />
-    </View>
+    <ResultView
+      result={{ ...draft, run: selectedRun, track, backgroundImagePath, outputPath }}
+      hint={hint} onHintDone={() => setHint(null)} onShared={handleDone}
+      right={(
+        <Pressable onPress={handleDone} hitSlop={12} accessibilityRole="button" accessibilityLabel="홈으로">
+          <SymbolView name="xmark" size={19} tintColor={Colors.text} />
+        </Pressable>
+      )} />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Colors.bg },
   safeArea: { flex: 1, backgroundColor: Colors.bg },
   center: {
     flex: 1,
@@ -430,58 +350,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     gap: Spacing.sm,
   },
-  title: { fontFamily: Fonts.sansBold, fontSize: 22, color: Colors.text },
-  card: {
-    width: CARD_SIZE,
-    height: CARD_SIZE,
-    borderRadius: Radius.card,
-    overflow: 'hidden',
-    backgroundColor: Colors.bgCard,
-    alignItems: 'center',
-  },
-  formatBadge: {
-    position: 'absolute',
-    left: 12,
-    bottom: 12,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(11,13,16,0.7)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  formatToggle: { marginTop: 6 },
-  cardTag: {
-    position: 'absolute',
-    top: 14,
-    left: 16,
-    fontFamily: Fonts.sans,
-    fontSize: 10,
-    letterSpacing: 1.6,
-    color: Colors.accent,
-  },
-  distance: {
-    fontFamily: Fonts.sansBold,
-    fontSize: 34,
-    color: Colors.text,
-    letterSpacing: -1.2,
-    marginTop: Spacing.sm,
-  },
-  distanceUnit: { fontFamily: Fonts.sans, fontSize: 15, color: Colors.textMuted, letterSpacing: 0 },
-  notice: { fontFamily: Fonts.sans, color: Colors.textMuted, fontSize: 11, textAlign: 'center', lineHeight: 17 },
-  actionColumn: { alignSelf: 'stretch', gap: Spacing.sm, marginTop: Spacing.md },
-  primaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  shareButton: { flex: 1 },
-  iconButtonDone: { backgroundColor: 'rgba(237,241,245,0.08)' },
-  iconButton: {
-    width: 52,
-    height: 52,
-    borderRadius: Radius.pill,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  title: { fontFamily: Fonts.sansBold, fontSize: FontSize.group, color: Colors.text },
+  notice: { fontFamily: Fonts.sans, color: Colors.textMuted, fontSize: FontSize.note, textAlign: 'center', lineHeight: 20 },
   encCard: {
     width: CARD_SIZE,
     height: CARD_SIZE,
@@ -506,11 +376,11 @@ const styles = StyleSheet.create({
   encPct: { fontFamily: Fonts.sansBold, fontSize: 40, color: Colors.accent, letterSpacing: -1.6 },
   encLabel: {
     fontFamily: Fonts.sans,
-    fontSize: 10.5,
+    fontSize: FontSize.note,
     letterSpacing: 1.2,
     color: Colors.textMuted,
   },
-  encSpec: { fontFamily: Fonts.sans, fontSize: 10, color: Colors.textMuted, alignSelf: 'flex-start' },
+  encSpec: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.textMuted, alignSelf: 'flex-start' },
   progressTrack: {
     alignSelf: 'stretch',
     height: 3,

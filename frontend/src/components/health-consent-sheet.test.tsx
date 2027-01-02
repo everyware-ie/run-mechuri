@@ -1,11 +1,10 @@
-import { Alert, Modal, Switch, Text } from 'react-native';
+import { Modal, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import AccountScreen, { backupLine } from '../app/account/index';
 import RecapScreen from '../app/recap';
 import { HealthConsentSheet } from './health-consent-sheet';
 
-// FRD: account-login §5-0 저장 동의, §2-1 내 계정 화면
+// FRD: account-login §5-0 저장 동의. 내 정보의 스위치는 me-screen.test.tsx에서 본다
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() }, useIsFocused: () => true,
   useFocusEffect: (callback: () => void | (() => void)) => {
@@ -16,7 +15,7 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
-jest.mock('./privacy-policy-link', () => ({ PrivacyPolicyLink: () => null }));
+jest.mock('./policy-links', () => ({ PolicyLink: () => null, PolicyLinks: () => null }));
 jest.mock('./recap-cards', () => ({ RecapCards: () => null }));
 jest.mock('./recap-story', () => ({ StoryCard: () => null }));
 jest.mock('./recap-source-pick', () => ({ RecapSourcePick: () => null }));
@@ -70,32 +69,6 @@ test('두 번 눌러도 처음 답만 전하고, 저장하지 못하면 다시 �
   expect(texts()).toContain('저장하지 못했어요. 다시 눌러 주세요.');
   await press('동의할게요');
   expect(onAnswer).toHaveBeenCalledTimes(2);
-});
-
-test('내 계정: 켤 때는 동의해야 켜지고, 끌 때는 바로 꺼진다. 저장하지 못하면 켜진 채로 둔다', async () => {
-  const on = () => r.root.findByType(Switch).props.value;
-  const toggle = (value: boolean) => act(async () => { r.root.findByType(Switch).props.onValueChange(value); });
-  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  await render(<AccountScreen />);
-  await toggle(true);
-  expect([asking(), on(), mockSave.mock.calls.length]).toEqual([true, false, 0]);
-  await press('동의할게요');
-  expect([asking(), on(), mockSave.mock.calls]).toEqual([false, true, [[true]]]);
-  mockSave.mockRejectedValueOnce(new Error('disk'));
-  await toggle(false);
-  expect([on(), alert.mock.calls.length]).toEqual([true, 1]);
-  await toggle(false);
-  expect([asking(), on()]).toEqual([false, false]);
-});
-
-test('내 계정: 스위치 아래에는 지금 상태 한 줄만 보인다', () => {
-  const state = { progress: null, remaining: 0, lastBackupAt: null, needsConsent: false };
-  const at = new Date(2026, 11, 29, 21, 4).getTime();
-  expect(backupLine(false, { ...state, lastBackupAt: at })).toBe('이미 저장한 기록은 탈퇴하면 지워져요');
-  expect(backupLine(true, { ...state, progress: { done: 3, total: 16 }, remaining: 13 })).toBe('백업 중 3/16');
-  expect(backupLine(true, { ...state, remaining: 2, lastBackupAt: at })).toBe('기록 2건은 인터넷에 연결되면 백업해요');
-  expect(backupLine(true, { ...state, lastBackupAt: at })).toBe('마지막 백업 12월 29일 21시 04분');
-  expect(backupLine(true, state)).toBe('아직 백업한 기록이 없어요');
 });
 
 test('리캡: 답하기 전에는 건강 앱을 읽지 않고, 답하면 창이 다 내려간 뒤에 읽는다. 답이 있으면 묻지 않는다', async () => {

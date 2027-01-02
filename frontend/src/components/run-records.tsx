@@ -1,13 +1,13 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { memo, useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { RunSheet } from '@/components/run-measurement';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import {
-  compareLatest, comparePeriod, groupByMonth, heartChange, inPeriod, paceChange, periodLabel, periodOptions, previousLabel,
-  recordDate, recordShapeKey, recordShapePath, runHeart, runPaceSeconds, shapePoints, type RecordPeriod,
+  compareLatest, comparePeriod, groupRecords, groupTotal, heartChange, paceChange, periodLabel, periodOptions, previousLabel,
+  recordDate, recordShapeKey, recordShapePath, runHeart, runPaceSeconds, samePeriod, shapePoints, type RecordGroup, type RecordPeriod,
 } from '@/lib/run-records';
 import { runPace, runStatus, runTime } from '@/lib/tracking-display';
 import { Tracking, type RunSummary } from '../../modules/run-tracking/src/RunTracking';
@@ -16,14 +16,12 @@ import { Tracking, type RunSummary } from '../../modules/run-tracking/src/RunTra
 
 export type RunTab = 'measure' | 'records';
 
-/** 준비 화면 위에 붙는 측정 | 기록 탭. 화면을 바꾸지 않고 같은 스크롤 안에서 이동한다. */
-export function RunRecordTabs({ active, onSelect, onLayout }: { active: RunTab; onSelect: (tab: RunTab) => void; onLayout?: (event: LayoutChangeEvent) => void }) {
-  return <View onLayout={onLayout} style={ui.tabsWrap}>
-    <View accessibilityRole="tablist" style={ui.tabs}>
-      {(['measure', 'records'] as const).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: active === tab }} onPress={() => onSelect(tab)} style={[ui.tab, active === tab && ui.tabActive]}>
-        <Text style={[ui.tabText, active === tab && ui.tabTextActive]}>{tab === 'measure' ? '측정' : '기록'}</Text>
-      </Pressable>)}
-    </View>
+/** 러닝 탭 맨 위의 측정 | 기록. 누르면 화면이 바뀐다. */
+export function RunRecordTabs({ active, onSelect }: { active: RunTab; onSelect: (tab: RunTab) => void }) {
+  return <View accessibilityRole="tablist" style={ui.tabs}>
+    {(['measure', 'records'] as const).map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: active === tab }} onPress={() => onSelect(tab)} style={[ui.tab, active === tab && ui.tabActive]}>
+      <Text style={[ui.tabText, active === tab && ui.tabTextActive]}>{tab === 'measure' ? '측정' : '기록'}</Text>
+    </Pressable>)}
   </View>;
 }
 
@@ -37,7 +35,7 @@ export function RunConnectionCard({ items }: { items: ConnectionItem[] }) {
       const tint = item.tone === 'ready' || item.tone === 'pending' ? Colors.accent : item.tone === 'attention' ? Colors.text : Colors.textMuted;
       return <Pressable key={item.title} accessibilityRole="button" accessibilityLabel={`${item.title}, ${item.status}`} disabled={!item.onPress} onPress={item.onPress} style={({ pressed }) => [ui.connection, index > 0 && ui.connectionDivider, pressed && { opacity: 0.7 }]}>
         <View style={ui.connectionTitleRow}>
-          <SymbolView name={item.symbol} size={14} tintColor={tint} />
+          <SymbolView name={item.symbol} size={18} tintColor={tint} />
           <Text style={ui.connectionTitle}>{item.title}</Text>
         </View>
         <Text numberOfLines={1} style={[ui.connectionStatus, { color: item.tone === 'ready' ? Colors.accent : item.tone === 'attention' ? Colors.text : Colors.textMuted }]}>{item.status}</Text>
@@ -75,7 +73,7 @@ function useRecordShape(run: RunSummary): string | null {
 }
 
 function Stat({ symbol, value, tint = Colors.textMuted, muted = false }: { symbol: SymbolViewProps['name']; value: string; tint?: string; muted?: boolean }) {
-  return <View style={ui.stat}><SymbolView name={symbol} size={12} tintColor={tint} /><Text style={[ui.statValue, muted && { color: Colors.textMuted }]}>{value}</Text></View>;
+  return <View style={ui.stat}><SymbolView name={symbol} size={14} tintColor={tint} /><Text style={[ui.statValue, muted && { color: Colors.textMuted }]}>{value}</Text></View>;
 }
 
 type RowProps = { run: RunSummary; busy: boolean; onOpen: (id: string) => void; onRecover: (id: string) => void };
@@ -93,7 +91,7 @@ const RecordRow = memo(function RecordRow({ run, busy, onOpen, onRecover }: RowP
   return <View>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => onOpen(run.id)} style={({ pressed }) => [ui.row, pressed && { opacity: 0.7 }]}>
       <View style={ui.thumb}>
-        {shape ? <Svg width={44} height={44}><Path d={shape} stroke={Colors.accent} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : <SymbolView name="figure.run" size={18} tintColor={Colors.textMuted} />}
+        {shape ? <Svg width={50} height={50} viewBox="0 0 44 44"><Path d={shape} stroke={Colors.accent} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : <SymbolView name="figure.run" size={18} tintColor={Colors.textMuted} />}
       </View>
       <View style={ui.rowBody}>
         <View style={ui.rowTop}>
@@ -112,7 +110,7 @@ const RecordRow = memo(function RecordRow({ run, busy, onOpen, onRecover }: RowP
 }, sameRow);
 
 function Change({ change }: { change: { text: string; better: boolean } | null }) {
-  return change ? <Text style={[ui.change, change.better && { color: Colors.accent }]}>{change.text}</Text> : null;
+  return change ? <Text style={[ui.change, change.better && { color: Colors.accentSoftText }]}>{change.text}</Text> : null;
 }
 
 function RecordSummary({ records, period }: { records: RunSummary[]; period: RecordPeriod }) {
@@ -144,134 +142,153 @@ function RecordSummary({ records, period }: { records: RunSummary[]; period: Rec
   </View>;
 }
 
-type SectionProps = {
-  records: RunSummary[]; damaged: string[]; period: RecordPeriod; monthLimit: number; busy: boolean; minHeight: number;
-  onLayout: (event: LayoutChangeEvent) => void; onOpen: (id: string) => void; onRecover: (id: string) => void;
+type ListProps = {
+  records: RunSummary[]; damaged: string[]; period: RecordPeriod; busy: boolean; now: Date;
+  onOpen: (id: string) => void; onRecover: (id: string) => void;
   onPeriod: () => void; onClearPeriod: () => void; damagedNotice: (id: string) => ReactNode;
 };
+type ListRow = { type: 'group'; group: RecordGroup } | { type: 'run'; run: RunSummary } | { type: 'damaged'; id: string } | { type: 'empty' } | { type: 'end' };
+const rowKey = (row: ListRow) => row.type === 'group' ? `group:${row.group.key}` : row.type === 'run' ? row.run.id : row.type === 'damaged' ? `damaged:${row.id}` : row.type;
 // 기록 부분도 값이 바뀔 때만 다시 그린다. 함수 속성은 화면이 매번 새로 만들지만 하는 일은 같다.
-const sameSection = (a: SectionProps, b: SectionProps) => (Object.keys(b) as (keyof SectionProps)[]).every(key => typeof b[key] === 'function' || Object.is(a[key], b[key]));
-/** 준비 화면 아래에 이어지는 기록. 전체 보기는 몇 달씩 이어 붙이고, 기간을 고르면 그 기간을 한 번에 보여 준다. */
-export const RunRecordsSection = memo(function RunRecordsSection({ records, damaged, period, monthLimit, busy, minHeight, onLayout, onOpen, onRecover, onPeriod, onClearPeriod, damagedNotice }: SectionProps) {
-  const groups = groupByMonth(records.filter(run => inPeriod(run, period)));
-  const shown = period.kind === 'all' ? groups.slice(0, monthLimit) : groups;
-  const filtered = period.kind !== 'all';
-  return <View onLayout={onLayout} style={[ui.section, { minHeight }]}>
-    <View style={ui.sectionHead}>
-      <Text accessibilityRole="header" style={ui.sectionTitle}>기록</Text>
-      {records.length ? <View style={ui.periodRow}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`기간 고르기, 지금 ${periodLabel(period)}`} onPress={onPeriod} style={ui.periodButton}>
-          <Text style={ui.periodText}>{periodLabel(period)}</Text><SymbolView name="chevron.down" size={11} tintColor={Colors.textMuted} />
-        </Pressable>
-        {filtered ? <Pressable accessibilityRole="button" accessibilityLabel="전체 기록 보기" onPress={onClearPeriod} style={ui.clear}><SymbolView name="xmark" size={13} tintColor={Colors.textMuted} /></Pressable> : null}
-      </View> : null}
-    </View>
-    <RecordSummary records={records} period={period} />
-    {shown.map(group => <View key={group.key}>
-      <Text style={ui.groupTitle}>{group.title}</Text>
-      {group.runs.map(run => <RecordRow key={run.id} run={run} busy={busy} onOpen={onOpen} onRecover={onRecover} />)}
-    </View>)}
-    {damaged.map(id => <View key={id}>{damagedNotice(id)}</View>)}
-    {!records.length && !damaged.length ? <Text style={ui.empty}>첫 러닝을 마치면 여기에 남아요.</Text> : null}
-    {period.kind === 'all' && groups.length && shown.length >= groups.length ? <Text style={ui.end}>여기가 첫 기록이에요</Text> : null}
-  </View>;
-}, sameSection);
+const sameList = (a: ListProps, b: ListProps) => (Object.keys(b) as (keyof ListProps)[]).every(key => typeof b[key] === 'function' || Object.is(a[key], b[key]));
+/** 러닝 탭의 기록. 최근 4주는 주마다, 그 앞은 달마다 묶고, 내려가면 이어서 그린다. */
+export const RunRecordsList = memo(function RunRecordsList({ records, damaged, period, busy, now, onOpen, onRecover, onPeriod, onClearPeriod, damagedNotice }: ListProps) {
+  const all = period.kind === 'all';
+  const groups = groupRecords(records, period, now);
+  const rows: ListRow[] = [
+    ...groups.flatMap((group): ListRow[] => [...(group.title ? [{ type: 'group' as const, group }] : []), ...group.runs.map(run => ({ type: 'run' as const, run }))]),
+    ...damaged.map(id => ({ type: 'damaged' as const, id })),
+    ...(!records.length && !damaged.length ? [{ type: 'empty' as const }] : []),
+    ...(all && groups.length ? [{ type: 'end' as const }] : []),
+  ];
+  const renderRow = ({ item: row }: { item: ListRow }) => {
+    switch (row.type) {
+      case 'group': return <View style={ui.groupHead} accessible accessibilityRole="header" accessibilityLabel={`${row.group.title}, ${groupTotal(row.group)}`}>
+        <Text style={ui.groupTitle}>{row.group.title}</Text><Text style={ui.groupTotal}>{groupTotal(row.group)}</Text>
+      </View>;
+      case 'run': return <RecordRow run={row.run} busy={busy} onOpen={onOpen} onRecover={onRecover} />;
+      case 'damaged': return <View style={{ paddingVertical: 8 }}>{damagedNotice(row.id)}</View>;
+      case 'empty': return <Text style={ui.empty}>첫 러닝을 마치면 여기에 남아요.</Text>;
+      case 'end': return <Text style={ui.end}>여기가 첫 기록이에요</Text>;
+    }
+  };
+  // 기간을 바꾸면 맨 위에서 다시 시작한다
+  return <FlatList key={periodLabel(period)} data={rows} keyExtractor={rowKey} renderItem={renderRow} style={{ flex: 1 }}
+    contentContainerStyle={ui.list} showsVerticalScrollIndicator={false} initialNumToRender={12} windowSize={9}
+    ListHeaderComponent={<View style={ui.listHead}>
+      <View style={ui.periodRow}>
+        {records.length ? <Pressable accessibilityRole="button" accessibilityLabel={`기간 고르기, 지금 ${periodLabel(period)}`} onPress={onPeriod} style={ui.periodButton}>
+          <Text numberOfLines={1} style={ui.periodText}>{periodLabel(period)}</Text><SymbolView name="chevron.down" size={16} weight="semibold" tintColor={Colors.textMuted} />
+        </Pressable> : <Text accessibilityRole="header" style={ui.periodText}>{periodLabel(period)}</Text>}
+        {!all ? <Pressable accessibilityRole="button" onPress={onClearPeriod} style={({ pressed }) => [ui.chip, pressed && { opacity: 0.7 }]}><Text style={ui.chipText}>전체 보기</Text></Pressable> : null}
+      </View>
+      <RecordSummary records={records} period={period} />
+    </View>} />;
+}, sameList);
 
-/** 기간 시트. 열 때마다 새로 그려서 지금 고른 기간의 연도에서 시작한다. */
+/** 기간 시트. 열 때마다 새로 그려서 지금 고른 기간의 연도에서 시작한다. 흰색으로 채운 것은 지금 보는 기간 하나뿐이다. */
 export function RecordPeriodSheet({ visible, records, period, onSelect, onClose }: { visible: boolean; records: RunSummary[]; period: RecordPeriod; onSelect: (period: RecordPeriod) => void; onClose: () => void }) {
   const options = periodOptions(records);
   const [tab, setTab] = useState<'month' | 'year'>(period.kind === 'year' ? 'year' : 'month');
   const [year, setYear] = useState(period.kind === 'all' ? options[0]?.year ?? new Date().getFullYear() : period.year);
   const index = options.findIndex(option => option.year === year);
   const months = options[index]?.months ?? Array<number>(12).fill(0);
+  // 이미 보고 있는 기간을 누르면 아무 일도 없고 시트도 닫히지 않는다
+  const choose = (next: RecordPeriod) => { if (!samePeriod(next, period)) onSelect(next); };
+  const all = period.kind === 'all';
   return <RunSheet visible={visible} title="기간" onClose={onClose}>
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: period.kind === 'all' }} onPress={() => onSelect({ kind: 'all' })} style={[ui.option, period.kind === 'all' && ui.optionSelected]}>
-      <Text style={ui.optionText}>전체 기록</Text><Text style={ui.optionCount}>{options.reduce((sum, option) => sum + option.count, 0)}번</Text>
-    </Pressable>
-    <View accessibilityRole="tablist" style={ui.sheetTabs}>
-      {(['month', 'year'] as const).map(key => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} style={[ui.sheetTab, tab === key && ui.tabActive]}>
+    <View style={{ flexDirection: 'row' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="전체 기록" accessibilityState={{ selected: all }} onPress={() => choose({ kind: 'all' })} style={[ui.chip, all && ui.chosen]}>
+        <Text style={[ui.chipText, all && ui.chosenText]}>전체</Text>
+      </Pressable>
+    </View>
+    <View accessibilityRole="tablist" style={[ui.tabs, { backgroundColor: Colors.bg }]}>
+      {(['month', 'year'] as const).map(key => <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} onPress={() => setTab(key)} style={[ui.tab, tab === key && ui.tabActive]}>
         <Text style={[ui.tabText, tab === key && ui.tabTextActive]}>{key === 'month' ? '월' : '연도'}</Text>
       </Pressable>)}
     </View>
-    {tab === 'month' ? <View style={{ gap: 10 }}>
+    {/* 월과 연도를 바꿔도 시트 높이가 같다 */}
+    <View style={ui.sheetPane}>{tab === 'month' ? <>
       <View style={ui.yearStepper}>
-        <Pressable accessibilityRole="button" accessibilityLabel="이전 연도" disabled={index < 0 || index >= options.length - 1} onPress={() => setYear(options[index + 1].year)} style={ui.stepper}><SymbolView name="chevron.left" size={15} tintColor={index >= 0 && index < options.length - 1 ? Colors.text : Colors.border} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="이전 연도" disabled={index < 0 || index >= options.length - 1} onPress={() => setYear(options[index + 1].year)} style={ui.stepper}><SymbolView name="chevron.left" size={18} tintColor={index >= 0 && index < options.length - 1 ? Colors.text : Colors.borderStrong} /></Pressable>
         <Text style={ui.yearLabel}>{year}년</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="다음 연도" disabled={index <= 0} onPress={() => setYear(options[index - 1].year)} style={ui.stepper}><SymbolView name="chevron.right" size={15} tintColor={index > 0 ? Colors.text : Colors.border} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="다음 연도" disabled={index <= 0} onPress={() => setYear(options[index - 1].year)} style={ui.stepper}><SymbolView name="chevron.right" size={18} tintColor={index > 0 ? Colors.text : Colors.borderStrong} /></Pressable>
       </View>
       <View style={ui.monthGrid}>
         {months.map((count, m) => {
-          const selected = period.kind === 'month' && period.year === year && period.month === m + 1;
-          return <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${year}년 ${m + 1}월${count ? `, ${count}번` : ', 기록 없음'}`} accessibilityState={{ disabled: !count, selected }} disabled={!count} onPress={() => onSelect({ kind: 'month', year, month: m + 1 })} style={[ui.month, selected && ui.optionSelected]}>
-            <Text style={[ui.monthText, !count && { color: Colors.border }]}>{m + 1}월</Text>
-            <Text style={ui.optionCount}>{count ? `${count}번` : ' '}</Text>
+          const selected = samePeriod({ kind: 'month', year, month: m + 1 }, period);
+          return <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${year}년 ${m + 1}월${count ? `, ${count}번` : ', 기록 없음'}`} accessibilityState={{ disabled: !count, selected }} disabled={!count} onPress={() => choose({ kind: 'month', year, month: m + 1 })} style={[ui.month, !count && { backgroundColor: 'transparent' }, selected && ui.chosen]}>
+            <Text style={[ui.monthText, !count && { color: Colors.weekend }, selected && ui.chosenText]}>{m + 1}월</Text>
+            {count ? <Text style={[ui.monthCount, selected && ui.chosenText]}>{count}번</Text> : null}
           </Pressable>;
         })}
       </View>
-    </View> : <View style={{ gap: 8 }}>
-      {options.map(option => <Pressable key={option.year} accessibilityRole="button" accessibilityState={{ selected: period.kind === 'year' && period.year === option.year }} onPress={() => onSelect({ kind: 'year', year: option.year })} style={[ui.option, period.kind === 'year' && period.year === option.year && ui.optionSelected]}>
-        <Text style={ui.optionText}>{option.year}년</Text><Text style={ui.optionCount}>{option.count}번</Text>
-      </Pressable>)}
-    </View>}
+    </> : options.map(option => {
+      const selected = samePeriod({ kind: 'year', year: option.year }, period);
+      return <Pressable key={option.year} accessibilityRole="button" accessibilityLabel={`${option.year}년, ${groupTotal(option)}`} accessibilityState={{ selected }} onPress={() => choose({ kind: 'year', year: option.year })} style={[ui.year, selected && ui.chosen]}>
+        <Text style={[ui.yearText, selected && ui.chosenText]}>{option.year}년</Text><Text style={[ui.groupTotal, selected && ui.chosenText]}>{groupTotal(option)}</Text>
+      </Pressable>;
+    })}</View>
   </RunSheet>;
 }
 
 const ui = StyleSheet.create({
-  tabsWrap: { marginHorizontal: -24, paddingHorizontal: 24, paddingVertical: 8, backgroundColor: Colors.bg },
-  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: Colors.border },
-  tab: { flex: 1, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  tabActive: { backgroundColor: '#2C323A' },
-  tabText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 15 },
-  tabTextActive: { color: Colors.text },
-  connections: { flexDirection: 'row', borderRadius: 18, backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: Colors.border },
-  connection: { flex: 1, minHeight: 68, paddingVertical: 10, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: Colors.bgCard },
+  tab: { flex: 1, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tabActive: { backgroundColor: '#3A444F' },
+  tabText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.body },
+  tabTextActive: { color: Colors.text, fontFamily: Fonts.sansBold },
+  connections: { flexDirection: 'row', borderRadius: 20, backgroundColor: Colors.bgCard },
+  connection: { flex: 1, minHeight: 76, paddingVertical: 12, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', gap: 4 },
   connectionDivider: { borderLeftWidth: 1, borderLeftColor: Colors.border },
   connectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  connectionTitle: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 14 },
-  connectionStatus: { fontFamily: Fonts.sans, fontSize: 12 },
-  section: { gap: 14, paddingTop: 14 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-  sectionTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 20 },
-  periodRow: { flexDirection: 'row', alignItems: 'center' },
-  periodButton: { height: 44, paddingLeft: 10, paddingRight: 2, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  periodText: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 14 },
-  clear: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  summary: { padding: 16, gap: 10, borderRadius: 18, backgroundColor: Colors.bgCard, borderWidth: 1, borderColor: Colors.border },
+  connectionTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  connectionStatus: { fontFamily: Fonts.sans, fontSize: FontSize.note },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  listHead: { gap: 10, paddingTop: 6 },
+  periodRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  periodButton: { flexShrink: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  periodText: { flexShrink: 1, color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.group },
+  chip: { height: 40, borderRadius: 20, paddingHorizontal: 18, justifyContent: 'center', backgroundColor: Colors.bgRaised },
+  chipText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  chosen: { backgroundColor: Colors.text },
+  chosenText: { color: Colors.accentText },
+  summary: { paddingHorizontal: 16, paddingVertical: 14, gap: 8, borderRadius: 20, backgroundColor: Colors.bgCard },
   summaryHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  summaryTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 15 },
-  summaryCaption: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12, flexShrink: 1, textAlign: 'right' },
+  summaryTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  summaryCaption: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, flexShrink: 1, textAlign: 'right' },
   summaryBody: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
-  summaryKm: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 28, fontVariant: ['tabular-nums'] },
-  summaryUnit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 14 },
+  summaryKm: { flexShrink: 1, color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 36, fontVariant: ['tabular-nums'] },
+  summaryUnit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.body },
   summaryStats: { alignItems: 'flex-end', gap: 6 },
   summaryStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  summaryValue: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 16, fontVariant: ['tabular-nums'] },
-  change: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  groupTitle: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 14, paddingTop: 8, paddingBottom: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  thumb: { width: 44, height: 44, borderRadius: 12, backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  summaryValue: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.name, fontVariant: ['tabular-nums'] },
+  change: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  groupHead: { flexDirection: 'row', alignItems: 'baseline', gap: 10, paddingTop: 20, paddingBottom: 2 },
+  groupTitle: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.name },
+  groupTotal: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, fontVariant: ['tabular-nums'] },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 80, borderBottomWidth: 1, borderBottomColor: Colors.border },
+  thumb: { width: 50, height: 50, borderRadius: 14, backgroundColor: Colors.bgCard, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   rowBody: { flex: 1, minWidth: 0, gap: 5 },
   rowTop: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
-  km: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 18, fontVariant: ['tabular-nums'] },
-  kmUnit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  date: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  stats: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statValue: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 14, fontVariant: ['tabular-nums'] },
-  recover: { paddingVertical: 10 },
-  recoverText: { color: Colors.accent, fontFamily: Fonts.sans, fontSize: 13 },
-  empty: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 13, paddingVertical: 12 },
-  end: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 13, textAlign: 'center', paddingVertical: 12 },
-  option: { minHeight: 52, paddingHorizontal: 14, borderRadius: 12, backgroundColor: Colors.bg, borderWidth: 1.5, borderColor: Colors.border, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  optionSelected: { borderColor: Colors.accent },
-  optionText: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 15 },
-  optionCount: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: 12 },
-  sheetTabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 12, backgroundColor: Colors.bg },
-  sheetTab: { flex: 1, height: 36, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  km: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 20, fontVariant: ['tabular-nums'] },
+  kmUnit: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  date: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  stats: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statValue: { color: Colors.text, fontFamily: Fonts.sans, fontSize: FontSize.body, fontVariant: ['tabular-nums'] },
+  recover: { minHeight: 44, justifyContent: 'center' },
+  recoverText: { color: Colors.accentSoftText, fontFamily: Fonts.sansBold, fontSize: FontSize.note },
+  empty: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.body, paddingVertical: 20 },
+  end: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note, textAlign: 'center', paddingVertical: 20 },
+  sheetPane: { minHeight: 262, gap: 10 },
   yearStepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepper: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  yearLabel: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: 16 },
+  yearLabel: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.name },
   monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  month: { flexBasis: '22%', flexGrow: 1, height: 54, borderRadius: 12, backgroundColor: Colors.bg, borderWidth: 1.5, borderColor: Colors.border, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  monthText: { color: Colors.text, fontFamily: Fonts.sans, fontSize: 14 },
+  month: { flexBasis: '22%', flexGrow: 1, height: 62, borderRadius: 14, backgroundColor: Colors.bg, alignItems: 'center', justifyContent: 'center', gap: 1 },
+  monthText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.body },
+  monthCount: { color: Colors.textMuted, fontFamily: Fonts.sans, fontSize: FontSize.note },
+  year: { minHeight: 62, paddingHorizontal: 18, borderRadius: 14, backgroundColor: Colors.bg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  yearText: { color: Colors.text, fontFamily: Fonts.sansBold, fontSize: FontSize.name },
 });

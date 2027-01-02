@@ -271,7 +271,7 @@ private final class RenderBackgroundLease {
       }
       if registered {
         let request = BGContinuedProcessingTaskRequest(
-          identifier: identifier, title: "러닝 영상 만들기", subtitle: "완성하면 보관함에 저장해요"
+          identifier: identifier, title: "러닝 영상 만들기", subtitle: "완성하면 홈에 저장해요"
         )
         request.strategy = .fail
         do {

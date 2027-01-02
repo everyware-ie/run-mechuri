@@ -6,7 +6,7 @@ import type { PhotoCrop } from './photo-crop';
 
 /**
  * 사용자가 고른 배경 소재. 이름은 사진이지만 영상도 담는다(배경 선택 FRD §5).
- * 초안과 보관함이 `backgroundPhoto`라는 이름으로 기기에 저장돼 있어서 이름을 바꾸지 않았다.
+ * 초안과 결과물이 `backgroundPhoto`라는 이름으로 기기에 저장돼 있어서 이름을 바꾸지 않았다.
  */
 export type PhotoBackground = {
   /** 사진이면 편집용 JPEG, 영상이면 보관한 영상 파일. */

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { VerticalSlider } from '@/components/vertical-slider';
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { FREE_CAPTION_SIZE, freeCaptionLines, freeCaptionMetrics } from '@/lib/caption-layout';
 
 // result-editing FRD §7: 문구는 인스타처럼 화면에서 바로 쓴다. 시트를 띄우지 않고 결과물과 같은
@@ -107,13 +107,13 @@ const styles = StyleSheet.create({
   // 빈 곳을 누르면 마치도록 화면 전체를 덮되 어둡게 하지 않는다.
   cover: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   topBar: { position: 'absolute', right: 20, flexDirection: 'row' },
-  done: { fontFamily: Fonts.sansBold, fontSize: 15, color: Colors.text, padding: 8 },
+  done: { fontFamily: Fonts.sansBold, fontSize: FontSize.body, color: Colors.text, padding: 8 },
   inputArea: { position: 'absolute', left: 0, right: 0 },
   input: {
     position: 'absolute', padding: 0,
     fontFamily: 'NotoSansKR_700Bold', color: Colors.lineWarm, textAlign: 'center',
     textShadowColor: 'rgba(0,0,0,0.55)', textShadowOffset: { width: 0, height: 0 },
   },
-  note: { position: 'absolute', left: 24, right: 24, fontFamily: Fonts.sans, fontSize: 11, color: Colors.text, textAlign: 'center' },
+  note: { position: 'absolute', left: 24, right: 24, fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.text, textAlign: 'center' },
   slider: { position: 'absolute', left: 12 },
 });

@@ -90,7 +90,7 @@ it('네이티브 공유 중 연속 탭도 앱을 중복으로 열지 않는다',
 it('사라진 영상은 다시 만들도록 안내하고 공유를 호출하지 않는다', async () => {
   fileCheck.mockResolvedValue({ exists: false });
   await act(async () => { await output.share(); });
-  expect(Alert.alert).toHaveBeenCalledWith('영상을 더 이상 찾을 수 없어요', expect.stringContaining('다시 편집'));
+  expect(Alert.alert).toHaveBeenCalledWith('영상을 더 이상 찾을 수 없어요', expect.stringContaining('편집에서 완료를 눌러'));
   expect(Linking.canOpenURL).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
   expect(onShared).not.toHaveBeenCalled();

@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { goBackOrHome } from '@/lib/navigation';
 
 // "3안" 시안의 화면 상단 행 — 네이티브 내비 바 대신 쓴다(_layout.tsx headerShown: false).
-// 왼쪽 뒤로가기(←)·가운데 제목·오른쪽 슬롯. 시안 기준: ← 는 #7C8894 17px,
-// 제목은 Space Grotesk 500 13px.
+// 왼쪽 뒤로가기(←)·가운데 제목·오른쪽 슬롯. ← 는 회색 글씨 색이다.
 
 type Props = {
   title?: string;
@@ -62,5 +61,5 @@ const styles = StyleSheet.create({
   sideRight: { alignItems: 'flex-end' },
   back: { fontSize: 20, color: Colors.textMuted, lineHeight: 22 },
   more: { fontSize: 22, color: Colors.text, lineHeight: 22 },
-  title: { fontFamily: Fonts.sans, fontSize: 13, color: Colors.text },
+  title: { fontFamily: Fonts.sans, fontSize: FontSize.note, color: Colors.text },
 });
