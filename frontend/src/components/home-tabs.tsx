@@ -1,5 +1,4 @@
 import { Tabs, useFocusEffect, usePathname } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +7,7 @@ import { HomeToast } from '@/components/home-toast';
 import { RunariesIcon } from '@/components/runaries-icon';
 import { RunningQuailIcon } from '@/components/running-quail-icon';
 import { StartupLoading } from '@/components/startup-loading';
+import { TabIcon } from '@/components/tab-icons';
 import type { ToastContent } from '@/components/toast';
 import { Colors, FontSize, Fonts } from '@/constants/theme';
 import { useHomeGate } from '@/hooks/use-home-gate';
@@ -86,14 +86,14 @@ function TabScreens({ ready, pathname, runSelected }: { ready: boolean; pathname
       tabBarInactiveTintColor: Colors.textMuted,
       tabBarLabelPosition: 'below-icon',
       tabBarLabelStyle: styles.label,
-      tabBarItemStyle: styles.item,
+      // tabBarItemStyle은 쓰지 않는다. href를 준 탭에서는 expo-router가 지워서 탭마다 높이가 어긋난다
       animation: 'none',
     }}>
-      <Tabs.Screen name="index" options={{ title: '홈', tabBarAccessibilityLabel: '홈', tabBarIcon: ({ color }) => <SymbolView name="house" size={25} tintColor={color} /> }} />
-      <Tabs.Screen name="internal-run" options={{ title: '러닝', href: trackingEnabled ? '/internal-run' : null, tabBarLabel: label, tabBarAccessibilityLabel: active ? `러닝, ${label}` : '러닝', tabBarIcon: ({ color }) => <Dotted on={active}><RunningQuailIcon size={28} color={String(color)} /></Dotted> }} />
-      <Tabs.Screen name="runaries" options={{ title: '러너리즈', href: accountEnabled ? '/runaries' : null, tabBarAccessibilityLabel: newCheers ? '러너리즈, 새 응원 있음' : '러너리즈', tabBarIcon: ({ color }) => <Dotted on={newCheers}><RunariesIcon size={26} color={String(color)} /></Dotted> }} />
-      <Tabs.Screen name="diary" options={{ title: '다이어리', href: trackingEnabled ? '/diary' : null, tabBarAccessibilityLabel: '다이어리', tabBarIcon: ({ color }) => <SymbolView name="calendar" size={25} tintColor={color} /> }} />
-      <Tabs.Screen name="me" options={{ title: '내 정보', tabBarAccessibilityLabel: '내 정보', tabBarIcon: ({ color }) => <SymbolView name="person" size={25} tintColor={color} /> }} />
+      <Tabs.Screen name="index" options={{ title: '홈', tabBarAccessibilityLabel: '홈', tabBarIcon: ({ color, focused }) => <TabIcon name="house" color={String(color)} filled={focused} /> }} />
+      <Tabs.Screen name="internal-run" options={{ title: '러닝', href: trackingEnabled ? '/internal-run' : null, tabBarLabel: label, tabBarAccessibilityLabel: active ? `러닝, ${label}` : '러닝', tabBarIcon: ({ color, focused }) => <Dotted on={active}><RunningQuailIcon color={String(color)} filled={focused} /></Dotted> }} />
+      <Tabs.Screen name="runaries" options={{ title: '러너리즈', href: accountEnabled ? '/runaries' : null, tabBarAccessibilityLabel: newCheers ? '러너리즈, 새 응원 있음' : '러너리즈', tabBarIcon: ({ color, focused }) => <Dotted on={newCheers}><RunariesIcon color={String(color)} filled={focused} /></Dotted> }} />
+      <Tabs.Screen name="diary" options={{ title: '다이어리', href: trackingEnabled ? '/diary' : null, tabBarAccessibilityLabel: '다이어리', tabBarIcon: ({ color, focused }) => <TabIcon name="calendar" color={String(color)} filled={focused} /> }} />
+      <Tabs.Screen name="me" options={{ title: '내 정보', tabBarAccessibilityLabel: '내 정보', tabBarIcon: ({ color, focused }) => <TabIcon name="person" color={String(color)} filled={focused} /> }} />
     </Tabs>
     <HomeToast ready={ready} visible={pathname === '/' || pathname === '/runaries'} notice={notice}
       onHideNotice={(key) => setNotice((now) => (now?.key === key ? null : now))} />
@@ -104,7 +104,6 @@ function TabScreens({ ready, pathname, runSelected }: { ready: boolean; pathname
 
 const styles = StyleSheet.create({
   bar: { backgroundColor: Colors.bg, borderTopWidth: 1, borderTopColor: Colors.border, paddingTop: 5 },
-  item: { minHeight: 48, paddingVertical: 2 },
   label: { fontFamily: Fonts.sans, fontSize: FontSize.badge, marginBottom: 2 },
   dot: { position: 'absolute', top: -1, right: -5, width: 6, height: 6, borderRadius: 3, backgroundColor: Colors.accent },
 });

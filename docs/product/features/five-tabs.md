@@ -25,6 +25,7 @@
 ### 탭과 목록 공유
 
 - 화면은 `src/app/(home)/`의 `index`(홈), `internal-run`(러닝), `runaries`, `diary`, `me`다. 탭 모양, 아이콘, 점은 `src/components/home-tabs.tsx`가 그린다
+- 아이콘은 모두 `react-native-svg`로 그리고 크기는 28로 같다. 메추리 둘은 `running-quail-icon.tsx`와 `runaries-icon.tsx`, 나머지는 Phosphor Icons(MIT)를 옮긴 `tab-icons.tsx`다
 - 러너리즈 목록은 탭 바깥의 `src/state/my-boards.tsx`가 한 번만 받는다. 홈의 내 차례 한 줄, 러너리즈 탭, 탭의 점이 같은 목록을 본다. 홈이나 러너리즈 탭으로 옮겨 올 때만 다시 받고, 판을 보고 돌아왔을 때는 그 자리를 둔다
 - 첫 실행 안내와 로그인 확인은 `src/hooks/use-home-gate.ts`로 옮겼다. 확인이 끝나기 전에는 탭 막대도 그리지 않는다
 - 만들기나 판 화면에서 탭으로 나갈 때는 `src/lib/navigation.ts`의 `goHome`, `goRunaries`를 쓴다. 쌓인 화면을 걷고 탭만 바꾼다. 초대 링크나 알림으로 바로 들어온 판에서 뒤로 갈 때는 `src/hooks/use-runaries-below.ts`가 아래에 러너리즈 탭을 깔아 둔다
@@ -66,6 +67,7 @@
 |---|---|
 | 홈으로 돌아올 때 썸네일을 모두 다시 그려 늦게 바뀜 | 목록이 그대로면 상태를 바꾸지 않는다(`sameResults`). 0.1~0.2초로 줄었다 |
 | `지난 러너리즈` 제목이 위에 붙으면 틈으로 목록이 비침 | 위 여백을 `marginTop` 대신 `paddingTop`으로 |
+| `홈`과 `내 정보`의 아이콘과 이름이 다른 탭보다 조금 낮음 | `href`를 준 탭에서는 expo-router가 공통 `tabBarItemStyle`을 지워, 여백이 `홈`과 `내 정보`에만 들어갔다. 그 값을 없앴다 |
 | 내 정보 스위치가 줄 가운데에 오지 않음 | RN `Switch`가 스스로 위로 붙어서 `alignSelf: 'center'`를 직접 준다 |
 
 **앱을 켜고 홈이 보이기까지는 썸네일이 많을수록 늦다.** 시뮬레이터에서 영상 1개면 3.7초, 7개면 5.5초였고 대부분 경로의 빛 번짐(`RNSVGFilter`)을 그리는 시간이다. 이번에 생긴 것은 아니고 실제 아이폰에서는 더 짧을 것이다. 줄이려면 만든 뒤의 썸네일을 그림 파일로 두는 방법이 있다.

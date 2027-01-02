@@ -29,7 +29,6 @@ jest.mock('expo-router', () => {
   Tabs.Screen = function MockTabScreen() { return null; };
   return { Tabs, usePathname: () => mockPathname, useFocusEffect: (callback: () => unknown) => React.useEffect(callback, [callback]) };
 });
-jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 jest.mock('../../modules/run-tracking/src/RunTracking', () => ({ get trackingEnabled() { return mockEnabled; }, Tracking: { state: jest.fn(), prepare: jest.fn(), start: jest.fn() } }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -147,4 +146,14 @@ test('choosing what to delete gives the tab bar its place, and leaving a board t
   mockPathname = '/diary';
   await act(async () => { renderer.update(createElement(HomeTabs)); });
   expect(notice().visible).toBe(false);
+});
+
+test('only the chosen tab draws the filled icon', async () => {
+  state.mockResolvedValue({ summary: null });
+  await act(async () => { renderer = create(createElement(HomeTabs)); });
+  for (const name of ['index', 'internal-run', 'runaries', 'diary', 'me']) {
+    const icon = (focused: boolean) => JSON.stringify(options(name).tabBarIcon({ color: '#fff', focused }));
+    expect(icon(true)).toContain('"filled":true');
+    expect(icon(false)).toContain('"filled":false');
+  }
 });
